@@ -23,11 +23,11 @@ namespace LumenTrail
             sb.AppendLine("场景: " + SceneManager.GetActiveScene().name);
             sb.AppendLine();
 
-            // PlayerPrefs 原始值
-            sb.AppendLine("[PlayerPrefs]");
-            sb.AppendLine("  LT.CurrentUser = '" + PlayerPrefs.GetString("LT.CurrentUser", "<不存在>") + "'");
-            sb.AppendLine("  LT.Accounts = '" + PlayerPrefs.GetString("LT.Accounts", "<不存在>") + "'");
-            sb.AppendLine("  HasKey(LT.CurrentUser) = " + PlayerPrefs.HasKey("LT.CurrentUser"));
+            // JSON 存档
+            sb.AppendLine("[SaveStore]");
+            sb.AppendLine("  File = " + SaveStore.FilePath);
+            sb.AppendLine("  Exists = " + System.IO.File.Exists(SaveStore.FilePath) + "  Bytes = " + (System.IO.File.Exists(SaveStore.FilePath) ? new System.IO.FileInfo(SaveStore.FilePath).Length : 0));
+            sb.AppendLine("  LoadNote = " + SaveStore.LastLoadMessage);
             sb.AppendLine();
 
             // Account 状态
@@ -35,6 +35,7 @@ namespace LumenTrail
             sb.AppendLine("  IsLoggedIn = " + Account.IsLoggedIn);
             sb.AppendLine("  CurrentUser = '" + Account.CurrentUser + "'");
             sb.AppendLine("  AllUsers = " + Account.AllUsers().Length + " 个");
+            sb.AppendLine("  存档路径 = " + SaveStore.FilePath);
             sb.AppendLine();
         }
 

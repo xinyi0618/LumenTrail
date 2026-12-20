@@ -38,6 +38,7 @@ namespace LumenTrail
         float t;
         bool dead;
         float flash;
+        int maxHealth;
 
         Mode mode = Mode.Drift;
         float modeTimer;
@@ -54,6 +55,7 @@ namespace LumenTrail
             home = transform.position;
             noiseSeed = Random.Range(0f, 1000f);
             modeTimer = Random.Range(0.5f, 2f);
+            maxHealth = Mathf.Max(1, health);
         }
 
         void Update()
@@ -204,10 +206,32 @@ namespace LumenTrail
                 fx.Collect(transform.position, new Color(0.85f, 0.9f, 1f));
             }
 
+            CodexCatalog.DiscoverEnemy("moth");
             if (GameManager.Instance != null) GameManager.Instance.OnEnemyDefeated();
             Sound.Play("stomp");
 
-            Destroy(gameObject, 0.05f);
+            // 不销毁：回收进 EnemyPool，玩家受伤重生时复活复用（见 ReviveFromPool）
+            EnemyPool.Release("moth", gameObject);
+        }
+
+        /// <summary>从对象池重新激活：把状态恢复到刚生成时的样子。</summary>
+        public void ReviveFromPool()
+        {
+            dead = false;
+            health = maxHealth;
+            flash = 0f;
+            mode = Mode.Drift;
+            modeTimer = Random.Range(0.5f, 2f);
+            cooldownTimer = 0f;
+            t = 0f;
+            transform.position = home;
+            if (sr != null) sr.color = Color.white;
+            if (anim != null) anim.SetInteger("Mode", (int)Mode.Drift);
+            if (body != null)
+            {
+                body.simulated = true;
+                body.velocity = Vector2.zero;
+            }
         }
 
         void OnDrawGizmosSelected()

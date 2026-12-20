@@ -129,6 +129,10 @@ namespace LumenTrail
         /// <summary>应用道具效果（幸运方块会递归调用）。</summary>
         void ApplyEffect(PickupKind k, GameManager gm, HeroController hero)
         {
+            // 收集图鉴 & 成就统计（幸运方块开出的奖励道具也算解锁）
+            CodexCatalog.DiscoverPickup(k);
+            if (k == PickupKind.Lucky) Account.AddInt("Stat.Lucky", 1);
+
             switch (k)
             {
                 case PickupKind.Heart:

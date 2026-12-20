@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Profiling;
 using UnityEngine.SceneManagement;
 
 namespace LumenTrail
@@ -20,10 +21,17 @@ namespace LumenTrail
         public bool infiniteJumps;
         public bool noClip;
         public bool showStats = true;
+        [Tooltip("F12 独立性能 HUD（FPS / 帧时间 / 内存 / GC / 对象数）")]
+        public bool showPerfHud;
 
         float fps;
+        float avgFrameMs;
+        float worstFrameMs;
+        float worstFrameAccum;
         float fpsTimer;
         int fpsFrames;
+        float memAllocMb, memReservedMb, memMonoMb;
+        int gcCount, objectCount;
         string statusMessage = "";
         float statusTimer;
 
@@ -51,6 +59,13 @@ namespace LumenTrail
             {
                 enabled = !enabled;
                 Toast(enabled ? "开发者模式：开" : "开发者模式：关");
+            }
+
+            // F12 独立性能 HUD（不需要打开 F1 面板；发布版也能用）
+            if (Input.GetKeyDown(KeyCode.F12))
+            {
+                showPerfHud = !showPerfHud;
+                Toast(showPerfHud ? "性能 HUD：开" : "性能 HUD：关");
             }
 
             // F2 无敌
@@ -145,13 +160,31 @@ namespace LumenTrail
             }
 
             // 帧率
-            fpsTimer += Time.unscaledDeltaTime;
+            var frameDt = Time.unscaledDeltaTime;
+            fpsTimer += frameDt;
             fpsFrames++;
+            if (frameDt > worstFrameAccum) worstFrameAccum = frameDt;
             if (fpsTimer >= 0.5f)
             {
                 fps = fpsFrames / fpsTimer;
+                avgFrameMs = fpsTimer / Mathf.Max(1, fpsFrames) * 1000f;
+                worstFrameMs = worstFrameAccum * 1000f;
+                memAllocMb = Profiler.GetTotalAllocatedMemoryLong() / 1048576f;
+                memReservedMb = Profiler.GetTotalReservedMemoryLong() / 1048576f;
+                memMonoMb = Profiler.GetMonoUsedSizeLong() / 1048576f;
+                // 非 Development Build 里部分 Profiler 内存 API 可能返回 0，用进程工作集 / GC 托管堆兜底
+                if (memAllocMb <= 0f)
+                {
+                    try { memAllocMb = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1048576f; }
+                    catch { memAllocMb = 0f; }
+                }
+                if (memReservedMb <= 0f) memReservedMb = memAllocMb;
+                if (memMonoMb <= 0f) memMonoMb = System.GC.GetTotalMemory(false) / 1048576f;
+                gcCount = System.GC.CollectionCount(0);
+                objectCount = FindObjectsOfType<GameObject>().Length;
                 fpsTimer = 0f;
                 fpsFrames = 0;
+                worstFrameAccum = 0f;
             }
 
             if (statusTimer > 0f) statusTimer -= Time.unscaledDeltaTime;
@@ -248,7 +281,7 @@ namespace LumenTrail
 
         void OnGUI()
         {
-            if (!enabled && statusTimer <= 0f) return;
+            if (!enabled && !showPerfHud && statusTimer <= 0f) return;
 
             Styles();
 
@@ -258,7 +291,7 @@ namespace LumenTrail
             if (enabled)
             {
                 var w = 318f;
-                var h = 400f;
+                var h = 504f;
 
                 GUI.Box(new Rect(x, y, w, h), "", stylePanel);
 
@@ -281,7 +314,8 @@ namespace LumenTrail
                     ("F7  回满血", false),
                     ("F8  解锁全部", false),
                     ("F9  清空进度", false),
-                    ("F10 返回菜单", false)
+                    ("F10 返回菜单", false),
+                    ("F12 性能 HUD", showPerfHud)
                 };
 
                 foreach (var it in lines)
@@ -297,7 +331,13 @@ namespace LumenTrail
                 cy += 20f;
 
                 // 实时数据
-                GUI.Label(new Rect(x + 12f, cy, w - 24f, 20f), "FPS  " + fps.ToString("0"), styleItem);
+                GUI.Label(new Rect(x + 12f, cy, w - 24f, 20f), "FPS  " + fps.ToString("0.0") + "   平均帧 " + avgFrameMs.ToString("0.0") + " ms", styleItem);
+                cy += 18f;
+                GUI.Label(new Rect(x + 12f, cy, w - 24f, 20f), "最慢帧  " + worstFrameMs.ToString("0.0") + " ms", styleItem);
+                cy += 18f;
+                GUI.Label(new Rect(x + 12f, cy, w - 24f, 20f), "内存  已分配 " + memAllocMb.ToString("0.0") + " MB  保留 " + memReservedMb.ToString("0.0") + " MB", styleItem);
+                cy += 18f;
+                GUI.Label(new Rect(x + 12f, cy, w - 24f, 20f), "托管堆 " + memMonoMb.ToString("0.0") + " MB  GC " + gcCount + " 次  对象 " + objectCount, styleItem);
                 cy += 18f;
 
                 var gm = GameManager.Instance;
@@ -329,6 +369,24 @@ namespace LumenTrail
                 // 场景信息
                 var scene = SceneManager.GetActiveScene();
                 GUI.Label(new Rect(x + 12f, cy, w - 24f, 20f), "场景  " + scene.name, styleHint);
+            }
+
+            // ---- F12 独立性能 HUD（关闭 F1 面板时显示，答辩演示用）
+            if (showPerfHud && !enabled)
+            {
+                const float pw = 330f, ph = 136f;
+                // 放在右下角（底部操作栏右侧的空白区），不遮挡右上角关卡名/计时/进度
+                var py = Screen.height - ph - 24f;
+                GUI.Box(new Rect(x, py, pw, ph), "", stylePanel);
+                GUI.Label(new Rect(x + 12f, py + 6f, pw - 24f, 24f), "性能 HUD   (F12 关闭)", styleTitle);
+                GUI.Label(new Rect(x + 12f, py + 34f, pw - 24f, 20f),
+                    "FPS " + fps.ToString("0.0") + "   帧 " + avgFrameMs.ToString("0.0") + " ms  最慢 " + worstFrameMs.ToString("0.0") + " ms", styleItem);
+                GUI.Label(new Rect(x + 12f, py + 56f, pw - 24f, 20f),
+                    "内存 已分配 " + memAllocMb.ToString("0.0") + " MB / 保留 " + memReservedMb.ToString("0.0") + " MB", styleItem);
+                GUI.Label(new Rect(x + 12f, py + 78f, pw - 24f, 20f),
+                    "托管 " + memMonoMb.ToString("0.0") + " MB   GC " + gcCount + " 次   对象 " + objectCount, styleItem);
+                GUI.Label(new Rect(x + 12f, py + 100f, pw - 24f, 20f),
+                    Screen.width + " × " + Screen.height + "   开发版 " + (Debug.isDebugBuild ? "是" : "否"), styleHint);
             }
 
             // 操作提示

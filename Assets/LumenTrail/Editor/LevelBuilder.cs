@@ -3,6 +3,7 @@ using Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.PostProcessing;
 
 namespace LumenTrail.EditorTools
 {
@@ -18,6 +19,7 @@ namespace LumenTrail.EditorTools
             ConfigBuilder.Ensure();    // ScriptableObject 参数资产（角色库/关卡库/手感）
             AudioMixerSetup.Build();   // Master / BGM / SFX 三组 AudioMixer
             CinematicSetup.EnsureShakeNoise();   // Cinemachine 震屏 NoiseSettings
+            PostFxSetup.RebuildProfile();       // Bloom / Vignette / 色调映射
             VisualFxSetup.Run();   // 生成/刷新材质（PulseGlow / LavaFlow / Starfield）
             AnimatorBuilder.Build();   // 生成主角 Animator 状态机与各角色 Override
 
@@ -456,6 +458,12 @@ namespace LumenTrail.EditorTools
                 c.radius = 0.55f;
 
                 go.AddComponent<Wick>();
+
+                // 2D 柔光：Built-in 下 2D 精灵不接收 Light 组件，用加色径向光晕让灯芯真正“发光”
+                var wickHalo = go.AddComponent<GlowAura>();
+                wickHalo.color = new Color(1f, 0.86f, 0.46f, 0.48f);
+                wickHalo.radius = 1.8f;
+                wickHalo.sortingOrder = 5;
             }
 
             // ---- 道具：回血 / 跳跃鞋 / 护盾
@@ -1305,6 +1313,9 @@ namespace LumenTrail.EditorTools
             brain.m_BlendUpdateMethod = CinemachineBrain.BrainUpdateMethod.LateUpdate;
             brain.m_DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Style.Cut, 0f);
             brain.m_ShowDebugText = false;
+
+            // ---- Built-in 后处理：Bloom 泛光 + Vignette 暗角 + ColorGrading 色调映射
+            PostFxSetup.AttachToCamera(go, PostFxSetup.EnsureProfile());
 
             var vcamGo = new GameObject("CM Virtual Camera");
             vcamGo.transform.SetParent(parent, false);

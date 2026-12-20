@@ -66,6 +66,8 @@ namespace LumenTrail
 
             var fx = ParticleFx.Instance;
             if (fx != null) fx.Collect(transform.position, new Color(1f, 0.88f, 0.45f));
+            // 光屑飞散的小光点也走对象池（DustSparkPool + 泛型 ObjectPool<T>），不再反复创建/销毁
+            DustSparkPool.Collect(transform.position, 6, new Color(1f, 0.88f, 0.45f));
             Sound.Play("dust");
 
             Destroy(gameObject, 0.02f);

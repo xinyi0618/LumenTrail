@@ -34,13 +34,13 @@ namespace LumenTrail
             ApplySaved();
         }
 
-        /// <summary>把 PlayerPrefs 里保存的三个音量应用到 Mixer 的暴露参数。</summary>
+        /// <summary>把 JSON 存档（全局设置）里保存的三个音量应用到 Mixer 的暴露参数。</summary>
         public static void ApplySaved()
         {
             Ensure();
-            SetMaster(PlayerPrefs.GetFloat("LumenTrail.Volume", 0.8f));
-            SetBgm(PlayerPrefs.GetFloat("LumenTrail.BgmVolume", 0.75f));
-            SetSfx(PlayerPrefs.GetFloat("LumenTrail.SfxVolume", 0.85f));
+            SetMaster(SaveStore.GetGlobalFloat("LumenTrail.Volume", 0.8f));
+            SetBgm(SaveStore.GetGlobalFloat("LumenTrail.BgmVolume", 0.75f));
+            SetSfx(SaveStore.GetGlobalFloat("LumenTrail.SfxVolume", 0.85f));
         }
 
         static float ToDb(float v)

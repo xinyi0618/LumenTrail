@@ -300,7 +300,7 @@ namespace LumenTrail
             Shutdown();
 
             var addr = string.IsNullOrEmpty(hostIpOrRoom)
-                ? PlayerPrefs.GetString("LT.LastHost", "")
+                ? SaveStore.GetGlobalString("LT.LastHost", "")
                 : hostIpOrRoom.Trim();
 
             // 空地址直接拒绝，避免连回自己
@@ -344,8 +344,7 @@ namespace LumenTrail
                 connected = true;
                 lastRecvTime = Time.time;
 
-                PlayerPrefs.SetString("LT.LastHost", addr);
-                PlayerPrefs.Save();
+                SaveStore.SetGlobalString("LT.LastHost", addr);
 
                 SendRaw("HELLO|" + RoomName + "|" + PlayerName);
 

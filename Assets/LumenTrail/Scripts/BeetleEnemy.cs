@@ -29,6 +29,7 @@ namespace LumenTrail
         float flash;
         float stun;
         float turnCooldown;
+        int maxHealth;
 
         void Awake()
         {
@@ -38,6 +39,7 @@ namespace LumenTrail
             anim = GetComponent<Animator>();
             home = transform.position;
             right = startRight;
+            maxHealth = Mathf.Max(1, health);
         }
 
         void Update()
@@ -206,10 +208,32 @@ namespace LumenTrail
                 fx.Collect(transform.position, new Color(0.6f, 0.9f, 0.5f));
             }
 
+            CodexCatalog.DiscoverEnemy("beetle");
             if (GameManager.Instance != null) GameManager.Instance.OnEnemyDefeated();
             Sound.Play("stomp");
 
-            Destroy(gameObject, 0.05f);
+            // 不销毁：回收进 EnemyPool，玩家受伤重生时复活复用（见 ReviveFromPool）
+            EnemyPool.Release("beetle", gameObject);
+        }
+
+        /// <summary>从对象池重新激活：把状态恢复到刚生成时的样子。</summary>
+        public void ReviveFromPool()
+        {
+            dead = false;
+            health = maxHealth;
+            flash = 0f;
+            stun = 0f;
+            turnCooldown = 0f;
+            right = startRight;
+            t = 0f;
+            transform.position = home;
+            if (sr != null) sr.color = Color.white;
+            if (anim != null) anim.SetBool("IsStunned", false);
+            if (body != null)
+            {
+                body.simulated = true;
+                body.velocity = Vector2.zero;
+            }
         }
 
         void OnDrawGizmosSelected()

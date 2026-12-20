@@ -13,7 +13,7 @@ namespace LumenTrail
     {
         public const string SceneName = "MainMenu";
 
-        enum Tab { Levels, Characters, Lan, Settings, Credits }
+        enum Tab { Levels, Characters, Lan, Settings, Codex, Credits }
 
         Canvas canvas;
         Tab tab = Tab.Levels;
@@ -22,7 +22,7 @@ namespace LumenTrail
         RectTransform contentRoot;
         readonly List<GameObject> spawned = new List<GameObject>();
 
-        Button tabLevels, tabChars, tabLan, tabSettings, tabCredits;
+        Button tabLevels, tabChars, tabLan, tabSettings, tabCodex, tabCredits;
         Text toastText;
         float toastTimer;
         Image bgImage;
@@ -164,7 +164,7 @@ namespace LumenTrail
             if (Input.GetKeyDown(KeyCode.Tab))
             {
                 var next = (int)tab + 1;
-                if (next > 4) next = 0;
+                if (next > (int)Tab.Credits) next = 0;
                 ApplyTab((Tab)next);
             }
             if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) Step(-1);
@@ -318,9 +318,9 @@ namespace LumenTrail
             var bar = UiKit.Rect(root, "TabBar");
             UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -228f), new Vector2(1020f, 56f));
 
-            var labels = new[] { "关卡选择", "角色选择", "局域网联机", "设置", "制作人员" };
-            var w = 180f;
-            var gap = 14f;
+            var labels = new[] { "关卡选择", "角色选择", "局域网联机", "设置", "图鉴成就", "制作人员" };
+            var w = 150f;
+            var gap = 10f;
             var startX = -(labels.Length * w + (labels.Length - 1) * gap) * 0.5f + w * 0.5f;
 
             Button[] btns = new Button[labels.Length];
@@ -332,7 +332,7 @@ namespace LumenTrail
                     new Vector2(startX + i * (w + gap), 0f), new Vector2(w, 52f));
 
                 var idx = i;
-                var b = UiKit.Button(rt, labels[i], 21, UiKit.Panel, UiKit.TextDim);
+                var b = UiKit.Button(rt, labels[i], 20, UiKit.Panel, UiKit.TextDim);
                 b.onClick.AddListener(() => { ApplyTab((Tab)idx); Sound.Play("ui"); });
                 btns[i] = b;
             }
@@ -341,7 +341,8 @@ namespace LumenTrail
             tabChars = btns[1];
             tabLan = btns[2];
             tabSettings = btns[3];
-            tabCredits = btns[4];
+            tabCodex = btns[4];
+            tabCredits = btns[5];
         }
 
         void BuildFooter(RectTransform root)
@@ -380,6 +381,7 @@ namespace LumenTrail
                 case "Characters": t = Tab.Characters; break;
                 case "Lan": t = Tab.Lan; break;
                 case "Settings": t = Tab.Settings; break;
+                case "Codex": t = Tab.Codex; break;
                 case "Credits": t = Tab.Credits; break;
                 default: t = Tab.Levels; break;
             }
@@ -397,6 +399,7 @@ namespace LumenTrail
             HighlightTab(tabChars, tab == Tab.Characters);
             HighlightTab(tabLan, tab == Tab.Lan);
             HighlightTab(tabSettings, tab == Tab.Settings);
+            HighlightTab(tabCodex, tab == Tab.Codex);
             HighlightTab(tabCredits, tab == Tab.Credits);
 
             switch (tab)
@@ -405,6 +408,7 @@ namespace LumenTrail
                 case Tab.Characters: BuildCharPage(); break;
                 case Tab.Lan: BuildLanPage(); break;
                 case Tab.Settings: BuildSettingsPage(); break;
+                case Tab.Codex: BuildCodexPage(); break;
                 case Tab.Credits: BuildCreditsPage(); break;
             }
         }
@@ -1297,11 +1301,11 @@ namespace LumenTrail
 
             // 三路音量：Master / BGM / SFX（接到 AudioMixer 的暴露参数）
             var slider = AddMixerSlider(box, "主音量", -30f,
-                PlayerPrefs.GetFloat("LumenTrail.Volume", 0.8f), v => LumenAudio.SetMaster(v));
+                SaveStore.GetGlobalFloat("LumenTrail.Volume", 0.8f), v => LumenAudio.SetMaster(v));
             var bgmSlider = AddMixerSlider(box, "背景音乐音量", -126f,
-                PlayerPrefs.GetFloat("LumenTrail.BgmVolume", 0.75f), v => LumenAudio.SetBgm(v));
+                SaveStore.GetGlobalFloat("LumenTrail.BgmVolume", 0.75f), v => LumenAudio.SetBgm(v));
             var sfxSlider = AddMixerSlider(box, "音效音量", -222f,
-                PlayerPrefs.GetFloat("LumenTrail.SfxVolume", 0.85f), v => LumenAudio.SetSfx(v));
+                SaveStore.GetGlobalFloat("LumenTrail.SfxVolume", 0.85f), v => LumenAudio.SetSfx(v));
 
             var t2 = UiKit.Rect(box, "FsLabel");
             UiKit.Place(t2, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -330f), new Vector2(300f, 32f));
@@ -1319,7 +1323,7 @@ namespace LumenTrail
 
             toggle.targetGraphic = togBg;
             toggle.graphic = checkImg;
-            toggle.isOn = PlayerPrefs.GetInt("LumenTrail.Fullscreen", 1) == 1;
+            toggle.isOn = SaveStore.GetGlobalInt("LumenTrail.Fullscreen", 1) == 1;
             toggle.onValueChanged.AddListener(v => Screen.fullScreen = v);
 
             var svRt = UiKit.Rect(box, "Save");
@@ -1327,11 +1331,10 @@ namespace LumenTrail
             var svBtn = UiKit.Button(svRt, "保 存 设 置", 22, UiKit.Green, new Color(0.05f, 0.12f, 0.07f));
             svBtn.onClick.AddListener(() =>
             {
-                PlayerPrefs.SetFloat("LumenTrail.Volume", slider.value);
-                PlayerPrefs.SetFloat("LumenTrail.BgmVolume", bgmSlider.value);
-                PlayerPrefs.SetFloat("LumenTrail.SfxVolume", sfxSlider.value);
-                PlayerPrefs.SetInt("LumenTrail.Fullscreen", toggle.isOn ? 1 : 0);
-                PlayerPrefs.Save();
+                SaveStore.SetGlobalFloat("LumenTrail.Volume", slider.value);
+                SaveStore.SetGlobalFloat("LumenTrail.BgmVolume", bgmSlider.value);
+                SaveStore.SetGlobalFloat("LumenTrail.SfxVolume", sfxSlider.value);
+                SaveStore.SetGlobalInt("LumenTrail.Fullscreen", toggle.isOn ? 1 : 0);
                 ShowToast("设置已保存");
                 Sound.Play("ui");
             });
@@ -1513,14 +1516,13 @@ namespace LumenTrail
             };
             dd.options = options;
 
-            var idx = PlayerPrefs.GetInt("LumenTrail.ResIdx", 0);
+            var idx = SaveStore.GetGlobalInt("LumenTrail.ResIdx", 0);
             dd.value = Mathf.Clamp(idx, 0, options.Count - 1);
             dd.RefreshShownValue();
 
             dd.onValueChanged.AddListener(v =>
             {
-                PlayerPrefs.SetInt("LumenTrail.ResIdx", v);
-                PlayerPrefs.Save();
+                SaveStore.SetGlobalInt("LumenTrail.ResIdx", v);
 
                 int w = 1920, h = 1080;
                 switch (v)
@@ -1545,6 +1547,119 @@ namespace LumenTrail
         }
 
         // ---------------------------------------------------------- 制作人员
+
+        // ---------------------------------------------------------- 图鉴 / 成就页
+
+        void BuildCodexPage()
+        {
+            var box = UiKit.Rect(contentRoot, "CodexBox");
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(1460f, 650f));
+            Spawn(box);
+            UiKit.Image(box, UiKit.Panel);
+
+            var entries = CodexCatalog.Entries();
+            var totalEntries = entries.Count;
+            var foundEntries = 0;
+            foreach (var e in entries) if (e.unlocked) foundEntries++;
+            var achs = CodexCatalog.Achievements();
+            var totalAch = achs.Count;
+            var foundAch = 0;
+            foreach (var a in achs) if (a.unlocked) foundAch++;
+
+            var titleRt = UiKit.Rect(box, "Title");
+            UiKit.Place(titleRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(32f, -16f), new Vector2(600f, 40f));
+            UiKit.Label(titleRt, "图 鉴 与 成 就", 30, UiKit.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var sumRt = UiKit.Rect(box, "Summary");
+            UiKit.Place(sumRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-32f, -20f), new Vector2(900f, 32f));
+            UiKit.Label(sumRt, "图鉴  " + foundEntries + " / " + totalEntries + "　·　成就  " + foundAch + " / " + totalAch + "　·　账号进度自动保存", 18, UiKit.TextDim, TextAnchor.MiddleRight);
+
+            var lineRt = UiKit.Rect(box, "Divider");
+            UiKit.Place(lineRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(1396f, 2f));
+            UiKit.Image(lineRt, new Color(0.35f, 0.5f, 0.8f, 0.32f)).raycastTarget = false;
+
+            // -------- 左列：成就
+            var achHead = UiKit.Rect(box, "AchHead");
+            UiKit.Place(achHead, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(34f, -66f), new Vector2(430f, 28f));
+            UiKit.Label(achHead, "成 就　" + foundAch + " / " + totalAch, 23, UiKit.GoldSoft, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            for (var i = 0; i < achs.Count; i++)
+            {
+                var a = achs[i];
+                var row = UiKit.Rect(box, "Ach_" + a.id);
+                UiKit.Place(row, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(34f, -100f - i * 64f), new Vector2(430f, 58f));
+                UiKit.Image(row, a.unlocked ? new Color(0.15f, 0.23f, 0.35f, 0.94f) : new Color(0.08f, 0.10f, 0.17f, 0.9f)).raycastTarget = false;
+
+                var stripe = UiKit.Rect(row, "Stripe");
+                stripe.anchorMin = new Vector2(0f, 0f); stripe.anchorMax = new Vector2(0f, 1f); stripe.pivot = new Vector2(0f, 0.5f);
+                stripe.anchoredPosition = Vector2.zero; stripe.sizeDelta = new Vector2(4f, 0f);
+                UiKit.Image(stripe, a.unlocked ? UiKit.Gold : new Color(0.25f, 0.32f, 0.45f, 0.7f)).raycastTarget = false;
+
+                var markRt = UiKit.Rect(row, "Mark");
+                UiKit.Place(markRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(28f, 28f));
+                UiKit.Label(markRt, a.unlocked ? "★" : "☆", 23, a.unlocked ? UiKit.Gold : new Color(0.42f, 0.5f, 0.64f), TextAnchor.MiddleCenter, FontStyle.Bold);
+
+                var nameRt = UiKit.Rect(row, "Name");
+                UiKit.Place(nameRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -4f), new Vector2(250f, 26f));
+                UiKit.Label(nameRt, a.title, 20, a.unlocked ? Color.white : UiKit.TextDim, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+                var descRt = UiKit.Rect(row, "Desc");
+                UiKit.Place(descRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -30f), new Vector2(280f, 22f));
+                UiKit.Label(descRt, a.desc, 14, new Color(0.62f, 0.70f, 0.84f), TextAnchor.MiddleLeft);
+
+                var progRt = UiKit.Rect(row, "Progress");
+                UiKit.Place(progRt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(100f, 24f));
+                UiKit.Label(progRt, a.ProgressText, 15, a.unlocked ? UiKit.Green : new Color(0.56f, 0.64f, 0.78f), TextAnchor.MiddleRight, a.unlocked ? FontStyle.Bold : FontStyle.Normal);
+            }
+
+            var tipRt = UiKit.Rect(box, "FootTip");
+            UiKit.Place(tipRt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(34f, 20f), new Vector2(440f, 24f));
+            UiKit.Label(tipRt, "小提示：图鉴、成就和通关记录都会随账号写入 JSON 存档。", 14, new Color(0.52f, 0.60f, 0.74f), TextAnchor.MiddleLeft);
+
+            // -------- 右列：5×3 收集图鉴卡片
+            var codexHead = UiKit.Rect(box, "CodexHead");
+            UiKit.Place(codexHead, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(492f, -66f), new Vector2(600f, 28f));
+            UiKit.Label(codexHead, "收 集 图 鉴　" + foundEntries + " / " + totalEntries, 23, UiKit.GoldSoft, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            const float cardW = 300f, cardH = 96f, gapX = 12f, gapY = 8f;
+            for (var i = 0; i < entries.Count; i++)
+            {
+                var e = entries[i];
+                var col = i % 3;
+                var row = i / 3;
+                var card = UiKit.Rect(box, "Codex_" + e.id);
+                UiKit.Place(card, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(492f + col * (cardW + gapX), -100f - row * (cardH + gapY)), new Vector2(cardW, cardH));
+                UiKit.Image(card, e.unlocked ? new Color(0.11f, 0.15f, 0.27f, 0.95f) : new Color(0.065f, 0.08f, 0.14f, 0.9f)).raycastTarget = false;
+
+                // 左侧强调色条：已解锁金色，未解锁灰蓝
+                var stripe = UiKit.Rect(card, "Stripe");
+                stripe.anchorMin = new Vector2(0f, 0f); stripe.anchorMax = new Vector2(0f, 1f); stripe.pivot = new Vector2(0f, 0.5f);
+                stripe.anchoredPosition = Vector2.zero; stripe.sizeDelta = new Vector2(4f, 0f);
+                UiKit.Image(stripe, e.unlocked ? UiKit.Gold : new Color(0.24f, 0.31f, 0.45f, 0.6f)).raycastTarget = false;
+
+                var iconBg = UiKit.Rect(card, "IconBg");
+                UiKit.Place(iconBg, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(64f, 64f));
+                UiKit.Image(iconBg, e.unlocked ? new Color(0.16f, 0.22f, 0.36f, 0.9f) : new Color(0.10f, 0.12f, 0.20f, 0.85f)).raycastTarget = false;
+
+                var sprite = Art.Get(e.sprite);
+                if (sprite != null)
+                {
+                    var iconRt = UiKit.Rect(iconBg, "Icon");
+                    UiKit.Stretch(iconRt, 8, 8, 8, 8);
+                    var iconImg = UiKit.SpriteImage(iconRt, sprite, e.tint);
+                    iconImg.raycastTarget = false;
+                }
+
+                var nameRt = UiKit.Rect(card, "Name");
+                UiKit.Place(nameRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(86f, -9f), new Vector2(206f, 26f));
+                UiKit.Label(nameRt, e.name, 19, e.unlocked ? Color.white : new Color(0.58f, 0.65f, 0.78f), TextAnchor.MiddleLeft, FontStyle.Bold);
+
+                var descRt = UiKit.Rect(card, "Desc");
+                UiKit.Place(descRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(86f, -36f), new Vector2(206f, 54f));
+                UiKit.Label(descRt, e.desc, 13, e.unlocked ? new Color(0.68f, 0.76f, 0.88f) : new Color(0.44f, 0.51f, 0.64f), TextAnchor.UpperLeft);
+            }
+        }
 
         void BuildCreditsPage()
         {

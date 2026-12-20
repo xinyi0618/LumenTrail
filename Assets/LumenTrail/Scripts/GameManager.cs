@@ -153,6 +153,14 @@ namespace LumenTrail
             hudGo.transform.SetParent(transform, false);
             var hud = hudGo.AddComponent<GameHud>();
             hud.ShowIntro(levelName);
+
+            // 第一关新手教学：按键提示气泡 + 方向箭头（纯 UI，不阻挡操作）
+            if (levelIndex == 0)
+            {
+                var tutGo = new GameObject("TutorialGuide");
+                tutGo.transform.SetParent(transform, false);
+                tutGo.AddComponent<TutorialGuide>();
+            }
         }
 
 
@@ -383,6 +391,7 @@ namespace LumenTrail
         void AddDustInternal(int n, bool broadcast)
         {
             Dust += n;
+            Account.AddInt("Stat.Dust", n);
 
             // 关键：只有本地拾取才广播，收到的网络事件不再转发
             // 否则两人会互相触发形成无限循环
@@ -400,6 +409,7 @@ namespace LumenTrail
         void AddWickInternal(bool broadcast)
         {
             Wicks++;
+            Account.AddInt("Stat.Wicks", 1);
             Toast("拾得灯芯  " + Wicks + " / " + totalWicks);
 
             if (broadcast && TwoPlayerMode && LanNetwork.Instance != null)
@@ -409,7 +419,7 @@ namespace LumenTrail
         public void AddKey() { Keys++; Toast("获得钥匙"); }
         public void ConsumeKey() { if (Keys > 0) Keys--; }
 
-        public void OnEnemyDefeated() { EnemiesKilled++; }
+        public void OnEnemyDefeated() { EnemiesKilled++; Account.AddInt("Stat.Enemies", 1); }
 
         public void SetCheckpoint(Transform t) { if (t != null) checkpoint = t; }
 
@@ -492,6 +502,9 @@ namespace LumenTrail
                 body.position = p.position;
             }
             hero.transform.position = p.position;
+
+            // 受伤后在检查点重生：把此前击败并回收的敌人从对象池复活复用
+            EnemyPool.ReviveAll();
         }
 
         // ---- 通关条件

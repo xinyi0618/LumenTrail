@@ -16,6 +16,8 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 | `Assets/LumenTrail/Resources/Animations` | 4 个角色的 `AnimatorOverrideController` |
 | `Assets/LumenTrail/Resources/Config` | `CharacterDatabase.asset` / `LevelDatabase.asset` / `GameTuning.asset` |
 | `Assets/LumenTrail/Resources/Audio` | `LumenTrailMixer.mixer`（Master → BGM / SFX） |
+| `Assets/LumenTrail/Resources/Camera` | `ShakeNoise.asset`（Cinemachine 震屏 NoiseSettings） |
+| `Assets/LumenTrail/Resources/PostFX` | `LumenLevelPostFX.asset`（Bloom + Vignette + ColorGrading） |
 | `Assets/Scenes` | 5 个关卡场景 + 主菜单场景 |
 
 ## 操作
@@ -23,6 +25,8 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 `A/D` 移动　`空格` 跳跃（二段跳 / 三段跳随角色）　`Shift` 冲刺　贴墙时跳 = 蹬墙跳　踩敌人头顶 = 击杀
 
 `R` 重开本关　`Esc` 暂停　`Q` 回主菜单　`Tab` 主菜单切换页签
+
+调试：`F1` 开发者模式（含性能面板）　`F12` 独立性能 HUD（FPS / 帧时间 / 内存 / GC / 对象数）
 
 ## 主角动画（Animator / Mecanim 状态机）
 
@@ -44,7 +48,7 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 * `Resources/Audio/LumenTrailMixer.mixer`：Master 为根，下挂 `BGM`、`SFX` 两个子组
 * 暴露参数：`MasterVolume`、`BgmVolume`、`SfxVolume`（dB，`LumenAudio` 把 0~1 线性值转 `20*log10`）
 * `GameManager` 的 `bgmSource` 路由到 BGM；`Sound.Init` 的 SFX 源路由到 SFX；主菜单也有自己的菜单 BGM + UI 音效源
-* 设置页 3 条滑条：主音量 / 背景音乐音量 / 音效音量，实时生效；「保存设置」写 `PlayerPrefs`（`LumenTrail.Volume` / `BgmVolume` / `SfxVolume`）
+* 设置页 3 条滑条：主音量 / 背景音乐音量 / 音效音量，实时生效；「保存设置」写 JSON 存档的全局设置（`LumenTrail.Volume` / `BgmVolume` / `SfxVolume`）
 * Mixer 缺失时回退 `AudioListener.volume`
 
 ## ScriptableObject 参数
@@ -80,12 +84,68 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 | `LumenTrail/PulseGlow` | `Mat_PulseGlow` | 光屑、灯芯、道具：呼吸式发光 |
 | `LumenTrail/LavaFlow` | `Mat_LavaFlow` | 第五关熔岩：用世界坐标驱动的流动纹理 |
 | `LumenTrail/Backdrop` | `Mat_Starfield` | 相机背景：垂直渐变 + 星点闪烁 + 缓慢星云 |
-| `LumenTrail/GlowAura` | `Mat_GlowAura` | 提灯少年 / 灯屋检查点 / 灯塔：加色径向光晕，呼吸脉冲 |
+| `LumenTrail/GlowAura` | `Mat_GlowAura` | 提灯少年 / 灯屋检查点 / 灯塔 / 灯芯：加色径向光晕，呼吸脉冲 |
 
 * `ParallaxBackground`（挂相机）：两层循环重复的云（远层 5 朵 factor 0.035，近层 4 朵 factor 0.085），随相机移动产生视差
 * `GlowAura`：运行时在宿主身后生成一块 `Mat_GlowAura` SpriteRenderer，半径/颜色可调
 
 材质缺失时 `LumenFx` / `GlowAura` 会静默跳过并回退默认，不影响玩法。
+
+## 后处理（Built-in + Post Processing Stack v2 3.5.4）
+
+* 主相机 `PostProcessLayer`（`m_Resources = PostProcessResources`）+ 全局 `PostProcessVolume`（`PostFX Volume`，weight=1）
+* `Resources/PostFX/LumenLevelPostFX.asset` 一个共享 Profile，三个效果：
+  * **Bloom**：intensity 4.2、threshold 0.68、softKnee 0.6、diffusion 6.8，暖白泛光让灯/光屑/光晕更亮
+  * **Vignette**：Classic、intensity 0.30、smoothness 0.42，四周轻微暗角聚焦中心
+  * **ColorGrading**：HDR 模式 + Neutral 色调映射 + postExposure 0.10 / contrast 5 / saturation 6
+* 生成：`Editor/PostFxSetup.cs`（`RebuildProfile` / `AttachToCamera`）。注意程序化创建参数后要 `SetAllOverridesTo(true)`，
+  否则 `overrideState=false` 的数值会被 Volume 混合忽略（Bloom 会退回 0）。
+* 像素画不启用后处理抗锯齿；HUD 是 ScreenSpaceOverlay，不受后处理影响。
+
+## JSON 存档（SaveStore）
+
+* 文件：`Application.persistentDataPath/LumenTrail/save.json`（Windows 为 `AppData/LocalLow/<Company>/<Product>/LumenTrail/save.json`）
+* `SaveData`：`version`、`currentUser`、`accounts[]`（`user/passHash/created/data[]`）、`globals[]`
+* 所有账号、通关记录、最佳时间、角色/关卡选择、图鉴/成就统计、音量/全屏/分辨率/上次主机都写入同一份 JSON；
+  运行时代码不再直接读写 PlayerPrefs（只剩 `SaveStore` 的旧数据迁移读取）
+* 写入：临时文件 + `File.Replace` 原子替换，旧文件自动成为 `save.json.bak`；每次 `Account.Set...` / `SaveStore.Set...` 即写盘
+* 容错：主文件损坏 → 自动用 `.bak` 恢复并重写主文件；主文件丢失 → `.bak` 恢复；都没有 → 检查旧版 `PlayerPrefs` 并一次性迁移（旧数据不删）
+* 测试用 `SaveStore.UsePathForTests(path)` 可隔离真实存档
+
+## 对象池完善
+
+* `ObjectPool<T>`（`ObjectPool.cs`）：泛型组件池，支持预热、上限、Get/Release、Created/Active/Idle/Reused 统计
+* `DustSparkPool`（`DustSparkPool.cs`）：光屑拾取时的飞散小光点，预热 24 个、跨场景复用，飞完自动归还；`LumenDust` 收集时触发
+* `EnemyPool`（`EnemyPool.cs`）：被击败的苔甲虫/灯蛾不销毁，`SetActive(false)` 回收到当前场景的池；
+  玩家受伤被送回检查点时 `EnemyPool.ReviveAll()` 重新激活并 `ReviveFromPool()` 重置血量/位置/速度/减速状态，可再次击败并再次入池
+* 原 `ParticleFx` 的自有粒子池继续使用（命中、尘土、光束、拖尾等）
+* 本游戏没有子弹/投射物系统，因此没有另造子弹；池化落地在光点、敌人与原有粒子
+
+## 第一关新手教学（TutorialGuide）
+
+* 仅 `levelIndex == 0` 时由 `GameManager.Start` 创建（第二关起没有）
+* 独立 Canvas（sortingOrder 90，在 HUD 100 之下、场景之上），`CanvasGroup.blocksRaycasts=false` 不挡任何操作
+* 跟随英雄的按键气泡（金色键帽 + 说明）+ 方向箭头：`A / D` 左右移动 → 空格跳过尖刺 → 按住空格高跳 → `Shift` 冲刺 → 踩头击退 → 集齐光屑与灯芯点亮灯塔
+* 按英雄走过距离（相对关卡原点）推进，每步至少展示 1.1 秒；暂停/结算/死亡时自动隐藏，恢复后重新显示
+* 无宇宙/布局依赖：用 `RectTransformUtility.ScreenPointToLocalPointInRectangle` 把英雄世界坐标投影到 Canvas，并夹在屏幕内
+
+## 图鉴与成就（主菜单第六页签）
+
+* 导航栏 6 个页签：关卡选择 / 角色选择 / 局域网联机 / 设置 / **图鉴成就** / 制作人员（按钮宽 150、间距 10，兼容 1020 的 TabBar）
+* `CodexCatalog`：
+  * 图鉴 15 条：光屑、灯芯、7 种道具（回血红心/跳跃鞋/护盾/光之磁铁/缓冲护符/时光沙漏/幸运方块）、2 种敌人（苔甲虫/灯蛾）、4 个角色（阿跃/阿闪/阿翔/阿萤）
+  * 未发现显示 `？？？` 与灰蓝图标，已发现显示名称/描述/原色图标
+  * 成就 7 项：初燃灯火（通 1 关）、五境巡行（通 5 关）、拾光成河（累计 100 光屑）、灯芯守望（累计 10 灯芯）、虫蛾克星（累计 15 敌人）、幸运常客（累计 5 幸运方块）、无瑕引路（任意 S 评级）
+  * 解锁记录随账号写入 JSON：`Codex.Pickup.<枚举>`、`Codex.Enemy.beetle/moth`；累计统计：`Stat.Dust/Stat.Wicks/Stat.Enemies/Stat.Lucky`
+  * 拾取道具时 `Pickup.ApplyEffect` 记录（幸运方块开出的奖励道具也算解锁），敌人 `Die()` 记录敌人图鉴，`GameManager` 的 AddDust/AddWick/OnEnemyDefeated 累加统计
+* 图鉴页：左列 7 条成就（☆/★ + 进度 text），右列 3×5 卡片网格（图标、名称、描述），顶部汇总「图鉴 15/15 · 成就 7/7 · 账号进度自动保存」
+
+## 性能 HUD（DevMode）
+
+* `F1` 开发者面板新增：平均帧时间、最慢帧、内存已分配/保留、托管堆、GC 次数、对象数、FPS
+* `F12` 独立紧凑性能 HUD（放在右下角、底部操作栏右侧的空白区，不挡右上角关卡信息）：
+  `FPS / 帧时间 / 最慢帧 / 内存已分配 / 保留 / 托管堆 / GC / 对象数 / 分辨率 / 是否开发版`
+* 每 0.5 秒（unscaled time）采样一次：`Profiler.GetTotalAllocatedMemoryLong()`、`GetTotalReservedMemoryLong()`、`GetMonoUsedSizeLong()`、`GC.CollectionCount(0)`、`FindObjectsOfType<GameObject>().Length`
 
 ## 编辑器菜单（Tools/LumenTrail）
 
@@ -95,6 +155,8 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 * 生成主角 Animator 状态机 — `AnimatorBuilder.Run`
 * 生成 AudioMixer — `AudioMixerSetup.Run`
 * 生成 ScriptableObject 配置 — `ConfigBuilder.Ensure`
+* 重建后处理 Profile — `PostFxSetup.RebuildProfile`（`BuildAll` 会自动调用）
+* 生成 Cinemachine 震屏 Noise — `CinematicSetup.Run`（`BuildAll` 会自动调用）
 
 ## 版本管理
 
