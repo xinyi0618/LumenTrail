@@ -113,6 +113,7 @@ namespace LumenTrail
         Rigidbody2D body;
         SpriteRenderer sr;
         CapsuleCollider2D col;
+        Animator anim;
 
         float coyoteTimer;
         float jumpBufferTimer;
@@ -143,12 +144,25 @@ namespace LumenTrail
             body = GetComponent<Rigidbody2D>();
             sr = GetComponent<SpriteRenderer>();
             col = GetComponent<CapsuleCollider2D>();
+            anim = GetComponent<Animator>();
             visual = sr.transform;
             fx = FindObjectOfType<ParticleFx>();
             trail = GetComponent<TrailRenderer>();
             if (trail != null) trail.enabled = false;
 
             ApplyCharacter(CharacterCatalog.Current);
+        }
+
+        /// <summary>给当前角色换上对应的 AnimatorOverrideController（共用 Controller，只换动画片段）。</summary>
+        void ApplyAnimator(CharacterDef def)
+        {
+            if (anim == null) return;
+            var id = def != null ? def.id : "ayue";
+            var ctrl = Resources.Load<RuntimeAnimatorController>("Animations/Hero_" + id);
+            if (ctrl == null) return;
+            anim.runtimeAnimatorController = ctrl;
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         }
 
         public void ApplyCharacter(CharacterDef def)
@@ -165,6 +179,7 @@ namespace LumenTrail
             jumpCount = Mathf.Max(1, Character.jumpCount);
             airDashCount = Mathf.Max(0, Character.airDashCount);
 
+            ApplyAnimator(Character);
             RefreshSprite();
         }
 
@@ -628,6 +643,23 @@ namespace LumenTrail
                 sr.color = Color.white;
             }
 
+            sr.flipX = State == HeroState.WallSlide ? (WallDir > 0) : !FacingRight;
+
+            // ---- Animator 状态机负责选状态和播放帧：这里只把游戏逻辑状态翻译成参数
+            if (anim != null && anim.runtimeAnimatorController != null)
+            {
+                anim.SetFloat("Speed", Speed01);
+                anim.SetBool("IsGrounded", IsGrounded);
+                anim.SetFloat("Vy", body != null ? body.velocity.y : 0f);
+                anim.SetBool("IsRunning", State == HeroState.Run);
+                anim.SetBool("IsWallSliding", State == HeroState.WallSlide);
+                anim.SetBool("IsDashing", State == HeroState.Dash);
+                anim.SetBool("IsHurt", State == HeroState.Hurt);
+                anim.SetBool("IsDead", State == HeroState.Dead);
+                return;
+            }
+
+            // ---- 回退：动画资产缺失时仍用旧的代码切帧
             string key;
             switch (State)
             {
@@ -643,8 +675,13 @@ namespace LumenTrail
 
             var sprite = Art.Get(key);
             if (sprite != null) sr.sprite = sprite;
+        }
 
-            sr.flipX = State == HeroState.WallSlide ? (WallDir > 0) : !FacingRight;
+        /// <summary>Animation Event：奔跑循环第 1、4 帧发出脚步声（只有真正在地面奔跑时才响，防止过渡帧误触）。</summary>
+        public void OnAnimFootstep()
+        {
+            if (!IsGrounded || State != HeroState.Run) return;
+            Sound.Play("step");
         }
 
         void OnDrawGizmosSelected()

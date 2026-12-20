@@ -41,6 +41,7 @@ namespace LumenTrail
                 case "doublejump": return Sweep(620f, 1020f, 0.13f, 0.28f, false);
                 case "walljump": return Sweep(520f, 920f, 0.12f, 0.28f, true);
                 case "land": return Noise(0.09f, 0.22f, 240f);
+                case "step": return Noise(0.035f, 0.055f, 200f);
                 case "dash": return Sweep(900f, 260f, 0.16f, 0.30f, true);
                 case "dust": return Arp(new[] { 1046f, 1318f, 1568f }, 0.05f, 0.26f);
                 case "wick": return Arp(new[] { 784f, 1046f, 1318f, 1568f, 2093f }, 0.06f, 0.30f);

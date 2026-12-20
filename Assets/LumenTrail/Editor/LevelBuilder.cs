@@ -15,6 +15,7 @@ namespace LumenTrail.EditorTools
         {
             ArtBaker.BakeAll(false);
             VisualFxSetup.Run();   // 生成/刷新材质（PulseGlow / LavaFlow / Starfield）
+            AnimatorBuilder.Build();   // 生成主角 Animator 状态机与各角色 Override
 
             var all = LevelCatalog.All();
             for (var i = 0; i < all.Length; i++) BuildOne(all[i], i);
@@ -1231,7 +1232,17 @@ namespace LumenTrail.EditorTools
             trail.endColor = new Color(0.6f, 0.85f, 1f, 0f);
             trail.enabled = false;
 
-            return go.AddComponent<HeroController>();
+            var hc = go.AddComponent<HeroController>();
+
+            // Animator 状态机（Mecanim）：8 个状态 + 角色 Override，用于决定当前播放的 Sprite 帧
+            var anim = go.AddComponent<Animator>();
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            var ctrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
+                "Assets/LumenTrail/Resources/Animations/Hero_" + CharacterCatalog.Current.id + ".controller");
+            if (ctrl != null) anim.runtimeAnimatorController = ctrl;
+
+            return hc;
         }
 
         static void BuildCamera(Transform parent, Vector3 start, LevelDef lv)

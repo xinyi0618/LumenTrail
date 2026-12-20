@@ -18,6 +18,17 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 
 `R` 重开本关　`Esc` 暂停　`Q` 回主菜单　`Tab` 主菜单切换页签
 
+## 主角动画（Animator / Mecanim 状态机）
+
+* `Assets/LumenTrail/Animations/HeroBase.controller`：公共状态机，8 个状态（Idle / Run / Jump / Fall / WallSlide / Dash / Hurt / Dead）
+* `Assets/LumenTrail/Animations/Clips/`：4 个角色 × 8 组 = 32 个 `AnimationClip`（对 `SpriteRenderer.m_Sprite` 打关键帧）
+* `Assets/LumenTrail/Resources/Animations/Hero_<id>.controller`：4 个 `AnimatorOverrideController`，运行时按所选角色替换片段
+* `HeroController` 保留物理与状态逻辑，只把状态翻译成 Animator 参数（`IsGrounded` / `Vy` / `IsRunning` / `IsWallSliding` / `IsDashing` / `IsHurt` / `IsDead` / `Speed`）
+* 奔跑 clip 带 Animation Event `OnAnimFootstep()`（第 1、4 帧）→ 播放 `step` 音效
+* 动画资产缺失时 `HeroController` 自动回退到旧的代码切帧
+
+编辑器菜单 `Tools/LumenTrail/生成主角 Animator 状态机`（`AnimatorBuilder.Build`）负责重建上述资产。
+
 ## 视觉材质
 
 | 着色器 | 材质 | 应用对象 |
