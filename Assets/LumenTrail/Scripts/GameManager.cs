@@ -244,13 +244,17 @@ namespace LumenTrail
             var go = new GameObject("Audio");
             go.transform.SetParent(transform, false);
 
+            LumenAudio.Ensure();
+
             var sfx = go.AddComponent<AudioSource>();
             sfx.playOnAwake = false;
+            sfx.outputAudioMixerGroup = LumenAudio.SfxGroup;
             Sound.Init(sfx);
 
             bgmSource = go.AddComponent<AudioSource>();
             bgmSource.playOnAwake = false;
             bgmSource.loop = true;
+            bgmSource.outputAudioMixerGroup = LumenAudio.BgmGroup;
             bgmSource.volume = 0.32f;
             bgmSource.clip = Sound.BuildBgm(levelIndex % 3, 12f);
             bgmSource.Play();
@@ -263,7 +267,7 @@ namespace LumenTrail
                 if (IsLevelComplete || IsGameOver)
                 {
                     Time.timeScale = 1f;
-                    SceneManager.LoadScene(MainMenu.SceneName);
+                    SceneFlow.Load(MainMenu.SceneName);
                 }
                 else TogglePause();
             }
@@ -280,7 +284,7 @@ namespace LumenTrail
             if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.Q))
             {
                 Time.timeScale = 1f;
-                SceneManager.LoadScene(MainMenu.SceneName);
+                SceneFlow.Load(MainMenu.SceneName);
                 return;
             }
 
@@ -326,7 +330,7 @@ namespace LumenTrail
         public void RestartLevel()
         {
             Time.timeScale = 1f;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            SceneFlow.Load(SceneManager.GetActiveScene().name);
         }
 
         public void TogglePause()

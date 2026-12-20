@@ -81,6 +81,9 @@ namespace LumenTrail.EditorTools
 
             EditorUtility.SetDirty(controller);
 
+            // ---- 敌人状态机（苔甲虫 / 灯蛾）
+            BuildEnemyAnimators();
+
             // ---- 每个角色一个 AnimatorOverrideController
             for (var c = 0; c < chars.Length; c++)
             {
@@ -103,6 +106,65 @@ namespace LumenTrail.EditorTools
             AssetDatabase.Refresh();
             Debug.Log("[Animator] 状态机生成完成: " + StateNames.Length + " 状态, " +
                       (chars.Length * PoseKeys.Length) + " 个 Clip, " + chars.Length + " 个角色 Override");
+        }
+
+        // ============================================================ 敌人状态机
+
+        /// <summary>苔甲虫：Crawl（4 帧爬行循环）↔ Stunned（受击停顿）。</summary>
+        /// <summary>灯蛾：Drift / Swoop / Rest 三态，同一组 4 帧按不同播放速度呈现。</summary>
+        static void BuildEnemyAnimators()
+        {
+            EnsureFolder(Root, "Enemies");
+            var dir = Root + "/Enemies";
+
+            var beetleFrames = new Sprite[4];
+            var mothFrames = new Sprite[4];
+            for (var i = 0; i < 4; i++)
+            {
+                beetleFrames[i] = Spr("beetle_" + i);
+                mothFrames[i] = Spr("moth_" + i);
+            }
+
+            // ---- 苔甲虫
+            var crawl = MakeClipAt(dir, "beetle_crawl", beetleFrames, 8f, true, false);
+            var stunned = MakeClipAt(dir, "beetle_stunned", new[] { Spr("beetle_1") }, 12f, true, false);
+
+            var bc = AnimatorController.CreateAnimatorControllerAtPath(dir + "/Beetle.controller");
+            bc.AddParameter("IsStunned", AnimatorControllerParameterType.Bool);
+            var bsm = bc.layers[0].stateMachine;
+            bsm.name = "BeetleStates";
+            var bCrawl = bsm.AddState("Crawl"); bCrawl.motion = crawl;
+            var bStunned = bsm.AddState("Stunned"); bStunned.motion = stunned;
+            bStunned.speed = 1f;
+            bsm.defaultState = bCrawl;
+            var t = Link(bCrawl, bStunned); Is(t, "IsStunned");
+            t = Link(bStunned, bCrawl); Not(t, "IsStunned");
+            EditorUtility.SetDirty(bc);
+
+            // ---- 灯蛾
+            var drift = MakeClipAt(dir, "moth_drift", mothFrames, 9f, true, false);
+            var swoop = MakeClipAt(dir, "moth_swoop", mothFrames, 16f, true, false);
+            var rest = MakeClipAt(dir, "moth_rest", mothFrames, 4f, true, false);
+
+            var mc = AnimatorController.CreateAnimatorControllerAtPath(dir + "/Moth.controller");
+            mc.AddParameter("Mode", AnimatorControllerParameterType.Int);
+            var msm = mc.layers[0].stateMachine;
+            msm.name = "MothStates";
+            var mDrift = msm.AddState("Drift"); mDrift.motion = drift;
+            var mSwoop = msm.AddState("Swoop"); mSwoop.motion = swoop;
+            var mRest = msm.AddState("Rest"); mRest.motion = rest;
+            msm.defaultState = mDrift;
+
+            t = Link(mDrift, mSwoop); t.AddCondition(AnimatorConditionMode.Equals, 1f, "Mode");
+            t = Link(mDrift, mRest); t.AddCondition(AnimatorConditionMode.Equals, 2f, "Mode");
+            t = Link(mSwoop, mDrift); t.AddCondition(AnimatorConditionMode.Equals, 0f, "Mode");
+            t = Link(mSwoop, mRest); t.AddCondition(AnimatorConditionMode.Equals, 2f, "Mode");
+            t = Link(mRest, mDrift); t.AddCondition(AnimatorConditionMode.Equals, 0f, "Mode");
+            t = Link(mRest, mSwoop); t.AddCondition(AnimatorConditionMode.Equals, 1f, "Mode");
+            EditorUtility.SetDirty(mc);
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Animator] 敌人状态机生成完成: Beetle(2 状态) / Moth(3 状态)");
         }
 
         // ============================================================ 参数
@@ -280,6 +342,11 @@ namespace LumenTrail.EditorTools
 
         static AnimationClip MakeClip(string assetName, Sprite[] frames, float fps, bool loop, bool footstepEvents)
         {
+            return MakeClipAt(ClipDir, assetName, frames, fps, loop, footstepEvents);
+        }
+
+        static AnimationClip MakeClipAt(string dir, string assetName, Sprite[] frames, float fps, bool loop, bool footstepEvents)
+        {
             var clip = new AnimationClip();
             clip.name = assetName;
             clip.frameRate = fps;
@@ -316,7 +383,7 @@ namespace LumenTrail.EditorTools
                 AnimationUtility.SetAnimationEvents(clip, events);
             }
 
-            AssetDatabase.CreateAsset(clip, ClipDir + "/" + assetName + ".anim");
+            AssetDatabase.CreateAsset(clip, dir + "/" + assetName + ".anim");
             return clip;
         }
 

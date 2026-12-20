@@ -150,7 +150,32 @@ namespace LumenTrail
             trail = GetComponent<TrailRenderer>();
             if (trail != null) trail.enabled = false;
 
+            ApplyTuning();
             ApplyCharacter(CharacterCatalog.Current);
+        }
+
+        /// <summary>读取 ScriptableObject 的全局手感参数（GameTuning.asset）。</summary>
+        void ApplyTuning()
+        {
+            var t = GameTuning.Current;
+            if (t == null) return;
+
+            accel = t.accel;
+            airAccel = t.airAccel;
+            decel = t.decel;
+            airDecel = t.airDecel;
+            wallJumpPush = t.wallJumpPush;
+            coyoteTime = t.coyoteTime;
+            jumpBuffer = t.jumpBuffer;
+            fallMultiplier = t.fallMultiplier;
+            lowJumpMultiplier = t.lowJumpMultiplier;
+            maxFallSpeed = t.maxFallSpeed;
+            dashDuration = t.dashDuration;
+            wallSlideSpeed = t.wallSlideSpeed;
+            wallCheckDistance = t.wallCheckDistance;
+            squashRecovery = t.squashRecovery;
+            featherFallSpeed = t.featherFallSpeed;
+            if (body != null && t.gravityScale > 0f) body.gravityScale = t.gravityScale;
         }
 
         /// <summary>给当前角色换上对应的 AnimatorOverrideController（共用 Controller，只换动画片段）。</summary>
@@ -169,13 +194,14 @@ namespace LumenTrail
         {
             Character = def ?? CharacterCatalog.Current;
 
-            maxSpeed = 9f * Character.speedMultiplier;
-            jumpVelocity = 17f * Character.jumpMultiplier;
-            doubleJumpVelocity = 15.5f * Character.jumpMultiplier;
-            tripleJumpVelocity = 14f * Character.jumpMultiplier;
-            wallJumpVelocity = 16f * Character.jumpMultiplier;
-            dashSpeed = 24f * Character.dashMultiplier;
-            dashCooldown = 1.0f * Character.dashCooldownMultiplier;
+            var t = GameTuning.Current;
+            maxSpeed = (t != null ? t.maxSpeed : 9f) * Character.speedMultiplier;
+            jumpVelocity = (t != null ? t.jumpVelocity : 17f) * Character.jumpMultiplier;
+            doubleJumpVelocity = (t != null ? t.doubleJumpVelocity : 15.5f) * Character.jumpMultiplier;
+            tripleJumpVelocity = (t != null ? t.tripleJumpVelocity : 14f) * Character.jumpMultiplier;
+            wallJumpVelocity = (t != null ? t.wallJumpVelocity : 16f) * Character.jumpMultiplier;
+            dashSpeed = (t != null ? t.dashSpeed : 24f) * Character.dashMultiplier;
+            dashCooldown = (t != null ? t.dashCooldown : 1.0f) * Character.dashCooldownMultiplier;
             jumpCount = Mathf.Max(1, Character.jumpCount);
             airDashCount = Mathf.Max(0, Character.airDashCount);
 

@@ -44,6 +44,7 @@ namespace LumenTrail
         {
             BuildAll();
             ApplyTab(Tab.Levels);
+            EnsureMenuAudio();
 
             // 未登录则先弹出登录界面
             if (!Account.IsLoggedIn)
@@ -54,6 +55,29 @@ namespace LumenTrail
             // 已从关卡返回时，恢复联机监听
             EnsureNetwork();
             HookNetworkEvents();
+        }
+
+        /// <summary>主菜单音频：菜单 BGM + UI 音效，接入 AudioMixer 的 BGM / SFX 组。</summary>
+        void EnsureMenuAudio()
+        {
+            var old = GameObject.Find("MenuAudio");
+            if (old != null) return;
+
+            LumenAudio.Ensure();
+
+            var go = new GameObject("MenuAudio");
+            var ui = go.AddComponent<AudioSource>();
+            ui.playOnAwake = false;
+            ui.outputAudioMixerGroup = LumenAudio.SfxGroup;
+            Sound.Init(ui);
+
+            var bgm = go.AddComponent<AudioSource>();
+            bgm.playOnAwake = false;
+            bgm.loop = true;
+            bgm.outputAudioMixerGroup = LumenAudio.BgmGroup;
+            bgm.volume = 0.26f;
+            bgm.clip = Sound.BuildBgm(0, 12f);
+            bgm.Play();
         }
 
         bool networkHooked;
@@ -1263,61 +1287,24 @@ namespace LumenTrail
         void BuildSettingsPage()
         {
             var box = UiKit.Rect(contentRoot, "SettingsBox");
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(780f, 540f));
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(780f, 700f));
             Spawn(box);
             UiKit.Image(box, UiKit.Panel);
 
-            var cur = PlayerPrefs.GetFloat("LumenTrail.Volume", 0.8f);
-
-            var t1 = UiKit.Rect(box, "VolLabel");
-            UiKit.Place(t1, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -30f), new Vector2(300f, 32f));
-            UiKit.Label(t1, "主音量", 24, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
-
-            var vv = UiKit.Rect(box, "VolVal");
-            UiKit.Place(vv, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -30f), new Vector2(120f, 32f));
-            var volLabel = UiKit.Label(vv, Mathf.RoundToInt(cur * 100) + "%", 22, UiKit.Gold, TextAnchor.MiddleRight);
-
-            var slRt = UiKit.Rect(box, "VolSlider");
-            UiKit.Place(slRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -88f), new Vector2(660f, 30f));
-
-            var slider = slRt.gameObject.AddComponent<Slider>();
-            slider.minValue = 0f;
-            slider.maxValue = 1f;
-            slider.value = cur;
-
-            var slBg = UiKit.Rect(slRt, "Background");
-            UiKit.Stretch(slBg, 0, 11, 0, 11);
-            UiKit.Image(slBg, new Color(0.16f, 0.19f, 0.28f, 1f));
-
-            var fillArea = UiKit.Rect(slRt, "FillArea");
-            UiKit.Stretch(fillArea, 0, 11, 0, 11);
-            var fill = UiKit.Rect(fillArea, "Fill");
-            UiKit.Stretch(fill);
-            var fillImg = UiKit.Image(fill, UiKit.Blue);
-
-            var handleArea = UiKit.Rect(slRt, "HandleArea");
-            UiKit.Stretch(handleArea);
-            var handle = UiKit.Rect(handleArea, "Handle");
-            handle.sizeDelta = new Vector2(26f, 26f);
-            UiKit.Image(handle, UiKit.Gold);
-
-            slider.fillRect = fill;
-            slider.handleRect = handle;
-            slider.targetGraphic = handle.GetComponent<Image>();
-            slider.direction = Slider.Direction.LeftToRight;
-
-            slider.onValueChanged.AddListener(v =>
-            {
-                AudioListener.volume = v;
-                if (volLabel != null) volLabel.text = Mathf.RoundToInt(v * 100) + "%";
-            });
+            // 三路音量：Master / BGM / SFX（接到 AudioMixer 的暴露参数）
+            var slider = AddMixerSlider(box, "主音量", -30f,
+                PlayerPrefs.GetFloat("LumenTrail.Volume", 0.8f), v => LumenAudio.SetMaster(v));
+            var bgmSlider = AddMixerSlider(box, "背景音乐音量", -126f,
+                PlayerPrefs.GetFloat("LumenTrail.BgmVolume", 0.75f), v => LumenAudio.SetBgm(v));
+            var sfxSlider = AddMixerSlider(box, "音效音量", -222f,
+                PlayerPrefs.GetFloat("LumenTrail.SfxVolume", 0.85f), v => LumenAudio.SetSfx(v));
 
             var t2 = UiKit.Rect(box, "FsLabel");
-            UiKit.Place(t2, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -156f), new Vector2(300f, 32f));
+            UiKit.Place(t2, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -330f), new Vector2(300f, 32f));
             UiKit.Label(t2, "全屏显示", 24, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             var tgRt = UiKit.Rect(box, "FsToggle");
-            UiKit.Place(tgRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-60f, -156f), new Vector2(44f, 44f));
+            UiKit.Place(tgRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-60f, -330f), new Vector2(44f, 44f));
             var togBg = UiKit.Image(tgRt, new Color(0.18f, 0.22f, 0.32f, 1f));
             var toggle = tgRt.gameObject.AddComponent<Toggle>();
 
@@ -1337,6 +1324,8 @@ namespace LumenTrail
             svBtn.onClick.AddListener(() =>
             {
                 PlayerPrefs.SetFloat("LumenTrail.Volume", slider.value);
+                PlayerPrefs.SetFloat("LumenTrail.BgmVolume", bgmSlider.value);
+                PlayerPrefs.SetFloat("LumenTrail.SfxVolume", sfxSlider.value);
                 PlayerPrefs.SetInt("LumenTrail.Fullscreen", toggle.isOn ? 1 : 0);
                 PlayerPrefs.Save();
                 ShowToast("设置已保存");
@@ -1376,15 +1365,63 @@ namespace LumenTrail
             BuildResolutionDropdown(box);
         }
 
+        /// <summary>在设置面板里生成一行「标签 + 百分比 + 滑条」，回调接入 AudioMixer。</summary>
+        Slider AddMixerSlider(RectTransform box, string label, float y, float cur, System.Action<float> apply)
+        {
+            var t1 = UiKit.Rect(box, label + "Label");
+            UiKit.Place(t1, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, y), new Vector2(360f, 32f));
+            UiKit.Label(t1, label, 24, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var vv = UiKit.Rect(box, label + "Val");
+            UiKit.Place(vv, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, y), new Vector2(120f, 32f));
+            var valueLabel = UiKit.Label(vv, Mathf.RoundToInt(cur * 100) + "%", 22, UiKit.Gold, TextAnchor.MiddleRight);
+
+            var slRt = UiKit.Rect(box, label + "Slider");
+            UiKit.Place(slRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y - 58f), new Vector2(660f, 30f));
+
+            var slider = slRt.gameObject.AddComponent<Slider>();
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = cur;
+
+            var slBg = UiKit.Rect(slRt, "Background");
+            UiKit.Stretch(slBg, 0, 11, 0, 11);
+            UiKit.Image(slBg, new Color(0.16f, 0.19f, 0.28f, 1f));
+
+            var fillArea = UiKit.Rect(slRt, "FillArea");
+            UiKit.Stretch(fillArea, 0, 11, 0, 11);
+            var fill = UiKit.Rect(fillArea, "Fill");
+            UiKit.Stretch(fill);
+            UiKit.Image(fill, UiKit.Blue);
+
+            var handleArea = UiKit.Rect(slRt, "HandleArea");
+            UiKit.Stretch(handleArea);
+            var handle = UiKit.Rect(handleArea, "Handle");
+            handle.sizeDelta = new Vector2(26f, 26f);
+            var handleImg = UiKit.Image(handle, UiKit.Gold);
+
+            slider.fillRect = fill;
+            slider.handleRect = handle;
+            slider.targetGraphic = handleImg;
+            slider.direction = Slider.Direction.LeftToRight;
+
+            slider.onValueChanged.AddListener(v =>
+            {
+                apply(v);
+                if (valueLabel != null) valueLabel.text = Mathf.RoundToInt(v * 100) + "%";
+            });
+            return slider;
+        }
+
         /// <summary>分辨率选择下拉框（UGUI Dropdown）。</summary>
         void BuildResolutionDropdown(RectTransform box)
         {
             var lbl = UiKit.Rect(box, "ResLabel");
-            UiKit.Place(lbl, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -196f), new Vector2(300f, 32f));
+            UiKit.Place(lbl, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -380f), new Vector2(300f, 32f));
             UiKit.Label(lbl, "窗口分辨率", 24, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             var ddRt = UiKit.Rect(box, "ResDropdown");
-            UiKit.Place(ddRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -196f), new Vector2(280f, 44f));
+            UiKit.Place(ddRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -380f), new Vector2(280f, 44f));
 
             var bg = ddRt.gameObject.AddComponent<Image>();
             bg.sprite = UiSkins.RoundedButton;
@@ -1648,8 +1685,8 @@ namespace LumenTrail
         {
             LevelCatalog.CurrentIndex = idx;
             var scene = "LumenTrail_Level0" + (idx + 1);
-            if (Application.CanStreamedLevelBeLoaded(scene)) SceneManager.LoadScene(scene);
-            else SceneManager.LoadScene("LumenTrail_Level01");
+            if (Application.CanStreamedLevelBeLoaded(scene)) SceneFlow.Load(scene);
+            else SceneFlow.Load("LumenTrail_Level01");
         }
     }
 }

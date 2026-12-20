@@ -14,6 +14,8 @@ namespace LumenTrail.EditorTools
         public static void BuildAll()
         {
             ArtBaker.BakeAll(false);
+            ConfigBuilder.Ensure();    // ScriptableObject 参数资产（角色库/关卡库/手感）
+            AudioMixerSetup.Build();   // Master / BGM / SFX 三组 AudioMixer
             VisualFxSetup.Run();   // 生成/刷新材质（PulseGlow / LavaFlow / Starfield）
             AnimatorBuilder.Build();   // 生成主角 Animator 状态机与各角色 Override
 
@@ -706,6 +708,13 @@ namespace LumenTrail.EditorTools
                 bt.patrolRange = b.z;
                 bt.startRight = Mathf.RoundToInt(b.x) % 2 == 0;
                 bt.health = 2;
+
+                // 敌人 Animator：Crawl / Stunned
+                var bAnim = go.AddComponent<Animator>();
+                bAnim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
+                    "Assets/LumenTrail/Animations/Enemies/Beetle.controller");
+                bAnim.applyRootMotion = false;
+                bAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
 
             foreach (var m in lv.moths)
@@ -741,6 +750,13 @@ namespace LumenTrail.EditorTools
                 mt.horizontalRange = 3.2f;
                 mt.leashRadius = DifficultyCurve.MothLeash(levelIndex);
                 mt.aggroRadius = 5.0f;
+
+                // 敌人 Animator：Drift / Swoop / Rest
+                var mAnim = go.AddComponent<Animator>();
+                mAnim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
+                    "Assets/LumenTrail/Animations/Enemies/Moth.controller");
+                mAnim.applyRootMotion = false;
+                mAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
         }
 
@@ -1180,6 +1196,11 @@ namespace LumenTrail.EditorTools
             cp.respawn = respawn;
             cp.index = idx;
             cp.preActivated = pre;
+
+            var cpHalo = go.AddComponent<GlowAura>();
+            cpHalo.color = new Color(1f, 0.82f, 0.48f, 0.36f);
+            cpHalo.radius = 2.4f;
+            cpHalo.sortingOrder = 3;
         }
 
         static void BuildBeacon(Transform parent, Vector3 pos, Transform goal)
@@ -1198,6 +1219,11 @@ namespace LumenTrail.EditorTools
 
             var b = go.AddComponent<Beacon>();
             b.goalPoint = goal;
+
+            var halo = go.AddComponent<GlowAura>();
+            halo.color = new Color(1f, 0.86f, 0.48f, 0.42f);
+            halo.radius = 4.2f;
+            halo.sortingOrder = 3;
         }
 
         // ---------------------------------------------------------- 鐜╁ / 鐩告満 / 绯荤粺
@@ -1242,6 +1268,13 @@ namespace LumenTrail.EditorTools
                 "Assets/LumenTrail/Resources/Animations/Hero_" + CharacterCatalog.Current.id + ".controller");
             if (ctrl != null) anim.runtimeAnimatorController = ctrl;
 
+            // 提灯少年的 2D 光晕（加色径向衰减，跟随角色）
+            var halo = go.AddComponent<GlowAura>();
+            halo.color = new Color(1f, 0.85f, 0.48f, 0.34f);
+            halo.radius = 3.0f;
+            halo.sortingOrder = 9;
+            halo.pulseSpeed = 2.0f;
+
             return hc;
         }
 
@@ -1270,6 +1303,7 @@ namespace LumenTrail.EditorTools
             rig.maxY = lv.camMaxY;
             rig.followVertical = true;
             go.AddComponent<StarfieldBackdrop>();
+            go.AddComponent<ParallaxBackground>();
         }
 
         static void BuildSystems(Transform parent, HeroController hero, Transform respawn,

@@ -21,6 +21,7 @@ namespace LumenTrail
         Rigidbody2D body;
         SpriteRenderer sr;
         Collider2D col;
+        Animator anim;
         Vector2 home;
         bool right;
         bool dead;
@@ -34,6 +35,7 @@ namespace LumenTrail
             body = GetComponent<Rigidbody2D>();
             sr = GetComponent<SpriteRenderer>();
             col = GetComponent<Collider2D>();
+            anim = GetComponent<Animator>();
             home = transform.position;
             right = startRight;
         }
@@ -50,14 +52,19 @@ namespace LumenTrail
                 if (sr != null) sr.color = flash > 0f ? new Color(1f, 0.45f, 0.45f) : Color.white;
             }
 
-            if (sr != null)
+            if (anim != null && anim.runtimeAnimatorController != null)
             {
-                // 4 帧爬行
+                // Animator 状态机：Crawl ↔ Stunned（受击 0.22s 内定格）
+                anim.SetBool("IsStunned", stun > 0f);
+            }
+            else if (sr != null)
+            {
+                // 兜底：动画资产缺失时仍用旧的代码切帧
                 var f = Mathf.FloorToInt(t * 8f) % 4;
                 var s = Art.Get("beetle_" + f);
                 if (s != null) sr.sprite = s;
-                sr.flipX = !right;
             }
+            if (sr != null) sr.flipX = !right;
         }
 
         /// <summary>调试用：当前内部状态。</summary>

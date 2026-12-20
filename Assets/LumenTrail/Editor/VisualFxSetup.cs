@@ -53,9 +53,15 @@ namespace LumenTrail.EditorTools
                 m.SetFloat("_Twinkle", 1.2f);
             });
 
+            ok += Make("Mat_GlowAura", "LumenTrail/GlowAura", m =>
+            {
+                m.SetColor("_Color", new Color(1f, 0.85f, 0.5f, 0.5f));
+                m.SetFloat("_Falloff", 2.2f);
+            });
+
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[VisualFx] 材质生成完成: " + ok + "/3");
+            Debug.Log("[VisualFx] 材质生成完成: " + ok + "/4");
         }
 
         static int Make(string name, string shaderName, Action<Material> cfg)

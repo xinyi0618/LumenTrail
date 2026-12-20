@@ -584,7 +584,7 @@ namespace LumenTrail
             b.onClick.AddListener(() =>
             {
                 Time.timeScale = 1f;
-                SceneManager.LoadScene(MainMenu.SceneName);
+                SceneFlow.Load(MainMenu.SceneName);
             });
 
             endPanel.SetActive(false);
@@ -793,12 +793,12 @@ namespace LumenTrail
             else if (idx == 1)
             {
                 Time.timeScale = 1f;
-                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                SceneFlow.Load(SceneManager.GetActiveScene().name);
             }
             else
             {
                 Time.timeScale = 1f;
-                SceneManager.LoadScene(MainMenu.SceneName);
+                SceneFlow.Load(MainMenu.SceneName);
             }
         }
     }

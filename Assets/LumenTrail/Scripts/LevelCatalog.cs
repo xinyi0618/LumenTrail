@@ -3,6 +3,7 @@ using UnityEngine;
 namespace LumenTrail
 {
     /// <summary>载人台阶配置：起点 + 路径点。</summary>
+    [System.Serializable]
     public class CarrierDef
     {
         public Vector2 start;
@@ -12,6 +13,7 @@ namespace LumenTrail
     }
 
     /// <summary>关卡定义。</summary>
+    [System.Serializable]
     public class LevelDef
     {
         public string id;
@@ -55,7 +57,26 @@ namespace LumenTrail
     {
         public const float OriginX = -18f;
 
+        static LevelDef[] cached;
+
         public static LevelDef[] All()
+        {
+            if (cached != null) return cached;
+
+            // 优先读取 ScriptableObject 关卡数据库（可在 Inspector 里调关卡数据）
+            var db = Resources.Load<LevelDatabase>("Config/LevelDatabase");
+            if (db != null && db.levels != null && db.levels.Length > 0)
+            {
+                cached = db.levels;
+                return cached;
+            }
+
+            cached = Defaults();
+            return cached;
+        }
+
+        /// <summary>代码内置的默认关卡（ScriptableObject 缺失时的回退，也用于首次生成资产）。</summary>
+        public static LevelDef[] Defaults()
         {
             return new[] { Level1(), Level2(), Level3(), Level4(), Level5() };
         }

@@ -32,6 +32,7 @@ namespace LumenTrail
 
         Rigidbody2D body;
         SpriteRenderer sr;
+        Animator anim;
         Vector2 home;
         float noiseSeed;
         float t;
@@ -49,6 +50,7 @@ namespace LumenTrail
         {
             body = GetComponent<Rigidbody2D>();
             sr = GetComponent<SpriteRenderer>();
+            anim = GetComponent<Animator>();
             home = transform.position;
             noiseSeed = Random.Range(0f, 1000f);
             modeTimer = Random.Range(0.5f, 2f);
@@ -66,8 +68,14 @@ namespace LumenTrail
                 if (sr != null) sr.color = flash > 0f ? new Color(1f, 0.45f, 0.45f) : Color.white;
             }
 
-            if (sr != null)
+            if (anim != null && anim.runtimeAnimatorController != null)
             {
+                // Animator 状态机：Drift(0) / Swoop(1) / Rest(2)，三态用不同播放速度
+                anim.SetInteger("Mode", (int)mode);
+            }
+            else if (sr != null)
+            {
+                // 兜底：动画资产缺失时旧代码切帧
                 var f = Mathf.FloorToInt(t * 9f) % 4;
                 var s = Art.Get("moth_" + f);
                 if (s != null) sr.sprite = s;

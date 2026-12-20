@@ -3,6 +3,7 @@ using UnityEngine;
 namespace LumenTrail
 {
     /// <summary>可选角色定义：配色 + 能力。</summary>
+    [System.Serializable]
     public class CharacterDef
     {
         public string id;
@@ -72,7 +73,22 @@ namespace LumenTrail
         {
             if (cached != null) return cached;
 
-            cached = new[]
+            // 优先读取 ScriptableObject 数据库（可在 Inspector 里调参）
+            var db = Resources.Load<CharacterDatabase>("Config/CharacterDatabase");
+            if (db != null && db.characters != null && db.characters.Length > 0)
+            {
+                cached = db.characters;
+                return cached;
+            }
+
+            cached = Defaults();
+            return cached;
+        }
+
+        /// <summary>代码内置的默认角色（ScriptableObject 缺失时的回退，也用于首次生成资产）。</summary>
+        public static CharacterDef[] Defaults()
+        {
+            return new[]
             {
                 // 主角：阿跃 —— 均衡，标准二段跳
                 new CharacterDef
@@ -163,8 +179,6 @@ namespace LumenTrail
                     bonusHearts = 3
                 }
             };
-
-            return cached;
         }
 
         public static int CurrentIndex

@@ -89,7 +89,7 @@ namespace LumenTrail
                 var next = (gm != null ? gm.levelIndex : 0) + 1;
                 if (next >= LevelCatalog.LevelCount) next = 0;
                 Time.timeScale = 1f;
-                SceneManager.LoadScene("LumenTrail_Level0" + (next + 1));
+                SceneFlow.Load("LumenTrail_Level0" + (next + 1));
             }
 
             // F7 加满血
@@ -126,7 +126,7 @@ namespace LumenTrail
             if (Input.GetKeyDown(KeyCode.F10))
             {
                 Time.timeScale = 1f;
-                SceneManager.LoadScene(MainMenu.SceneName);
+                SceneFlow.Load(MainMenu.SceneName);
             }
 
             // ---- 状态同步：每帧把开关的真实状态同步到游戏对象
