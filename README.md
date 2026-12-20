@@ -62,6 +62,17 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 * 所有 UI / 重开 / 回主菜单的 `LoadScene` 调用已统一改为 `SceneFlow.Load`
 * `SceneFlow.IsLoading` 期间重复调用会被忽略
 
+## 相机（Cinemachine 2.10.7）
+
+* 主相机 `Main Camera`：`CinemachineBrain`（LateUpdate）+ `StarfieldBackdrop` + `ParallaxBackground` + `CameraShake`
+* `CM Virtual Camera`（每个关卡场景一个）：`Follow = Hero`，Lens 正交 7.5；Body = `CinemachineFramingTransposer`
+  * 追踪偏移 `(2, 2.4)`、前瞻 `0.25s`（原 lookAhead 2.2 ≈ 速度 9 × 0.25）
+  * 水平阻尼 0.16 / 垂直阻尼 0.24、垂直死区 1.6、Camera Distance 10（相机 z=-10）
+* `CinemachineCameraBounds : CinemachineExtension`：Body 阶段后把相机中心夹在关卡 `camMinX/camMaxX/camMinY/camMaxY` 内
+* 震屏：`CameraShake` 不再改相机 transform，而是驱动 `CinemachineBasicMultiChannelPerlin.m_AmplitudeGain`
+  （Noise 配置 `Resources/Camera/ShakeNoise.asset`，`CinematicSetup.EnsureShakeNoise()` 生成）
+* 旧的自写 `CameraRig.cs` 已删除
+
 ## 视觉：光晕 + 视差背景
 
 | 着色器 | 材质 | 应用对象 |

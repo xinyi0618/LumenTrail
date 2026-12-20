@@ -1,52 +1,64 @@
+using Cinemachine;
 using UnityEngine;
 
 namespace LumenTrail
 {
-    /// <summary>相机震动：角色死亡、重击时使用。</summary>
+    /// <summary>
+    /// 相机震动：使用 Cinemachine 虚拟相机上的 CinemachineBasicMultiChannelPerlin（Noise 阶段）。
+    /// 不再直接改写 Main Camera 的 transform（那样会被 CinemachineBrain 每帧覆盖，导致冲突/抖动）。
+    /// 衰减曲线：m_AmplitudeGain = magnitude * 4 * (timer / duration)^2（在 ShakeNoise 下实测峰值约 magnitude）。
+    /// </summary>
     public class CameraShake : MonoBehaviour
     {
-        Vector3 basePos;
+        public CinemachineBasicMultiChannelPerlin noise;
+
         float timer;
-        float duration;
+        float duration = 0.2f;
         float magnitude;
 
         void Awake()
         {
-            basePos = transform.localPosition;
+            if (noise == null) noise = ResolveNoise();
+            if (noise != null) noise.m_AmplitudeGain = 0f;
         }
 
-        /// <summary>触发震动。</summary>
+        CinemachineBasicMultiChannelPerlin ResolveNoise()
+        {
+            var vcam = FindObjectOfType<CinemachineVirtualCamera>();
+            return vcam != null ? vcam.GetCinemachineComponent<CinemachineBasicMultiChannelPerlin>() : null;
+        }
+
+        /// <summary>触发震动。参数含义与原 CameraShake 一致：mag=幅度（世界单位），dur=持续时间（秒，不受 timeScale 影响）。</summary>
         public void Shake(float mag, float dur)
         {
+            if (noise == null) noise = ResolveNoise();
             magnitude = Mathf.Max(magnitude, mag);
-            duration = dur;
-            timer = dur;
-            basePos = transform.localPosition;
+            duration = Mathf.Max(0.01f, dur);
+            timer = duration;
+            if (noise != null) noise.m_AmplitudeGain = magnitude * 4f;
         }
 
-        void LateUpdate()
+        void Update()
         {
-            if (timer <= 0f) return;
-
-            timer -= Time.unscaledDeltaTime;
+            if (noise == null) return;
 
             if (timer <= 0f)
             {
-                transform.localPosition = basePos;
+                if (noise.m_AmplitudeGain != 0f) noise.m_AmplitudeGain = 0f;
                 magnitude = 0f;
                 return;
             }
 
-            // 衰减系数：越接近结束震动越弱
-            var k = Mathf.Clamp01(timer / Mathf.Max(0.01f, duration));
-            var amp = magnitude * k * k;
+            timer -= Time.unscaledDeltaTime;
+            if (timer <= 0f)
+            {
+                noise.m_AmplitudeGain = 0f;
+                magnitude = 0f;
+                return;
+            }
 
-            var offset = new Vector3(
-                Random.Range(-1f, 1f) * amp,
-                Random.Range(-1f, 1f) * amp,
-                0f);
-
-            transform.localPosition = basePos + offset;
+            var k = Mathf.Clamp01(timer / duration);
+            noise.m_AmplitudeGain = magnitude * 4f * k * k;
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace LumenTrail.EditorTools
             ArtBaker.BakeAll(false);
             ConfigBuilder.Ensure();    // ScriptableObject 参数资产（角色库/关卡库/手感）
             AudioMixerSetup.Build();   // Master / BGM / SFX 三组 AudioMixer
+            CinematicSetup.EnsureShakeNoise();   // Cinemachine 震屏 NoiseSettings
             VisualFxSetup.Run();   // 生成/刷新材质（PulseGlow / LavaFlow / Starfield）
             AnimatorBuilder.Build();   // 生成主角 Animator 状态机与各角色 Override
 
@@ -89,7 +91,7 @@ namespace LumenTrail.EditorTools
             // 鐜╁
             var start = Cell(0f, Height(lv, 0f) + 1.8f);
             var hero = BuildHero(root, start);
-            BuildCamera(root, start, lv);
+            BuildCamera(root, start, lv, hero.transform);
             BuildSystems(root, hero, respawns[0], idx, lv, collect);
 
             var path = "Assets/Scenes/LumenTrail_Level0" + (idx + 1) + ".unity";
@@ -1278,7 +1280,7 @@ namespace LumenTrail.EditorTools
             return hc;
         }
 
-        static void BuildCamera(Transform parent, Vector3 start, LevelDef lv)
+        static void BuildCamera(Transform parent, Vector3 start, LevelDef lv, Transform hero)
         {
             var go = new GameObject("Main Camera");
             go.tag = "MainCamera";
@@ -1294,16 +1296,61 @@ namespace LumenTrail.EditorTools
             cam.farClipPlane = 30f;
 
             go.AddComponent<AudioListener>();
-
-            var rig = go.AddComponent<CameraRig>();
-            rig.offset = new Vector2(2f, 2.4f);
-            rig.minX = OriginX + lv.camMinX;
-            rig.maxX = OriginX + lv.camMaxX;
-            rig.minY = lv.camMinY;
-            rig.maxY = lv.camMaxY;
-            rig.followVertical = true;
             go.AddComponent<StarfieldBackdrop>();
             go.AddComponent<ParallaxBackground>();
+
+            // ---- Cinemachine：Main Camera 只留一个 Brain，实际镜头由 Virtual Camera 驱动
+            var brain = go.AddComponent<CinemachineBrain>();
+            brain.m_UpdateMethod = CinemachineBrain.UpdateMethod.LateUpdate;
+            brain.m_BlendUpdateMethod = CinemachineBrain.BrainUpdateMethod.LateUpdate;
+            brain.m_DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Style.Cut, 0f);
+            brain.m_ShowDebugText = false;
+
+            var vcamGo = new GameObject("CM Virtual Camera");
+            vcamGo.transform.SetParent(parent, false);
+            vcamGo.transform.position = new Vector3(start.x + 2f, start.y + 2.4f, 0f);
+
+            var vcam = vcamGo.AddComponent<CinemachineVirtualCamera>();
+            vcam.Follow = hero;
+            vcam.m_Priority = 10;
+            vcam.m_Lens.Orthographic = true;
+            vcam.m_Lens.OrthographicSize = 7.5f;
+            vcam.m_Lens.NearClipPlane = -30f;
+            vcam.m_Lens.FarClipPlane = 30f;
+
+            // Body：FramingTransposer（对应原 CameraRig 的 offset / lookahead / 阻尼 / 垂直死区）
+            var ft = vcam.AddCinemachineComponent<CinemachineFramingTransposer>();
+            ft.m_TrackedObjectOffset = new Vector3(2f, 2.4f, 0f);   // 原 offset = (2, 2.4)
+            ft.m_LookaheadTime = 0.25f;                              // 原 lookAhead 2.2 / 速度 9 ≈ 0.24s
+            ft.m_LookaheadSmoothing = 5f;                            // 原 lookSmooth = 3 的手感近似
+            ft.m_LookaheadIgnoreY = true;
+            ft.m_XDamping = 0.16f;                                   // 原 smooth = 7 的指数平滑近似
+            ft.m_YDamping = 0.24f;
+            ft.m_ZDamping = 0f;
+            ft.m_ScreenX = 0.5f;
+            ft.m_ScreenY = 0.5f;
+            ft.m_CameraDistance = 10f;                               // 相机 z = -10
+            ft.m_DeadZoneWidth = 0f;                                 // 水平无死区
+            ft.m_DeadZoneHeight = 0.1067f;                           // 15 世界单位 ×0.1067 ≈ 原 verticalDeadZone 1.6
+            ft.m_SoftZoneWidth = 0.8f;
+            ft.m_SoftZoneHeight = 0.8f;
+            ft.m_CenterOnActivate = true;
+
+            // 边界：用 CinemachineExtension 复刻原 CameraRig 的 min/max（Body 后、Noise 前钳制）
+            var bounds = vcamGo.AddComponent<CinemachineCameraBounds>();
+            bounds.minX = OriginX + lv.camMinX;
+            bounds.maxX = OriginX + lv.camMaxX;
+            bounds.minY = lv.camMinY;
+            bounds.maxY = lv.camMaxY;
+
+            // 震屏：Cinemachine Noise 阶段（替代直接改 transform 的旧 CameraShake）
+            var noise = vcam.AddCinemachineComponent<CinemachineBasicMultiChannelPerlin>();
+            noise.m_NoiseProfile = AssetDatabase.LoadAssetAtPath<NoiseSettings>(CinematicSetup.NoisePath);
+            noise.m_AmplitudeGain = 0f;    // 平时不抖，CameraShake.Shake 时临时拉高
+            noise.m_FrequencyGain = 1f;
+
+            var shake = go.AddComponent<CameraShake>();
+            shake.noise = noise;
         }
 
         static void BuildSystems(Transform parent, HeroController hero, Transform respawn,

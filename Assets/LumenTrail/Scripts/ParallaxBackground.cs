@@ -7,6 +7,7 @@ namespace LumenTrail
     /// 程序化的两层视差云：挂在主相机上和相机一起移动，云层用 world 位置错位 + 循环重复的方式
     /// 实现「近层快、远层慢」的视差感。纯视觉，不影响玩法。
     /// </summary>
+    [DefaultExecutionOrder(1000)]   // 晚于 CinemachineBrain 的 LateUpdate，用当帧的新相机位置算视差
     public class ParallaxBackground : MonoBehaviour
     {
         class Layer
