@@ -1,0 +1,146 @@
+using UnityEngine;
+
+namespace LumenTrail
+{
+    /// <summary>
+    /// 【合作机关目标】每关一个，涵盖 5 种不同机制：
+    ///   Resonance   (L1) 两人各站一块共鸣石台 → 光桥浮现
+    ///   PlateDoor   (L2) 两人各踩一块踏板   → 终点前的门开启
+    ///   Lift        (L3) 一人踩踏板         → 升降台通电，另一人可乘梯上高塔
+    ///   SyncPortal  (L4) 一人踩开关         → 传送门分别启用，另一人传过宽沟
+    ///   SyncLock    (L5) 两人同时踩锁       → 熔岩暂停一段时间
+    ///
+    /// 完成后点亮 CoopSeal（合作印记），灯塔才会允许通关。
+    /// 单人模式下这些机关同样可用（只需自己站上去），不卡关。
+    /// </summary>
+    public class CoopObjective : MonoBehaviour
+    {
+        [Header("类型")]
+        public CoopKind kind = CoopKind.Resonance;
+
+        [Header("踏板开关")]
+        public int[] switchIds;
+        public int groupSize = 2;
+
+        [Header("联动目标")]
+        public CoopDoor door;          // L2 / L1 光桥也可以借用门的表现
+        public LightBridge bridge;     // L1
+        public CoopLift lift;          // L3
+        public Portal[] portals;       // L4
+        public RisingLava lava;        // L5
+
+        [Header("参数")]
+        public float pauseSeconds = 8f;
+        public float soloHoldTime = 5f;   // 单人模式下开关保持时长
+
+        bool activated;
+        float soloTimer;
+        int soloPressedId = -1;
+
+        void Update()
+        {
+            var active = false;
+
+            if (!GameManager.TwoPlayerMode)
+            {
+                // ---- 单人模式：只要任意一块踏板被踩住就算通过
+                //      （本地 CoopNet 状态即可，不需要走两人同步）
+                active = CheckAnyLocal() || soloPressedId >= 0;
+
+                if (soloPressedId >= 0)
+                {
+                    soloTimer -= Time.deltaTime;
+                    if (soloTimer <= 0f) soloPressedId = -1;
+                }
+            }
+            else
+            {
+                // ---- 双人模式：必须组内所有踏板同时被踩住
+                active = CheckGroup();
+            }
+
+            if (active == activated) return;
+            activated = active;
+
+            Apply(active);
+
+            if (active) UnlockSeal();
+        }
+
+        /// <summary>单人模式：任意一块踏板被本地踩住即通过。</summary>
+        bool CheckAnyLocal()
+        {
+            if (switchIds == null || switchIds.Length == 0) return false;
+
+            for (var i = 0; i < switchIds.Length; i++)
+                if (CoopNet.IsLocalOn(switchIds[i])) return true;
+
+            return false;
+        }
+
+        bool CheckGroup()
+        {
+            if (switchIds == null || switchIds.Length == 0) return false;
+
+            // 按 groupSize 取前 groupSize 个
+            var need = Mathf.Min(groupSize, switchIds.Length);
+            for (var i = 0; i < need; i++)
+                if (!CoopNet.IsOn(switchIds[i])) return false;
+
+            return true;
+        }
+
+        /// <summary>单人模式下被踩到（由 CoopSwitchPad 调用）。</summary>
+        public void NotifySingleLocalPress(int id)
+        {
+            if (GameManager.TwoPlayerMode) return;
+
+            soloPressedId = id;
+            soloTimer = soloHoldTime;
+        }
+
+        void Apply(bool on)
+        {
+            switch (kind)
+            {
+                case CoopKind.Resonance:
+                    if (bridge != null) bridge.SetOn(on);
+                    if (door != null) door.SetOpen(on);
+                    break;
+
+                case CoopKind.PlateDoor:
+                    if (door != null) door.SetOpen(on);
+                    break;
+
+                case CoopKind.Lift:
+                    if (lift != null) lift.SetEnabled(on);
+                    break;
+
+                case CoopKind.SyncPortal:
+                    if (portals != null)
+                        foreach (var p in portals)
+                            if (p != null) p.enabled = on;
+                    break;
+
+                case CoopKind.SyncLock:
+                    if (lava != null && on)
+                    {
+                        var gate = lava.GetComponent<LavaGate>();
+                        if (gate != null) gate.SetPaused(true);
+                    }
+                    break;
+            }
+
+            var fx = ParticleFx.Instance;
+            if (fx != null && on)
+                fx.Beam(transform.position, new Color(0.6f, 0.9f, 1f));
+
+            Sound.Play(on ? "door" : "ui");
+        }
+
+        void UnlockSeal()
+        {
+            if (CoopSeal.Instance != null) CoopSeal.Instance.Unlock();
+        }
+    }
+}

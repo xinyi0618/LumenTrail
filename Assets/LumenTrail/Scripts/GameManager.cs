@@ -1,0 +1,574 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace LumenTrail
+{
+    /// <summary>
+    /// 游戏总管：生命、光屑、灯芯、S/A/B 评级、检查点、暂停。
+    /// 支持单人 / 双人（局域网）。
+    /// </summary>
+    public class GameManager : MonoBehaviour
+    {
+        public static GameManager Instance { get; private set; }
+
+        [Header("生命")]
+        public int baseHearts = 3;
+        public float invulnTime = 1.5f;
+
+        [Header("引用")]
+        public HeroController hero;
+        public Transform defaultRespawn;
+
+        [Header("关卡")]
+        public int levelIndex;
+        public string levelName = "苔径";
+        public int totalWicks = 3;
+        public int unlockCharacter = -1;
+
+        [Tooltip("本章光屑总数")]
+        public int DustTotal;
+
+        public static bool TwoPlayerMode;
+
+        public int Hearts { get; private set; }
+        public int MaxHearts { get; private set; }
+        public int Dust { get; private set; }
+        public int Wicks { get; private set; }
+        public int EnemiesKilled { get; private set; }
+        public int Keys { get; private set; }
+        public bool HasKey { get { return Keys > 0; } }
+
+        public bool IsGameOver { get; private set; }
+        public bool IsLevelComplete { get; private set; }
+        public bool IsPaused { get; private set; }
+        public bool IsInvulnerable { get { return invulnForever || Time.time < invulnUntil || HasShield; } }
+        public float Elapsed { get { return Time.time - startTime; } }
+
+        bool invulnForever;
+
+        /// <summary>开发者模式：永久无敌。</summary>
+        /// <summary>开发者模式：设置/取消永久无敌（双向）。</summary>
+        public void SetInvulnerableForever(bool on) { invulnForever = on; }
+
+        /// <summary>兼容旧调用。</summary>
+        public void SetInvulnerableForever() { invulnForever = true; }
+
+        /// <summary>开发者模式：回满血。</summary>
+        public void HealFull()
+        {
+            Hearts = MaxHearts;
+            invulnUntil = Time.time + 0.5f;
+        }
+
+        /// <summary>生命上限的硬上限（HUD 也按这个数量准备心形图标）。</summary>
+        public const int MaxHeartsCap = 8;
+
+        /// <summary>
+        /// 拾取回血道具。
+        /// 满血时再吃到红心 → 生命上限 +1（否则红心在满血时完全没用）。
+        /// </summary>
+        public void Heal(int amount)
+        {
+            if (Hearts >= MaxHearts)
+            {
+                if (MaxHearts >= MaxHeartsCap) return;   // 已经顶格，不再增加
+                MaxHearts++;
+                Hearts = MaxHearts;
+                Toast("生命上限 +1（现为 " + MaxHearts + " 格）");
+                return;
+            }
+
+            Hearts = Mathf.Min(MaxHearts, Hearts + amount);
+        }
+
+        // ---- 护盾（限时无敌）
+        float shieldUntil;
+
+        /// <summary>获得限时护盾。</summary>
+        public void GrantShield(float duration)
+        {
+            shieldUntil = Mathf.Max(shieldUntil, Time.time + duration);
+        }
+
+        /// <summary>护盾剩余时间。</summary>
+        public float ShieldRemaining { get { return Mathf.Max(0f, shieldUntil - Time.time); } }
+
+        /// <summary>是否处于护盾状态。</summary>
+        public bool HasShield { get { return Time.time < shieldUntil; } }
+
+        // ---- 光之磁铁（限时自动吸附收集物）
+        float magnetUntil;
+
+        /// <summary>获得限时磁铁。</summary>
+        public void GrantMagnet(float duration)
+        {
+            magnetUntil = Mathf.Max(magnetUntil, Time.time + duration);
+        }
+
+        /// <summary>磁铁剩余时间。</summary>
+        public float MagnetRemaining { get { return Mathf.Max(0f, magnetUntil - Time.time); } }
+
+        /// <summary>是否处于磁铁状态。</summary>
+        public bool HasMagnet { get { return Time.time < magnetUntil; } }
+
+        /// <summary>磁铁吸附半径。</summary>
+        public const float MagnetRadius = 6.0f;
+
+        float invulnUntil;
+        float startTime;
+        Transform checkpoint;
+        string toast;
+        float toastUntil;
+        AudioSource bgmSource;
+
+        void Awake()
+        {
+            Instance = this;
+
+            // 每次进入关卡清空合作机关的跨端状态，避免上一关的残留
+            CoopNet.Reset();
+
+            // 双人模式：两人共享 3 心，不受角色生命加成影响
+            if (TwoPlayerMode)
+            {
+                MaxHearts = 3;
+            }
+            else
+            {
+                MaxHearts = Mathf.Clamp(baseHearts + CharacterCatalog.Current.bonusHearts, 2, 8);
+            }
+
+            Hearts = MaxHearts;
+
+            startTime = Time.time;
+            checkpoint = defaultRespawn;
+        }
+
+        void Start()
+        {
+            BuildAudio();
+            BuildRemoteHero();
+
+            var hudGo = new GameObject("HUD");
+            hudGo.transform.SetParent(transform, false);
+            var hud = hudGo.AddComponent<GameHud>();
+            hud.ShowIntro(levelName);
+        }
+
+
+        void BuildRemoteHero()
+        {
+            if (!TwoPlayerMode) return;
+            if (LanNetwork.Instance == null || !LanNetwork.Instance.IsConnected) return;
+
+            // 远端玩家镜像
+            var go = new GameObject("RemoteHero");
+            go.transform.SetParent(transform, false);
+            go.transform.position = hero != null ? (Vector3)hero.transform.position + Vector3.right * 2f : Vector3.zero;
+
+            var rh = go.AddComponent<RemoteHero>();
+            rh.SetCharacter(CharacterCatalog.Player2Index);
+
+            // 网络绑定本地玩家
+            LanNetwork.Instance.BindHero(hero);
+
+            // 关键修复：先解绑再绑定，避免多次进关导致重复订阅
+            // （LanNetwork 是 DontDestroyOnLoad 常驻对象，事件会累积）
+            LanNetwork.Instance.OnRemoteEvent -= OnNetEvent;
+            LanNetwork.Instance.OnRemoteEvent += OnNetEvent;
+
+            netHooked = true;
+
+            Toast("双人模式已连接");
+        }
+
+        bool netHooked;
+
+        void OnDestroy()
+        {
+            // 场景卸载时解绑，防止事件累积
+            if (netHooked && LanNetwork.Instance != null)
+            {
+                LanNetwork.Instance.OnRemoteEvent -= OnNetEvent;
+                netHooked = false;
+            }
+
+            if (Instance == this) Instance = null;
+        }
+
+        void OnNetEvent(string evt)
+        {
+            // 合作机关状态同步（cs:<id>:<0|1>）
+            if (CoopNet.HandleEvent(evt)) return;
+
+            switch (evt)
+            {
+                case "goal":
+                    Toast("队友抵达了灯塔！");
+                    break;
+
+                case "hurt":
+                    // 队友受伤：不再重复扣血（SharedHealth 统一管理），
+                    // 只同步显示与提示
+                    RefreshHeartsFromShared();
+                    Toast("队友受伤了");
+                    break;
+
+                case "wick":
+                    // 来自队友：只累加，不再广播（避免死循环）
+                    AddWickInternal(false);
+                    break;
+
+                case "dust":
+                    // 来自队友：只累加，不再广播（避免死循环）
+                    AddDustInternal(1, false);
+                    break;
+
+                case "dead":
+                    // 队友倒下了：共享血量归零，本地也判负
+                    Toast("队友倒下了…");
+                    if (!IsGameOver)
+                    {
+                        Hearts = 0;
+                        IsGameOver = true;
+                        Sound.Play("die");
+                        if (hero != null) hero.PlayDeath();
+                        PlayDeathEffect();
+                    }
+                    break;
+            }
+        }
+
+        void BuildAudio()
+        {
+            var go = new GameObject("Audio");
+            go.transform.SetParent(transform, false);
+
+            var sfx = go.AddComponent<AudioSource>();
+            sfx.playOnAwake = false;
+            Sound.Init(sfx);
+
+            bgmSource = go.AddComponent<AudioSource>();
+            bgmSource.playOnAwake = false;
+            bgmSource.loop = true;
+            bgmSource.volume = 0.32f;
+            bgmSource.clip = Sound.BuildBgm(levelIndex % 3, 12f);
+            bgmSource.Play();
+        }
+
+        void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (IsLevelComplete || IsGameOver)
+                {
+                    Time.timeScale = 1f;
+                    SceneManager.LoadScene(MainMenu.SceneName);
+                }
+                else TogglePause();
+            }
+
+            // 放弃本局：随时可用，不用等死
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                Time.timeScale = 1f;
+                RestartLevel();
+                return;
+            }
+
+            // 直接回主菜单
+            if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.Q))
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(MainMenu.SceneName);
+                return;
+            }
+
+            if (IsPaused) { Time.timeScale = 0f; return; }
+            Time.timeScale = 1f;
+
+            if (IsGameOver || IsLevelComplete) return;
+
+            if (hero != null && hero.transform.position.y < -16f)
+            {
+                // 缓冲护符生效时不受坠落伤害，把角色送回最近的检查点
+                if (hero.HasFeather)
+                {
+                    RespawnToCheckpoint();
+                    return;
+                }
+                DamageHero(1, "坠入深渊");
+            }
+        }
+
+        /// <summary>把角色传送回最近的检查点（坠落保护用）。</summary>
+        public void RespawnToCheckpoint()
+        {
+            if (hero == null) return;
+
+            var pos = checkpoint != null
+                ? (Vector2)checkpoint.position + new Vector2(0f, 1.2f)
+                : new Vector2(0f, 3f);
+
+            var body = hero.GetComponent<Rigidbody2D>();
+            if (body != null)
+            {
+                body.velocity = Vector2.zero;
+                body.position = pos;
+            }
+            hero.transform.position = pos;
+
+            var fx = ParticleFx.Instance;
+            if (fx != null) fx.Beam(pos, new Color(0.9f, 0.95f, 1f));
+        }
+
+        /// <summary>重新开始本关（放弃当前进度）。</summary>
+        public void RestartLevel()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        }
+
+        public void TogglePause()
+        {
+            IsPaused = !IsPaused;
+            Time.timeScale = IsPaused ? 0f : 1f;
+            if (bgmSource != null) bgmSource.pitch = IsPaused ? 0.85f : 1f;
+            Sound.Play("ui");
+        }
+
+        // ============================================================ 事件
+
+        /// <summary>本地累加光屑（会广播给队友）。</summary>
+        public void AddDust(int n)
+        {
+            AddDustInternal(n, true);
+        }
+
+        // ---- 共享血量同步
+
+        /// <summary>
+        /// 客人端：接收房主的权威血量。
+        /// 只在数值确实变化时才刷新，避免每帧重绘。
+        /// </summary>
+        public void SyncHeartsFromHost(int hostHearts)
+        {
+            if (!TwoPlayerMode) return;
+            if (hostHearts == Hearts) return;
+
+            Hearts = Mathf.Clamp(hostHearts, 0, MaxHearts);
+
+            // 归零则判负
+            if (Hearts <= 0 && !IsGameOver)
+            {
+                IsGameOver = true;
+                Sound.Play("die");
+                if (hero != null) hero.PlayDeath();
+                PlayDeathEffect();
+            }
+        }
+
+        /// <summary>刷新共享血量显示（HUD 会每帧读取，这里主要触发一次重绘）。</summary>
+        public void RefreshHeartsFromShared()
+        {
+            // HUD 每帧读 gm.Hearts，无需额外处理；
+            // 保留此方法供事件回调语义清晰
+        }
+
+        /// <summary>核心累加逻辑。broadcast=false 表示来自网络，不再转发。</summary>
+        void AddDustInternal(int n, bool broadcast)
+        {
+            Dust += n;
+
+            // 关键：只有本地拾取才广播，收到的网络事件不再转发
+            // 否则两人会互相触发形成无限循环
+            if (broadcast && TwoPlayerMode && LanNetwork.Instance != null)
+                LanNetwork.Instance.SendEvent("dust");
+        }
+
+        /// <summary>本地拾取灯芯（会广播给队友）。</summary>
+        public void AddWick()
+        {
+            AddWickInternal(true);
+        }
+
+        /// <summary>核心累加逻辑。broadcast=false 表示来自网络，不再转发。</summary>
+        void AddWickInternal(bool broadcast)
+        {
+            Wicks++;
+            Toast("拾得灯芯  " + Wicks + " / " + totalWicks);
+
+            if (broadcast && TwoPlayerMode && LanNetwork.Instance != null)
+                LanNetwork.Instance.SendEvent("wick");
+        }
+
+        public void AddKey() { Keys++; Toast("获得钥匙"); }
+        public void ConsumeKey() { if (Keys > 0) Keys--; }
+
+        public void OnEnemyDefeated() { EnemiesKilled++; }
+
+        public void SetCheckpoint(Transform t) { if (t != null) checkpoint = t; }
+
+        public void Toast(string msg)
+        {
+            toast = msg;
+            toastUntil = Time.time + 2f;
+            if (GameHud.Instance != null) GameHud.Instance.ShowToast(msg);
+        }
+
+        public void ShowToast(string msg) { Toast(msg); }
+
+        public void DamageHero(int amount, string reason)
+        {
+            if (IsInvulnerable || IsGameOver) return;
+
+            Hearts -= amount;
+            invulnUntil = Time.time + invulnTime;
+
+            if (Hearts <= 0)
+            {
+                Hearts = 0;
+                IsGameOver = true;
+                Sound.Play("die");
+
+                // 角色死亡特效
+                if (hero != null) hero.PlayDeath();
+                PlayDeathEffect();
+
+                if (TwoPlayerMode && LanNetwork.Instance != null)
+                    LanNetwork.Instance.SendEvent("dead");
+
+                return;
+            }
+
+            Sound.Play("hurt");
+            Respawn();
+            if (!string.IsNullOrEmpty(reason)) Toast(reason);
+
+            if (TwoPlayerMode && LanNetwork.Instance != null)
+                LanNetwork.Instance.SendEvent("hurt");
+        }
+
+        /// <summary>角色倒下的特效：粒子爆发 + 屏幕黑边。</summary>
+        void PlayDeathEffect()
+        {
+            var fx = ParticleFx.Instance;
+            if (fx != null && hero != null)
+            {
+                var pos = hero.transform.position;
+
+                // 红色粒子四散
+                fx.Hit(pos, 0);
+                fx.Hit(pos, 1);
+                fx.Hit(pos, -1);
+                fx.Ring(pos);
+            }
+
+            // 屏幕震动
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                var shake = cam.GetComponent<CameraShake>();
+                if (shake == null) shake = cam.gameObject.AddComponent<CameraShake>();
+                shake.Shake(0.35f, 0.28f);
+            }
+        }
+
+        void Respawn()
+        {
+            if (hero == null) return;
+
+            var p = checkpoint != null ? checkpoint : defaultRespawn;
+            if (p == null) return;
+
+            var body = hero.GetComponent<Rigidbody2D>();
+            if (body != null)
+            {
+                body.velocity = Vector2.zero;
+                body.position = p.position;
+            }
+            hero.transform.position = p.position;
+        }
+
+        // ---- 通关条件
+        /// <summary>是否已集齐所有必需物品（灯芯全部 + 光屑全部）。</summary>
+        public bool AllCollected
+        {
+            get
+            {
+                if (DustTotal > 0 && Dust < DustTotal) return false;
+                if (Wicks < totalWicks) return false;
+                return true;
+            }
+        }
+
+        /// <summary>还需收集的描述，用于提示。</summary>
+        public string MissingHint
+        {
+            get
+            {
+                if (DustTotal > 0 && Dust < DustTotal)
+                    return "还差 " + (DustTotal - Dust) + " 个光屑";
+                if (Wicks < totalWicks)
+                    return "还差 " + (totalWicks - Wicks) + " 枚灯芯";
+                return "";
+            }
+        }
+
+        public void ReachGoal()
+        {
+            if (IsLevelComplete) return;
+
+            // 未集齐则不结算，只提示
+            if (!AllCollected)
+            {
+                Toast("还没集齐！" + MissingHint);
+                Sound.Play("hurt");
+                return;
+            }
+
+            // 合作印记未点亮：本关的合作机关还没和队友一起完成
+            if (CoopSeal.Instance != null && !CoopSeal.Instance.unlocked)
+            {
+                Toast("还没点亮合作印记：" + CoopSeal.Instance.hint);
+                Sound.Play("hurt");
+                return;
+            }
+
+            IsLevelComplete = true;
+            Sound.Play("goal");
+
+            LevelCatalog.StoreGrade(levelIndex, GradeValue);
+            LevelCatalog.StoreBestTime(levelIndex, Elapsed);
+
+            // 解锁角色：通关第 N 关解锁第 N+1 个角色
+            if (unlockCharacter >= 0 && unlockCharacter < CharacterCatalog.All().Length)
+            {
+                var def = CharacterCatalog.All()[unlockCharacter];
+                Toast("解锁新角色：" + def.displayName);
+            }
+
+            if (TwoPlayerMode && LanNetwork.Instance != null)
+                LanNetwork.Instance.SendEvent("goal");
+        }
+
+        public string Grade()
+        {
+            var wickOK = Wicks >= totalWicks;
+            var fullHP = Hearts >= MaxHearts;
+
+            if (wickOK && fullHP) return "S";
+            if (Wicks >= 2 || fullHP) return "A";
+            return "B";
+        }
+
+        public int GradeValue
+        {
+            get
+            {
+                var g = Grade();
+                return g == "S" ? 3 : (g == "A" ? 2 : 1);
+            }
+        }
+    }
+}

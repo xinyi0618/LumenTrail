@@ -1,0 +1,214 @@
+using UnityEngine;
+
+namespace LumenTrail
+{
+    /// <summary>
+    /// 灯蛾：在领地内自由漂移。
+    /// 追击规则改为"冲刺式"：靠近一次后必须退回领地中心休息，
+    /// 不会一直黏着玩家，给玩家留下通过窗口。
+    /// </summary>
+    public class MothEnemy : MonoBehaviour
+    {
+        [Header("漂移")]
+        public float driftSpeed = 1.7f;
+        public float verticalRange = 2.8f;
+        public float horizontalRange = 3.4f;
+
+        [Header("领地")]
+        public float leashRadius = 5.5f;
+        public float aggroRadius = 5.0f;
+
+        [Header("攻击节奏")]
+        [Tooltip("一次俯冲持续多久")]
+        public float swoopDuration = 1.4f;
+        [Tooltip("俯冲后必须回巢休息多久")]
+        public float restDuration = 2.2f;
+        [Tooltip("两次俯冲之间最短间隔")]
+        public float attackCooldown = 2.5f;
+
+        public int health = 1;
+
+        enum Mode { Drift, Swoop, Rest }
+
+        Rigidbody2D body;
+        SpriteRenderer sr;
+        Vector2 home;
+        float noiseSeed;
+        float t;
+        bool dead;
+        float flash;
+
+        Mode mode = Mode.Drift;
+        float modeTimer;
+        float cooldownTimer;
+        Vector2 swoopTarget;
+
+        public bool IsChasing { get { return mode == Mode.Swoop; } }
+
+        void Awake()
+        {
+            body = GetComponent<Rigidbody2D>();
+            sr = GetComponent<SpriteRenderer>();
+            home = transform.position;
+            noiseSeed = Random.Range(0f, 1000f);
+            modeTimer = Random.Range(0.5f, 2f);
+        }
+
+        void Update()
+        {
+            if (dead) return;
+
+            t += Time.deltaTime;
+
+            if (flash > 0f)
+            {
+                flash -= Time.deltaTime;
+                if (sr != null) sr.color = flash > 0f ? new Color(1f, 0.45f, 0.45f) : Color.white;
+            }
+
+            if (sr != null)
+            {
+                var f = Mathf.FloorToInt(t * 9f) % 4;
+                var s = Art.Get("moth_" + f);
+                if (s != null) sr.sprite = s;
+            }
+        }
+
+        void FixedUpdate()
+        {
+            if (dead || body == null) return;
+
+            var hero = GameManager.Instance != null ? GameManager.Instance.hero : null;
+            var pos = (Vector2)transform.position;
+            var distFromHome = Vector2.Distance(pos, home);
+
+            // 硬性领地限制：无论如何不许出圈
+            if (distFromHome > leashRadius)
+            {
+                mode = Mode.Rest;
+                modeTimer = Mathf.Max(modeTimer, 0.6f);
+                body.velocity = (home - pos).normalized * driftSpeed * EnemyContact.SpeedFactor * 3.2f;
+                return;
+            }
+
+            if (cooldownTimer > 0f) cooldownTimer -= Time.fixedDeltaTime;
+            if (modeTimer > 0f) modeTimer -= Time.fixedDeltaTime;
+
+            switch (mode)
+            {
+                case Mode.Drift:
+                    Drift();
+                    // 满足条件才发起俯冲
+                    if (modeTimer <= 0f && cooldownTimer <= 0f && hero != null)
+                    {
+                        var distToHero = Vector2.Distance(pos, (Vector2)hero.transform.position);
+                        if (distToHero < aggroRadius)
+                        {
+                            // 只朝领地内的方向俯冲
+                            var heroPos = (Vector2)hero.transform.position;
+                            if (Vector2.Distance(heroPos, home) < leashRadius)
+                            {
+                                swoopTarget = heroPos;
+                                mode = Mode.Swoop;
+                                modeTimer = swoopDuration;
+                            }
+                        }
+                    }
+                    break;
+
+                case Mode.Swoop:
+                    {
+                        var dir = (swoopTarget - pos);
+                        // 到点或超时就转入休息
+                        if (dir.magnitude < 0.6f || modeTimer <= 0f)
+                        {
+                            mode = Mode.Rest;
+                            modeTimer = restDuration;
+                            cooldownTimer = attackCooldown;
+                            body.velocity = Vector2.zero;
+                            return;
+                        }
+                        body.velocity = dir.normalized * driftSpeed * EnemyContact.SpeedFactor * 2.6f;
+                        if (sr != null && Mathf.Abs(dir.x) > 0.05f) sr.flipX = dir.x < 0f;
+                    }
+                    break;
+
+                case Mode.Rest:
+                    {
+                        // 回巢休息，给玩家通过的时间
+                        var toHome = home - pos;
+                        if (toHome.magnitude > 0.4f)
+                        {
+                            body.velocity = toHome.normalized * driftSpeed * EnemyContact.SpeedFactor * 1.6f;
+                        }
+                        else
+                        {
+                            body.velocity = Vector2.zero;
+                        }
+
+                        if (modeTimer <= 0f)
+                        {
+                            mode = Mode.Drift;
+                            modeTimer = Random.Range(1.2f, 2.5f);
+                        }
+                    }
+                    break;
+            }
+        }
+
+        void Drift()
+        {
+            var pos = (Vector2)transform.position;
+            var nt = Time.time + noiseSeed;
+
+            var targetX = home.x + Mathf.Sin(nt * 0.55f) * horizontalRange;
+            var targetY = home.y + Mathf.Sin(nt * 0.9f) * verticalRange * 0.5f
+                                 + Mathf.Sin(nt * 0.37f) * verticalRange * 0.5f;
+
+            var toTarget = new Vector2(targetX, targetY) - pos;
+            body.velocity = toTarget.magnitude > 0.1f
+                ? toTarget.normalized * driftSpeed
+                : Vector2.zero;
+
+            if (sr != null && Mathf.Abs(body.velocity.x) > 0.05f) sr.flipX = body.velocity.x < 0f;
+        }
+
+        public void TakeDamage(int amount, int fromSign)
+        {
+            if (dead) return;
+
+            health -= amount;
+            flash = 0.2f;
+
+            if (body != null) body.velocity = new Vector2(fromSign * 9f, 5f);
+
+            if (health <= 0) Die();
+        }
+
+        void Die()
+        {
+            dead = true;
+
+            var fx = ParticleFx.Instance;
+            if (fx != null)
+            {
+                fx.Hit(transform.position, 1);
+                fx.Collect(transform.position, new Color(0.85f, 0.9f, 1f));
+            }
+
+            if (GameManager.Instance != null) GameManager.Instance.OnEnemyDefeated();
+            Sound.Play("stomp");
+
+            Destroy(gameObject, 0.05f);
+        }
+
+        void OnDrawGizmosSelected()
+        {
+            var c = Application.isPlaying ? (Vector3)home : transform.position;
+            Gizmos.color = new Color(1f, 0.55f, 0.2f, 0.8f);
+            Gizmos.DrawWireSphere(c, leashRadius);
+            Gizmos.color = new Color(1f, 0.3f, 0.3f, 0.4f);
+            Gizmos.DrawWireSphere(c, aggroRadius);
+        }
+    }
+}

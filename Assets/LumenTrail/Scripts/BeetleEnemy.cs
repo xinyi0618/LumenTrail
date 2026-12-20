@@ -1,0 +1,215 @@
+using UnityEngine;
+
+namespace LumenTrail
+{
+    /// <summary>
+    /// 苔甲虫：地面巡逻敌人，可被踩杀。
+    /// 巡逻时用射线避开自身碰撞体做墙体/悬崖检测。
+    /// </summary>
+    public class BeetleEnemy : MonoBehaviour
+    {
+        [Header("移动")]
+        public float speed = 2.2f;
+        public float patrolRange = 3f;
+        public bool startRight = true;
+        [Tooltip("掉头后短暂停顿，避免在边缘来回抖动")]
+        public float turnPause = 0.35f;
+
+        [Header("战斗")]
+        public int health = 2;
+
+        Rigidbody2D body;
+        SpriteRenderer sr;
+        Collider2D col;
+        Vector2 home;
+        bool right;
+        bool dead;
+        float t;
+        float flash;
+        float stun;
+        float turnCooldown;
+
+        void Awake()
+        {
+            body = GetComponent<Rigidbody2D>();
+            sr = GetComponent<SpriteRenderer>();
+            col = GetComponent<Collider2D>();
+            home = transform.position;
+            right = startRight;
+        }
+
+        void Update()
+        {
+            if (dead) return;
+
+            t += Time.deltaTime;
+
+            if (flash > 0f)
+            {
+                flash -= Time.deltaTime;
+                if (sr != null) sr.color = flash > 0f ? new Color(1f, 0.45f, 0.45f) : Color.white;
+            }
+
+            if (sr != null)
+            {
+                // 4 帧爬行
+                var f = Mathf.FloorToInt(t * 8f) % 4;
+                var s = Art.Get("beetle_" + f);
+                if (s != null) sr.sprite = s;
+                sr.flipX = !right;
+            }
+        }
+
+        /// <summary>调试用：当前内部状态。</summary>
+        public string DebugState
+        {
+            get
+            {
+                return "right=" + right +
+                       " turnCd=" + turnCooldown.ToString("0.00") +
+                       " stun=" + stun.ToString("0.00") +
+                       " vel=" + (body != null ? body.velocity.ToString("0.00") : "null") +
+                       " pos=" + transform.position.ToString("0.00") +
+                       " home=" + home.ToString("0.00");
+            }
+        }
+
+        void FixedUpdate()
+        {
+            if (dead || body == null) return;
+
+            if (stun > 0f) { stun -= Time.fixedDeltaTime; return; }
+
+            if (turnCooldown > 0f)
+            {
+                turnCooldown -= Time.fixedDeltaTime;
+                body.velocity = new Vector2(0f, body.velocity.y);
+                return;
+            }
+
+            // 检查是否需要掉头（所有条件都不再重复触发冷却）
+            var needTurn = false;
+
+            // 1. 超出巡逻范围
+            if (right && body.position.x - home.x > patrolRange) needTurn = true;
+            else if (!right && body.position.x - home.x < -patrolRange) needTurn = true;
+
+            // 2. 前方有墙或无地面（先记住方向，掉头后再检测会反向）
+            if (!needTurn)
+            {
+                var dir = right ? Vector2.right : Vector2.left;
+                if (BlockedAhead(dir) || NoGroundAhead(dir)) needTurn = true;
+            }
+
+            if (needTurn)
+            {
+                right = !right;
+                turnCooldown = turnPause;
+                body.velocity = new Vector2(0f, body.velocity.y);
+                return;
+            }
+
+            body.velocity = new Vector2(right ? speed * EnemyContact.SpeedFactor : -speed * EnemyContact.SpeedFactor, body.velocity.y);
+        }
+
+        void Turn(bool toRight)
+        {
+            right = toRight;
+        }
+
+        /// <summary>前方是否有墙（排除自身与触发器）。</summary>
+        bool BlockedAhead(Vector2 dir)
+        {
+            if (col == null) return false;
+
+            var b = col.bounds;
+            var origin = new Vector2(
+                dir.x > 0f ? b.max.x + 0.03f : b.min.x - 0.03f,
+                b.center.y);
+
+            var hits = Physics2D.RaycastAll(origin, dir, 0.2f);
+            foreach (var h in hits)
+            {
+                if (h.collider == null) continue;
+                if (h.collider == col) continue;
+                if (h.collider.isTrigger) continue;
+                if (h.collider.GetComponent<BeetleEnemy>() != null) continue;
+                if (h.collider.GetComponent<MothEnemy>() != null) continue;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 前方脚下是否还有地面。
+        /// 从"身体中部高度"向前方发射一条向下的射线，避免起点落在 tile 内部导致误判。
+        /// </summary>
+        bool NoGroundAhead(Vector2 dir)
+        {
+            if (col == null) return false;
+
+            var b = col.bounds;
+
+            // 起点在身体中部高度（一定高于地面），前方约半格
+            var probeX = b.center.x + dir.x * 0.5f;
+            var probeY = b.center.y;
+            var origin = new Vector2(probeX, probeY);
+
+            // 向下探测足够远（能穿过地面顶面）
+            var dist = b.extents.y + 0.7f;
+
+            var hits = Physics2D.RaycastAll(origin, Vector2.down, dist);
+            foreach (var h in hits)
+            {
+                if (h.collider == null) continue;
+                if (h.collider == col) continue;
+                if (h.collider.isTrigger) continue;
+                if (h.collider.GetComponent<BeetleEnemy>() != null) continue;
+                if (h.collider.GetComponent<MothEnemy>() != null) continue;
+
+                return false;   // 有地面
+            }
+
+            return true;   // 前方是空的 → 掉头
+        }
+
+        public void TakeDamage(int amount, int fromSign)
+        {
+            if (dead) return;
+
+            health -= amount;
+            flash = 0.2f;
+            stun = 0.22f;
+
+            if (body != null) body.velocity = new Vector2(fromSign * 7f, 4.5f);
+
+            if (health <= 0) Die();
+            else Sound.Play("stomp");
+        }
+
+        void Die()
+        {
+            dead = true;
+            if (body != null) { body.velocity = Vector2.zero; body.simulated = false; }
+
+            var fx = ParticleFx.Instance;
+            if (fx != null)
+            {
+                fx.Hit(transform.position, 1);
+                fx.Collect(transform.position, new Color(0.6f, 0.9f, 0.5f));
+            }
+
+            if (GameManager.Instance != null) GameManager.Instance.OnEnemyDefeated();
+            Sound.Play("stomp");
+
+            Destroy(gameObject, 0.05f);
+        }
+
+        void OnDrawGizmosSelected()
+        {
+            var c = Application.isPlaying ? (Vector3)home : transform.position;
+            Gizmos.color = new Color(0.5f, 1f, 0.5f, 0.7f);
+            Gizmos.DrawLine(c + Vector3.left * patrolRange, c + Vector3.right * patrolRange);
+        }
+    }
+}

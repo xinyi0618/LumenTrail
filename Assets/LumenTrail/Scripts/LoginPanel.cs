@@ -1,0 +1,351 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LumenTrail
+{
+    /// <summary>
+    /// 登录 / 注册界面。未登录时显示，登录后隐藏。
+    /// 布局严格约束在面板内部：面板 720 宽，输入框 600 宽且居中。
+    /// </summary>
+    public class LoginPanel : MonoBehaviour
+    {
+        public System.Action OnLoggedIn;
+
+        Canvas canvas;
+        RectTransform root;
+        InputField userField;
+        InputField passField;
+        Text messageText;
+        Text userListText;
+        Button submitButton;
+        Text submitLabel;
+
+        bool isRegisterMode;
+
+        // 面板与控件尺寸（设计分辨率 1920x1080）
+        const float PanelW = 760f;
+        const float PanelH = 460f;
+        const float FieldW = 600f;
+        const float FieldH = 56f;
+
+        /// <summary>
+        /// 供外部调用。内部会做幂等保护，重复调用只建一次。
+        /// 同时 Start() 也会兜底调用，保证即使外部忘了调也能显示。
+        /// </summary>
+        public void Build()
+        {
+            if (built) return;
+            built = true;
+            BuildInternal();
+        }
+
+        bool built;
+
+        void Start()
+        {
+            // 兜底：如果外部没调 Build，这里补上
+            if (!built) Build();
+        }
+
+        void BuildInternal()
+        {
+            // 保险：确保有 EventSystem，否则所有按钮都点不了
+            if (FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
+            {
+                var esGo = new GameObject("LoginEventSystem");
+                esGo.transform.SetParent(transform, false);
+                esGo.AddComponent<UnityEngine.EventSystems.EventSystem>();
+                esGo.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+                Debug.Log("[LoginPanel] 自动创建 EventSystem");
+            }
+
+            canvas = UiKit.CreateCanvas("LoginCanvas", 500);
+            canvas.transform.SetParent(transform, false);
+            root = (RectTransform)canvas.transform;
+
+            // 全屏背景：深色 + 顶部渐变
+            var bg = UiKit.Rect(root, "Bg");
+            UiKit.Stretch(bg);
+            var bgImg = bg.gameObject.AddComponent<Image>();
+            bgImg.color = new Color(0.03f, 0.05f, 0.11f, 1f);
+            bgImg.raycastTarget = false;
+
+            var bgGrad = UiKit.Rect(root, "BgGrad");
+            UiKit.Stretch(bgGrad);
+            var gradImg = bgGrad.gameObject.AddComponent<Image>();
+            gradImg.sprite = UiSkins.GradientV;
+            gradImg.color = new Color(0.30f, 0.45f, 0.95f, 0.20f);
+            gradImg.raycastTarget = false;
+
+            // 标题背后的柔光
+            var titleGlowRt = UiKit.Rect(root, "TitleGlow");
+            UiKit.Place(titleGlowRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 300f), new Vector2(1100f, 460f));
+            var tgImg = titleGlowRt.gameObject.AddComponent<Image>();
+            tgImg.sprite = UiSkins.RadialGlow;
+            tgImg.type = Image.Type.Simple;
+            tgImg.color = new Color(1f, 0.82f, 0.35f, 0.20f);
+            tgImg.raycastTarget = false;
+
+            // 标题
+            var titleRt = UiKit.Rect(root, "Title");
+            UiKit.Place(titleRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 300f), new Vector2(1000f, 96f));
+            var title = UiKit.Label(titleRt, "跃 光 小 径", 78, UiKit.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.AddShadow(title, new Color(0f, 0f, 0f, 0.85f), 6f);
+            UiKit.AddOutline(title, new Color(0.25f, 0.16f, 0.02f, 0.9f), 2f);
+
+            var subRt = UiKit.Rect(root, "Sub");
+            UiKit.Place(subRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 226f), new Vector2(900f, 32f));
+            UiKit.Label(subRt, "LUMEN TRAIL  ·  账号进度独立保存", 22,
+                new Color(0.72f, 0.80f, 0.95f), TextAnchor.MiddleCenter);
+
+            // ---- 面板（居中，固定尺寸，圆角 + 外发光 + 描边）
+            var panel = UiKit.Rect(root, "Panel");
+            UiKit.Place(panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -20f), new Vector2(PanelW, PanelH));
+
+            // 外层柔和氛围光（径向，不会出现矩形边）
+            var glowRt = UiKit.Rect(panel, "Glow");
+            UiKit.Stretch(glowRt, -90, -70, -90, -70);
+            var glowImg = glowRt.gameObject.AddComponent<Image>();
+            glowImg.sprite = UiSkins.RadialGlow;
+            glowImg.type = Image.Type.Simple;
+            glowImg.color = new Color(0.35f, 0.58f, 1f, 0.22f);
+            glowImg.raycastTarget = false;
+
+            // 主体
+            var bodyRt = UiKit.Rect(panel, "Body");
+            UiKit.Stretch(bodyRt);
+            var bodyImg = bodyRt.gameObject.AddComponent<Image>();
+            bodyImg.sprite = UiSkins.RoundedPanel;
+            bodyImg.type = Image.Type.Sliced;
+            bodyImg.color = new Color(0.10f, 0.13f, 0.22f, 0.97f);
+
+            // 描边
+            var strokeRt = UiKit.Rect(panel, "Stroke");
+            UiKit.Stretch(strokeRt);
+            var strokeImg = strokeRt.gameObject.AddComponent<Image>();
+            strokeImg.sprite = UiSkins.RoundedOutline;
+            strokeImg.type = Image.Type.Sliced;
+            strokeImg.color = new Color(0.38f, 0.58f, 0.92f, 0.6f);
+            strokeImg.raycastTarget = false;
+
+            // 面板内边距
+            var innerLeft = 80f;   // 相对面板左边
+            var contentW = FieldW;
+
+            float y = -40f;        // 相对面板顶部往下的偏移
+
+            // 用户名标签
+            var uLabel = UiKit.Rect(panel, "ULabel");
+            UiKit.Place(uLabel, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(innerLeft, y), new Vector2(300f, 28f));
+            UiKit.Label(uLabel, "用户名", 21, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            y -= 34f;
+            userField = MakeField(panel, innerLeft, y, "输入用户名（2-16 字符）");
+
+            y -= (FieldH + 26f);
+
+            // 密码标签
+            var pLabel = UiKit.Rect(panel, "PLabel");
+            UiKit.Place(pLabel, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(innerLeft, y), new Vector2(300f, 28f));
+            UiKit.Label(pLabel, "密码", 21, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            y -= 34f;
+            passField = MakeField(panel, innerLeft, y, "输入密码（至少 3 位）");
+            passField.contentType = InputField.ContentType.Password;
+
+            y -= (FieldH + 18f);
+
+            // 消息提示
+            var msgRt = UiKit.Rect(panel, "Msg");
+            UiKit.Place(msgRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, y), new Vector2(PanelW - 80f, 28f));
+            messageText = UiKit.Label(msgRt, "", 18, UiKit.Red, TextAnchor.MiddleCenter);
+
+            y -= 56f;
+
+            // 主按钮（登录 / 注册）
+            var btnRt = UiKit.Rect(panel, "SubmitBtn");
+            UiKit.Place(btnRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, y), new Vector2(400f, 58f));
+
+            submitButton = UiKit.Button(btnRt, "登 录", 25, UiKit.Green, new Color(0.05f, 0.12f, 0.07f));
+            submitLabel = btnRt.GetComponentInChildren<Text>();
+            submitButton.onClick.AddListener(DoLogin);
+
+            y -= 66f;
+
+            // 切换模式
+            var switchRt = UiKit.Rect(panel, "SwitchBtn");
+            UiKit.Place(switchRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, y), new Vector2(400f, 44f));
+            var switchBtn = UiKit.Button(switchRt, "没有账号？点此注册", 19, UiKit.PanelHi, UiKit.TextDim);
+            switchBtn.onClick.AddListener(ToggleMode);
+
+            // ---- 底部：已注册列表 + 游客
+            var listRt = UiKit.Rect(root, "UserList");
+            UiKit.Place(listRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 96f), new Vector2(1200f, 34f));
+            userListText = UiKit.Label(listRt, "", 17, new Color(0.55f, 0.62f, 0.75f), TextAnchor.MiddleCenter);
+            RefreshUserList();
+
+            var guestRt = UiKit.Rect(root, "GuestBtn");
+            UiKit.Place(guestRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 34f), new Vector2(320f, 42f));
+            var guestBtn = UiKit.Button(guestRt, "游客模式（不保存进度）", 17,
+                new Color(0.16f, 0.17f, 0.22f), UiKit.TextDim);
+            guestBtn.onClick.AddListener(() =>
+            {
+                Account.Logout();
+                gameObject.SetActive(false);
+                if (OnLoggedIn != null) OnLoggedIn();
+            });
+        }
+
+        /// <summary>在面板内创建一个居中于面板宽度的输入框。</summary>
+        InputField MakeField(RectTransform panel, float leftPad, float yFromTop, string placeholder)
+        {
+            var rt = UiKit.Rect(panel, "Field");
+
+            // 关键：锚点左上、pivot 左中，宽度严格 = FieldW，不会溢出
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(leftPad, yFromTop);
+            rt.sizeDelta = new Vector2(FieldW, FieldH);
+
+            // 深色底 + 内描边，看起来像凹进去的输入槽
+            var bg = UiKit.Image(rt, new Color(0.045f, 0.06f, 0.11f, 1f));
+
+            var innerStroke = UiKit.Rect(rt, "InnerStroke");
+            UiKit.Stretch(innerStroke);
+            var isImg = innerStroke.gameObject.AddComponent<Image>();
+            isImg.sprite = UiSkins.RoundedOutline;
+            isImg.type = Image.Type.Sliced;
+            isImg.color = new Color(0.30f, 0.45f, 0.70f, 0.45f);
+            isImg.raycastTarget = false;
+
+            // 左侧一条竖线作为装饰
+            var accentRt = UiKit.Rect(rt, "Accent");
+            accentRt.anchorMin = new Vector2(0f, 0.18f);
+            accentRt.anchorMax = new Vector2(0f, 0.82f);
+            accentRt.pivot = new Vector2(0f, 0.5f);
+            accentRt.anchoredPosition = new Vector2(10f, 0f);
+            accentRt.sizeDelta = new Vector2(3f, 0f);
+            var accentImg = accentRt.gameObject.AddComponent<Image>();
+            accentImg.sprite = UiSkins.RoundedSolid;
+            accentImg.type = Image.Type.Sliced;
+            accentImg.color = new Color(0.45f, 0.75f, 1f, 0.55f);
+            accentImg.raycastTarget = false;
+
+            var textRt = UiKit.Rect(rt, "Text");
+            UiKit.Stretch(textRt, 26, 6, 18, 6);
+            var txt = UiKit.Label(textRt, "", 21, UiKit.TextMain, TextAnchor.MiddleLeft);
+
+            var phRt = UiKit.Rect(rt, "Placeholder");
+            UiKit.Stretch(phRt, 26, 6, 18, 6);
+            var ph = UiKit.Label(phRt, placeholder, 19, new Color(0.42f, 0.48f, 0.58f), TextAnchor.MiddleLeft);
+            ph.fontStyle = FontStyle.Italic;
+
+            var field = rt.gameObject.AddComponent<InputField>();
+            field.textComponent = txt;
+            field.placeholder = ph;
+            field.targetGraphic = bg;
+            field.characterLimit = 24;
+            field.lineType = InputField.LineType.SingleLine;
+
+            return field;
+        }
+
+        void ToggleMode()
+        {
+            isRegisterMode = !isRegisterMode;
+
+            if (submitLabel != null)
+                submitLabel.text = isRegisterMode ? "注 册" : "登 录";
+
+            if (messageText != null)
+            {
+                messageText.text = isRegisterMode
+                    ? "输入用户名和密码，点击注册即自动登录"
+                    : "";
+                messageText.color = isRegisterMode ? UiKit.TextDim : UiKit.Red;
+            }
+
+            Sound.Play("ui");
+        }
+
+        void DoLogin()
+        {
+            var user = userField != null ? userField.text.Trim() : "";
+            var pass = passField != null ? passField.text : "";
+
+            string err;
+            bool ok;
+
+            if (isRegisterMode)
+            {
+                ok = Account.Register(user, pass, out err);
+                if (ok)
+                {
+                    Account.Login(user, pass, out err);
+                    messageText.text = "注册成功，已登录";
+                    messageText.color = UiKit.Green;
+                }
+            }
+            else
+            {
+                ok = Account.Login(user, pass, out err);
+                if (ok)
+                {
+                    messageText.text = "登录成功";
+                    messageText.color = UiKit.Green;
+                }
+            }
+
+            if (!ok)
+            {
+                messageText.text = err ?? "操作失败";
+                messageText.color = UiKit.Red;
+                Sound.Play("hurt");
+                return;
+            }
+
+            Sound.Play("checkpoint");
+            RefreshUserList();
+
+            CancelInvoke();
+            Invoke(nameof(ClosePanel), 0.5f);
+        }
+
+        void ClosePanel()
+        {
+            gameObject.SetActive(false);
+            if (OnLoggedIn != null) OnLoggedIn();
+        }
+
+        void RefreshUserList()
+        {
+            if (userListText == null) return;
+
+            var users = Account.AllUsers();
+            userListText.text = users.Length == 0
+                ? "尚无账号，请先注册"
+                : "已注册：" + string.Join("、", users);
+        }
+
+        void Update()
+        {
+            // Enter 直接提交
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                DoLogin();
+            }
+        }
+    }
+}

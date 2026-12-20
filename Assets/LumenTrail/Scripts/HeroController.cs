@@ -1,0 +1,660 @@
+using System.Collections;
+using UnityEngine;
+
+namespace LumenTrail
+{
+    public enum HeroState { Idle, Run, Jump, Fall, WallSlide, Dash, Hurt, Dead }
+
+    /// <summary>
+    /// 角色控制器。
+    /// 跳跃设计要点（修复"卡手"问题）：
+    /// 1. 地面检测用多射线 + 宽松距离，避免落地瞬间失效
+    /// 2. jumpsUsed 只在真正离地时递增，不会被 FixedUpdate 覆盖
+    /// 3. 跳跃在 Update 立即响应，且同一次按键只消费一次
+    /// 4. 土狼时间 + 跳跃缓冲同时生效
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody2D))]
+    public class HeroController : MonoBehaviour
+    {
+        [Header("移动")]
+        public float maxSpeed = 9f;
+        public float accel = 140f;
+        public float airAccel = 100f;
+        public float decel = 160f;
+        public float airDecel = 70f;
+
+        [Header("跳跃")]
+        public float jumpVelocity = 17f;
+        public float doubleJumpVelocity = 15.5f;
+        public float tripleJumpVelocity = 14f;
+        public float wallJumpVelocity = 16f;
+        public float wallJumpPush = 11f;
+        public float coyoteTime = 0.14f;
+        public float jumpBuffer = 0.18f;
+        public float fallMultiplier = 2.6f;
+        public float lowJumpMultiplier = 4.2f;
+        public float maxFallSpeed = 30f;
+
+        [Header("冲刺")]
+        public float dashSpeed = 24f;
+        public float dashDuration = 0.14f;
+        public float dashCooldown = 1.0f;
+
+        [Header("蹬墙")]
+        public float wallSlideSpeed = 4f;
+        public float wallCheckDistance = 0.3f;
+
+        [Header("表现")]
+        public float squashRecovery = 10f;
+
+        public HeroState State { get; private set; }
+        public bool IsGrounded { get; private set; }
+        public bool IsTouchingWall { get; private set; }
+        public int WallDir { get; private set; }
+        public bool FacingRight { get; private set; } = true;
+        public int FacingSign { get { return FacingRight ? 1 : -1; } }
+        public float VerticalVelocity { get { return body != null ? body.velocity.y : 0f; } }
+        public float Speed01 { get { return Mathf.Abs(body.velocity.x) / Mathf.Max(0.01f, maxSpeed); } }
+        public int JumpsLeft { get { return InfiniteJumpMode ? 99 : Mathf.Max(0, EffectiveJumpCount - jumpsUsed); } }
+        public float DashCooldown01 { get { return dashCooldown <= 0f ? 0f : Mathf.Clamp01(dashTimer / dashCooldown); } }
+        public CharacterDef Character { get; private set; }
+        public int PlayerIndex { get; set; }
+        public int JumpCount { get { return jumpCount; } }
+        public bool InfiniteJumpMode { get; set; }
+
+        // ---- 临时跳跃加成（跳跃鞋）
+        int bonusJumps;
+        float bonusJumpUntil;
+
+        /// <summary>额外跳跃次数（含临时加成）。</summary>
+        public int EffectiveJumpCount
+        {
+            get
+            {
+                var bonus = Time.time < bonusJumpUntil ? bonusJumps : 0;
+                return jumpCount + bonus;
+            }
+        }
+
+        /// <summary>跳跃鞋剩余时间（0 表示没有）。</summary>
+        public float BonusJumpRemaining
+        {
+            get { return Mathf.Max(0f, bonusJumpUntil - Time.time); }
+        }
+
+        /// <summary>获得临时的额外跳跃次数。</summary>
+        public void AddTemporaryJump(int extraJumps, float duration)
+        {
+            bonusJumps = Mathf.Max(bonusJumps, extraJumps);
+            bonusJumpUntil = Time.time + duration;
+        }
+
+        // 攀爬（已停用，保留接口）
+        public bool IsClimbingEnabled = false;
+        public bool IsClimbing { get; private set; }
+        public float ClimbInput { get { return 0f; } }
+        public void MarkClimbing(VineRope vine) { }
+
+        /// <summary>外部输入注入。</summary>
+        public class InputState
+        {
+            public bool enabled;
+            public float move;
+            public bool jumpHeld;
+            public bool jumpPressed;
+            public bool dashPressed;
+
+            public void ClearPressed() { jumpPressed = false; dashPressed = false; }
+        }
+
+        public InputState Sim = new InputState();
+        public static InputState SharedInput = new InputState();
+
+        Rigidbody2D body;
+        SpriteRenderer sr;
+        CapsuleCollider2D col;
+
+        float coyoteTimer;
+        float jumpBufferTimer;
+        float dashActive;
+        float dashTimer;
+        float hurtTimer;
+        float knockbackLock;
+        float animTime;
+        Vector2 squash = Vector2.one;
+        Transform visual;
+        TrailRenderer trail;
+        ParticleFx fx;
+        float inputX;
+
+        int jumpsUsed;
+        int jumpCount = 2;
+        int airDashUsed;
+        int airDashCount = 1;
+
+        /// <summary>记录上一次真正离地的时刻，用于稳定判定。</summary>
+        float lastGroundedTime;
+
+        /// <summary>记录上一次起跳时刻，防止同一帧重复触发地面跳。</summary>
+        float lastJumpTime;
+
+        void Awake()
+        {
+            body = GetComponent<Rigidbody2D>();
+            sr = GetComponent<SpriteRenderer>();
+            col = GetComponent<CapsuleCollider2D>();
+            visual = sr.transform;
+            fx = FindObjectOfType<ParticleFx>();
+            trail = GetComponent<TrailRenderer>();
+            if (trail != null) trail.enabled = false;
+
+            ApplyCharacter(CharacterCatalog.Current);
+        }
+
+        public void ApplyCharacter(CharacterDef def)
+        {
+            Character = def ?? CharacterCatalog.Current;
+
+            maxSpeed = 9f * Character.speedMultiplier;
+            jumpVelocity = 17f * Character.jumpMultiplier;
+            doubleJumpVelocity = 15.5f * Character.jumpMultiplier;
+            tripleJumpVelocity = 14f * Character.jumpMultiplier;
+            wallJumpVelocity = 16f * Character.jumpMultiplier;
+            dashSpeed = 24f * Character.dashMultiplier;
+            dashCooldown = 1.0f * Character.dashCooldownMultiplier;
+            jumpCount = Mathf.Max(1, Character.jumpCount);
+            airDashCount = Mathf.Max(0, Character.airDashCount);
+
+            RefreshSprite();
+        }
+
+        public string SpriteKey(string pose, int frame)
+        {
+            var p = Character != null ? Character.SpritePrefix : "hero_ayue_";
+            if (pose == "run") return p + "run_" + frame;
+            if (pose == "idle") return p + "idle_" + frame;
+            return p + pose;
+        }
+
+        void RefreshSprite()
+        {
+            if (sr == null) return;
+            var s = Art.Get(SpriteKey("idle", 0));
+            if (s != null) sr.sprite = s;
+        }
+
+        void Update()
+        {
+            if (IsDead) { UpdateAnimation(0f); return; }
+
+            // ---- 输入采集
+            float move;
+            bool pressed, held, dashPressed;
+
+            if (Sim.enabled)
+            {
+                move = Sim.move; pressed = Sim.jumpPressed; held = Sim.jumpHeld; dashPressed = Sim.dashPressed;
+                Sim.ClearPressed();
+            }
+            else if (SharedInput.enabled)
+            {
+                move = SharedInput.move; pressed = SharedInput.jumpPressed; held = SharedInput.jumpHeld;
+                dashPressed = SharedInput.dashPressed;
+                SharedInput.ClearPressed();
+            }
+            else
+            {
+                move = ReadKeyboard();
+                pressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
+                held = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+                dashPressed = Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.L);
+            }
+
+            inputX = move;
+
+            // ---- 跳跃：按下立即执行，不依赖 FixedUpdate
+            if (pressed)
+            {
+                jumpBufferTimer = jumpBuffer;
+                TryJump();
+            }
+            else
+            {
+                jumpBufferTimer -= Time.deltaTime;
+            }
+
+            // ---- 缓冲：落地瞬间如果还有缓冲，补一次跳跃
+            if (jumpBufferTimer > 0f && (IsGrounded || coyoteTimer > 0f))
+            {
+                TryJump();
+            }
+
+            if (dashPressed) TryDash();
+
+            UpdateTimers();
+            ApplyGravityTuning(held);
+            UpdateFacing(move);
+            UpdateSquash();
+            UpdateState(move);
+            UpdateAnimation(move);
+        }
+
+        void FixedUpdate()
+        {
+            if (IsDead) return;
+
+            ProbeGround();
+            ProbeWalls();
+
+            if (dashActive > 0f)
+            {
+                body.velocity = new Vector2(FacingSign * dashSpeed, 0f);
+                return;
+            }
+
+            ApplyHorizontal();
+        }
+
+        bool IsDead { get { return GameManager.Instance != null && GameManager.Instance.IsGameOver; } }
+
+        /// <summary>供外部（联机模块）查询角色是否已死亡。</summary>
+        public bool IsDeadOrOver { get { return IsDead; } }
+
+        static float ReadKeyboard()
+        {
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) return -1f;
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) return 1f;
+            return 0f;
+        }
+
+        /// <summary>
+        /// 地面检测：多射线覆盖面更广，避免落地瞬间漏判。
+        /// 只在这里更新 IsGrounded 和土狼计时，不动 jumpsUsed。
+        /// </summary>
+        void ProbeGround()
+        {
+            if (col == null) return;
+
+            var b = col.bounds;
+            var wasGrounded = IsGrounded;
+
+            // 三条射线：左中右，距离放宽到 0.18
+            var y = b.min.y - 0.02f;
+            var xs = new[] { b.min.x + 0.08f, b.center.x, b.max.x - 0.08f };
+
+            var grounded = false;
+            foreach (var x in xs)
+            {
+                var hits = Physics2D.RaycastAll(new Vector2(x, y), Vector2.down, 0.18f);
+                foreach (var h in hits)
+                {
+                    if (h.collider == null || h.collider == col || h.collider.isTrigger) continue;
+                    if (h.collider.GetComponent<HeroController>() != null) continue;
+                    grounded = true;
+                    break;
+                }
+                if (grounded) break;
+            }
+
+            IsGrounded = grounded;
+
+            if (IsGrounded)
+            {
+                coyoteTimer = coyoteTime;
+                lastGroundedTime = Time.time;
+
+                // 关键修复：只有在"从空中回到地面"时才重置跳跃次数。
+                // 且必须距离上次起跳超过 0.1 秒，避免起跳瞬间被重新判定为落地。
+                var canResetJumps = !wasGrounded && (Time.time - lastJumpTime > 0.1f);
+
+                if (canResetJumps)
+                {
+                    jumpsUsed = 0;
+                    airDashUsed = 0;
+                    if (body.velocity.y <= 0.5f) OnLanded();
+                }
+            }
+            else
+            {
+                coyoteTimer -= Time.fixedDeltaTime;
+            }
+        }
+
+        void ProbeWalls()
+        {
+            if (col == null) return;
+            var b = col.bounds;
+
+            var rightHits = Physics2D.RaycastAll(new Vector2(b.max.x - 0.02f, b.center.y), Vector2.right, wallCheckDistance);
+            var leftHits = Physics2D.RaycastAll(new Vector2(b.min.x + 0.02f, b.center.y), Vector2.left, wallCheckDistance);
+
+            var hitR = HasWall(rightHits);
+            var hitL = HasWall(leftHits);
+
+            if (hitR && !IsGrounded) { IsTouchingWall = true; WallDir = 1; }
+            else if (hitL && !IsGrounded) { IsTouchingWall = true; WallDir = -1; }
+            else { IsTouchingWall = false; WallDir = 0; }
+        }
+
+        bool HasWall(RaycastHit2D[] hits)
+        {
+            foreach (var h in hits)
+            {
+                if (h.collider == null || h.collider == col || h.collider.isTrigger) continue;
+                if (h.collider.GetComponent<HeroController>() != null) continue;
+                return true;
+            }
+            return false;
+        }
+
+        void UpdateTimers()
+        {
+            if (dashActive > 0f)
+            {
+                dashActive -= Time.deltaTime;
+                if (dashActive <= 0f && trail != null) trail.enabled = false;
+            }
+            if (dashTimer > 0f) dashTimer -= Time.deltaTime;
+            if (hurtTimer > 0f) hurtTimer -= Time.deltaTime;
+            if (knockbackLock > 0f) knockbackLock -= Time.deltaTime;
+        }
+
+        void ApplyHorizontal()
+        {
+            if (knockbackLock > 0f) return;
+
+            var target = inputX * maxSpeed;
+            var cur = body.velocity.x;
+            var rate = Mathf.Abs(target) > 0.01f
+                ? (IsGrounded ? accel : airAccel)
+                : (IsGrounded ? decel : airDecel);
+
+            var next = Mathf.MoveTowards(cur, target, rate * Time.fixedDeltaTime);
+            body.velocity = new Vector2(next, Mathf.Max(body.velocity.y, -maxFallSpeed));
+        }
+
+        void ApplyGravityTuning(bool holdingJump)
+        {
+            var vy = body.velocity.y;
+
+            if (vy < 0f)
+            {
+                // ---- 优先级 1：贴墙下滑（最慢，4 单位/秒）
+                if (IsTouchingWall && vy < -wallSlideSpeed && !IsGrounded)
+                {
+                    body.velocity = new Vector2(body.velocity.x, -wallSlideSpeed);
+                    return;
+                }
+
+                // ---- 优先级 2：缓冲护符（限速 8 单位/秒）
+                if (HasFeather)
+                {
+                    var slowCap = -featherFallSpeed;
+                    if (vy < slowCap)
+                        body.velocity = new Vector2(body.velocity.x, slowCap);
+                    return;
+                }
+
+                // ---- 优先级 3：正常下落（带机型乘子）
+                body.velocity += Vector2.up * Physics2D.gravity.y * (fallMultiplier - 1f) * Time.deltaTime;
+            }
+            else if (vy > 0f && !holdingJump)
+            {
+                body.velocity += Vector2.up * Physics2D.gravity.y * (lowJumpMultiplier - 1f) * Time.deltaTime;
+            }
+        }
+
+        // ---- 缓冲护符（限时缓降 + 免疫坠落伤害）
+        float featherUntil;
+
+        [Tooltip("护符生效时的最大下落速度（应小于 wallSlideSpeed 才更有意义）")]
+        public float featherFallSpeed = 2.5f;
+
+        /// <summary>获得限时缓冲护符。</summary>
+        public void GrantFeather(float duration)
+        {
+            featherUntil = Mathf.Max(featherUntil, Time.time + duration);
+        }
+
+        /// <summary>护符剩余时间。</summary>
+        public float FeatherRemaining { get { return Mathf.Max(0f, featherUntil - Time.time); } }
+
+        /// <summary>是否处于缓冲护符状态。</summary>
+        public bool HasFeather { get { return Time.time < featherUntil; } }
+
+        void UpdateFacing(float move)
+        {
+            if (knockbackLock > 0f) return;
+            if (move > 0.01f) FacingRight = true;
+            else if (move < -0.01f) FacingRight = false;
+        }
+
+        /// <summary>
+        /// 尝试跳跃。判定顺序：地面 → 蹬墙 → 空中多段。
+        /// 每次成功跳跃后清空缓冲，避免连续触发。
+        /// </summary>
+        void TryJump()
+        {
+            // 刚起跳的短暂时间内不再判定地面跳，避免同一帧重复触发
+            var justJumped = Time.time - lastJumpTime < 0.08f;
+            var canGroundJump = !justJumped && (IsGrounded || coyoteTimer > 0f);
+
+            // ---- 地面跳
+            if (canGroundJump)
+            {
+                body.velocity = new Vector2(body.velocity.x, jumpVelocity);
+                jumpsUsed = 1;
+                jumpBufferTimer = 0f;
+                coyoteTimer = 0f;
+                lastJumpTime = Time.time;
+                IsGrounded = false;
+                squash = new Vector2(0.8f, 1.25f);
+                if (fx != null) fx.Dust(transform.position + Vector3.down * 0.7f, 7);
+                Sound.Play("jump");
+                return;
+            }
+
+            // ---- 蹬墙跳
+            if (IsTouchingWall && !IsGrounded)
+            {
+                body.velocity = new Vector2(-WallDir * wallJumpPush, wallJumpVelocity);
+                FacingRight = WallDir < 0;
+                jumpsUsed = 1;
+                jumpBufferTimer = 0f;
+                squash = new Vector2(0.82f, 1.2f);
+                if (fx != null) fx.Dust(transform.position + Vector3.down * 0.6f, 6);
+                Sound.Play("walljump");
+                return;
+            }
+
+            // ---- 空中多段跳
+            if (InfiniteJumpMode)
+            {
+                body.velocity = new Vector2(body.velocity.x, doubleJumpVelocity);
+                jumpsUsed = 1;
+                jumpBufferTimer = 0f;
+                squash = new Vector2(0.85f, 1.18f);
+                if (fx != null) fx.Ring(transform.position);
+                Sound.Play("doublejump");
+                return;
+            }
+
+            if (jumpsUsed < 1) jumpsUsed = 1;   // 保险：空中至少算用过 1 次
+
+            if (jumpsUsed < EffectiveJumpCount)
+            {
+                var which = jumpsUsed;
+                var vy = which == 1 ? doubleJumpVelocity : tripleJumpVelocity;
+
+                body.velocity = new Vector2(body.velocity.x, vy);
+                jumpsUsed++;
+                jumpBufferTimer = 0f;
+                squash = new Vector2(0.85f, 1.18f);
+                if (fx != null) fx.Ring(transform.position);
+                Sound.Play(which == 1 ? "doublejump" : "walljump");
+                return;
+            }
+        }
+
+        void OnLanded()
+        {
+            squash = new Vector2(1.18f, 0.84f);
+            if (fx != null) fx.Dust(transform.position + Vector3.down * 0.7f, 6);
+            Sound.Play("land");
+        }
+
+        void TryDash()
+        {
+            if (dashTimer > 0f) return;
+
+            if (!IsGrounded)
+            {
+                if (airDashUsed >= airDashCount) return;
+                airDashUsed++;
+            }
+
+            dashActive = dashDuration;
+            dashTimer = dashCooldown;
+            body.velocity = new Vector2(FacingSign * dashSpeed, 0f);
+
+            if (trail != null) trail.enabled = true;
+            if (fx != null) fx.Trail(transform.position, FacingSign);
+            Sound.Play("dash");
+        }
+
+        public void ApplyKnockback(float forceX, float forceY)
+        {
+            body.velocity = new Vector2(forceX, forceY);
+            knockbackLock = 0.25f;
+            hurtTimer = 0.3f;
+            squash = new Vector2(1.18f, 0.84f);
+            if (fx != null) fx.Hit(transform.position, forceX > 0f ? 1 : -1);
+            Sound.Play("hurt");
+        }
+
+        public void DoStompBounce(float force)
+        {
+            body.velocity = new Vector2(body.velocity.x * 0.5f, force);
+            jumpsUsed = 1;
+            knockbackLock = 0f;
+            squash = new Vector2(0.78f, 1.3f);
+            if (fx != null) fx.Dust(transform.position + Vector3.down * 0.5f, 7);
+        }
+
+        public void PlayDeath()
+        {
+            StartCoroutine(DeathRoutine());
+        }
+
+        IEnumerator DeathRoutine()
+        {
+            State = HeroState.Dead;
+
+            // ---- 死亡表现：向上弹起后落下，途中闪烁红光
+            body.velocity = new Vector2(0f, 9f);
+            body.gravityScale = 3.2f;
+
+            if (sr != null)
+            {
+                var s = Art.Get(SpriteKey("dead", 0));
+                if (s != null) sr.sprite = s;
+            }
+
+            // 粒子爆发
+            var fx = ParticleFx.Instance;
+            if (fx != null)
+            {
+                fx.Hit(transform.position, 1);
+                fx.Hit(transform.position, -1);
+                fx.Ring(transform.position);
+            }
+
+            // 红白闪烁 1.2 秒
+            var t = 0f;
+            while (t < 1.2f)
+            {
+                t += Time.deltaTime;
+
+                if (sr != null)
+                {
+                    var blink = Mathf.FloorToInt(t * 14f) % 2 == 0;
+                    sr.color = blink ? new Color(1f, 0.35f, 0.35f) : new Color(1f, 1f, 1f, 0.55f);
+                }
+
+                // 每 0.3 秒补一次粒子
+                if (fx != null && Mathf.FloorToInt(t * 3f) != Mathf.FloorToInt((t - Time.deltaTime) * 3f))
+                    fx.Dust(transform.position, 4);
+
+                yield return null;
+            }
+
+            if (sr != null) sr.color = new Color(1f, 1f, 1f, 0.4f);
+        }
+
+        void UpdateState(float move)
+        {
+            if (hurtTimer > 0f) { State = HeroState.Hurt; return; }
+            if (dashActive > 0f) { State = HeroState.Dash; return; }
+
+            if (IsTouchingWall && !IsGrounded && body.velocity.y < 0f)
+                State = HeroState.WallSlide;
+            else if (!IsGrounded)
+                State = body.velocity.y > 0.5f ? HeroState.Jump : HeroState.Fall;
+            else if (Mathf.Abs(move) > 0.01f)
+                State = HeroState.Run;
+            else
+                State = HeroState.Idle;
+        }
+
+        void UpdateSquash()
+        {
+            squash = Vector2.Lerp(squash, Vector2.one, 1f - Mathf.Exp(-squashRecovery * Time.deltaTime));
+            if (visual != null) visual.localScale = new Vector3(squash.x, squash.y, 1f);
+        }
+
+        void UpdateAnimation(float move)
+        {
+            if (sr == null) return;
+
+            animTime += Time.deltaTime;
+
+            if (GameManager.Instance != null && GameManager.Instance.IsInvulnerable)
+            {
+                var blink = Mathf.FloorToInt(Time.time * 18f) % 2 == 0;
+                sr.color = blink ? new Color(1f, 0.55f, 0.55f, 0.6f) : Color.white;
+            }
+            else
+            {
+                sr.color = Color.white;
+            }
+
+            string key;
+            switch (State)
+            {
+                case HeroState.Run: key = SpriteKey("run", Mathf.FloorToInt(animTime * 13f) % 6); break;
+                case HeroState.Jump: key = SpriteKey("jump", 0); break;
+                case HeroState.Fall: key = SpriteKey("fall", 0); break;
+                case HeroState.WallSlide: key = SpriteKey("wall", 0); break;
+                case HeroState.Dash: key = SpriteKey("dash", 0); break;
+                case HeroState.Hurt: key = SpriteKey("hurt", 0); break;
+                case HeroState.Dead: key = SpriteKey("dead", 0); break;
+                default: key = SpriteKey("idle", Mathf.FloorToInt(animTime * 2.2f) % 2); break;
+            }
+
+            var sprite = Art.Get(key);
+            if (sprite != null) sr.sprite = sprite;
+
+            sr.flipX = State == HeroState.WallSlide ? (WallDir > 0) : !FacingRight;
+        }
+
+        void OnDrawGizmosSelected()
+        {
+            if (col == null) return;
+            var b = col.bounds;
+            Gizmos.color = Color.green;
+            Gizmos.DrawLine(new Vector2(b.min.x + 0.08f, b.min.y - 0.02f), new Vector2(b.min.x + 0.08f, b.min.y - 0.2f));
+            Gizmos.DrawLine(new Vector2(b.center.x, b.min.y - 0.02f), new Vector2(b.center.x, b.min.y - 0.2f));
+            Gizmos.DrawLine(new Vector2(b.max.x - 0.08f, b.min.y - 0.02f), new Vector2(b.max.x - 0.08f, b.min.y - 0.2f));
+        }
+    }
+}

@@ -1,0 +1,724 @@
+using UnityEngine;
+
+namespace LumenTrail
+{
+    /// <summary>载人台阶配置：起点 + 路径点。</summary>
+    public class CarrierDef
+    {
+        public Vector2 start;
+        public Vector2[] path;
+        public float speed = 2.2f;
+        public float stopTime = 1.0f;
+    }
+
+    /// <summary>关卡定义。</summary>
+    public class LevelDef
+    {
+        public string id;
+        public string displayName;
+        public string subtitle;
+        public string hint;
+        public int length;
+        public int[] heights;
+
+        public Vector3Int[] platforms;
+        public Vector3Int[] thinPlatforms;
+        public Vector3[] beetles;
+        public Vector3[] moths;
+        public Vector3[] spikes;
+        public Vector2[] dust;
+        public Vector2[] wicks;
+        public Vector2[] checkpoints;
+        public Vector2[] movingPlatformA;
+        public Vector2[] movingTravel;
+        public Vector2[] springs;
+        public Vector2[] crates;
+        public Vector2[] ironBalls;
+        public Vector2[] plates;
+        public CarrierDef[] carriers;      // 会载人的移动台阶
+        public Vector2[] coopPlates;       // 双人协作踏板（两人各踩一个才开门）
+        public Vector2 keyPos;
+        public bool hasKeyDoor;
+        public Vector2 doorPos;
+        public Vector2 goal;
+        public float camMinX, camMaxX;
+        public float camMinY = 3f, camMaxY = 12f;
+
+        public int unlockCharacter;
+    }
+
+    /// <summary>
+    /// 五关：苔径、风廊、高塔、裂缝、熔心。
+    /// 每关解锁一个角色，后续关卡设计依赖该角色能力。
+    /// </summary>
+    public static class LevelCatalog
+    {
+        public const float OriginX = -18f;
+
+        public static LevelDef[] All()
+        {
+            return new[] { Level1(), Level2(), Level3(), Level4(), Level5() };
+        }
+
+        // ==================================================== 双人合作机关配置
+        //  每关一种，互不重复（见 CoopDef.cs 的 CoopKind）
+        //  坐标为关卡坐标：x = 格子，y = 高度
+
+        public static CoopDef CoopFor(int levelIndex)
+        {
+            switch (levelIndex)
+            {
+                case 0:
+                    // 【第一关】双人共鸣石台：两人各站一块石台 → 光桥浮现跨越缺口
+                    return new CoopDef
+                    {
+                        kind = CoopKind.Resonance,
+                        title = "共鸣石台",
+                        hint = "两人各站一块共鸣石台，让光桥浮现",
+                        switchPos = new[]
+                        {
+                            new Vector2(16f, 0.5f), new Vector2(20f, 0.5f)
+                        },
+                        switchIds = new[] { 0, 1 },
+                        groupSize = 2,
+                        // 光桥抬到 3.6：桥底 3.4 高于桥下甲虫顶部 3.275，激活时不会把甲虫挤飞
+                        targetPos = new Vector2(24f, 3.6f),
+                        targetSize = new Vector2(5f, 0.4f)
+                    };
+
+                case 1:
+                    // 【第二关】双人踏板开门：两人各踩一块 → 通道门打开
+                    return new CoopDef
+                    {
+                        kind = CoopKind.PlateDoor,
+                        title = "双人踏板门",
+                        hint = "两人各踩一块踏板，打开前面的门",
+                        switchPos = new[]
+                        {
+                            new Vector2(26f, 0.5f), new Vector2(29f, 0.5f)
+                        },
+                        switchIds = new[] { 2, 3 },
+                        groupSize = 2,
+                        targetPos = new Vector2(34f, 0.75f),
+                        targetSize = new Vector2(1f, 1.5f)
+                    };
+
+                case 2:
+                    // 【第三关】合作升降台：一人踩踏板，另一人乘梯上塔
+                    return new CoopDef
+                    {
+                        kind = CoopKind.Lift,
+                        title = "合作升降台",
+                        hint = "一人踩住踏板，另一人乘升降台上去",
+                        switchPos = new[]
+                        {
+                            new Vector2(40f, 0.5f)
+                        },
+                        switchIds = new[] { 4 },
+                        groupSize = 1,
+                        targetPos = new Vector2(43f, 1.0f),
+                        targetSize = new Vector2(2f, 0.5f),
+                        liftTopY = 12f
+                    };
+
+                case 3:
+                    // 【第四关】双人传送闸：一人踩开关，另一人才能用传送门
+                    return new CoopDef
+                    {
+                        kind = CoopKind.SyncPortal,
+                        title = "传送闸",
+                        hint = "一人踩住开关，另一人才能使用传送门",
+                        switchPos = new[]
+                        {
+                            new Vector2(52f, 0.5f)
+                        },
+                        switchIds = new[] { 5 },
+                        groupSize = 1,
+                        targetPos = new Vector2(52f, 2f),
+                        targetSize = new Vector2(1f, 1f)
+                    };
+
+                default:
+                    // 【第五关】双人同步锁：两人同时踩锁 → 熔岩暂停
+                    return new CoopDef
+                    {
+                        kind = CoopKind.SyncLock,
+                        title = "同步锁",
+                        hint = "两人同时踩住同步锁，让熔岩暂停",
+                        switchPos = new[]
+                        {
+                            new Vector2(50f, 0.5f), new Vector2(52f, 0.5f)
+                        },
+                        switchIds = new[] { 6, 7 },
+                        groupSize = 2,
+                        targetPos = new Vector2(51f, 1f),
+                        targetSize = new Vector2(1f, 1f),
+                        pauseSeconds = 8f
+                    };
+            }
+        }
+
+        // ---------------- 存档（按账号隔离） ----------------
+        public static int CurrentIndex
+        {
+            get { return Mathf.Clamp(Account.GetInt("Level", 0), 0, All().Length - 1); }
+            set { Account.SetInt("Level", Mathf.Clamp(value, 0, All().Length - 1)); }
+        }
+
+        public static int Grade(int i) { return Account.GetInt("Grade" + i, 0); }
+
+        public static void StoreGrade(int i, int g)
+        {
+            var cur = Account.GetInt("Grade" + i, 0);
+            if (g > cur) Account.SetInt("Grade" + i, g);
+        }
+
+        public static int BestTime(int i) { return Account.GetInt("Time" + i, 0); }
+
+        public static void StoreBestTime(int i, float sec)
+        {
+            var ms = Mathf.RoundToInt(sec * 100f);
+            var cur = Account.GetInt("Time" + i, 0);
+            if (cur == 0 || ms < cur) Account.SetInt("Time" + i, ms);
+        }
+
+        public static bool Unlocked(int i)
+        {
+            if (i <= 0) return true;
+            return Grade(i - 1) > 0;
+        }
+
+        public static int LevelCount { get { return All().Length; } }
+
+        static int[] H(int len, params int[][] ranges)
+        {
+            var m = new int[len];
+            foreach (var r in ranges)
+                for (var i = r[0]; i <= r[1] && i < len; i++) m[i] = r[2];
+            return m;
+        }
+
+        // ==================================================== 第一关：苔径
+
+        static LevelDef Level1()
+        {
+            var l = new LevelDef
+            {
+                id = "level1",
+                displayName = "第一关 · 苔径",
+                subtitle = "教学 · 学习跳跃与二段跳",
+                hint = "只用阿跃：标准二段跳",
+                length = 70,
+                unlockCharacter = 1
+            };
+
+            l.heights = H(70,
+                new[] { 10, 13, 1 }, new[] { 22, 25, 2 }, new[] { 34, 37, 1 },
+                new[] { 46, 49, 2 }, new[] { 58, 61, 1 });
+
+            l.platforms = new[]
+            {
+                new Vector3Int(15, 6, 3), new Vector3Int(19, 8, 2),
+                new Vector3Int(27, 6, 3), new Vector3Int(31, 8, 3),
+                new Vector3Int(40, 5, 2), new Vector3Int(43, 8, 3),
+                new Vector3Int(52, 7, 3), new Vector3Int(56, 9, 2),
+                new Vector3Int(64, 6, 3)
+            };
+
+            l.thinPlatforms = new[]
+            {
+                new Vector3Int(17, 11, 2), new Vector3Int(35, 11, 2), new Vector3Int(47, 11, 2)
+            };
+
+            l.beetles = new[]
+            {
+                new Vector3(12f, 2f, 1.8f), new Vector3(24f, 2f, 2f),
+                new Vector3(36f, 2f, 1.5f), new Vector3(50f, 2f, 2f), new Vector3(60f, 1.5f, 1.8f)
+            };
+
+            l.moths = new[]
+            {
+                new Vector3(20f, 8f, 0f), new Vector3(33f, 9f, 0f), new Vector3(48f, 8f, 0f)
+            };
+
+            l.spikes = new[]
+            {
+                new Vector3(8f, 0f, 0f), new Vector3(28f, 0f, 0f),
+                new Vector3(42f, 0f, 0f), new Vector3(55f, 1f, 0f)
+            };
+
+            l.dust = new[]
+            {
+                new Vector2(5f, 1.6f), new Vector2(11f, 2.6f), new Vector2(16f, 7.2f),
+                new Vector2(20f, 10.2f), new Vector2(28f, 7.2f), new Vector2(32f, 9.2f),
+                new Vector2(41f, 6.2f), new Vector2(44f, 9.2f), new Vector2(53f, 8.2f),
+                new Vector2(57f, 10.2f), new Vector2(65f, 7.2f), new Vector2(67f, 1.6f)
+            };
+
+            l.wicks = new[]
+            {
+                new Vector2(18f, 12.5f), new Vector2(35.5f, 12.5f), new Vector2(57f, 11.2f)
+            };
+
+            l.checkpoints = new[] { new Vector2(0f, 0f), new Vector2(28f, 0f), new Vector2(53f, 0f) };
+            l.springs = new[] { new Vector2(45f, 0f) };
+            l.crates = new Vector2[0];
+            l.movingPlatformA = new Vector2[0];
+            l.movingTravel = new Vector2[0];
+
+            // 教学关：一个简单的水平载人台阶
+            l.carriers = new[]
+            {
+                new CarrierDef
+                {
+                    start = new Vector2(24f, 3.5f),
+                    path = new[] { Vector2.zero, new Vector2(6f, 0f) },
+                    speed = 1.8f, stopTime = 1.2f
+                }
+            };
+
+            l.ironBalls = new Vector2[0];
+            l.plates = new Vector2[0];
+            l.hasKeyDoor = false;
+            l.goal = new Vector2(68f, 0f);
+            l.camMinX = 10f; l.camMaxX = 60f;
+            l.coopPlates = new Vector2[0];
+            l.camMinY = 3f; l.camMaxY = 14f;
+            return l;
+        }
+
+        // ==================================================== 第二关：风廊
+
+        static LevelDef Level2()
+        {
+            var l = new LevelDef
+            {
+                id = "level2",
+                displayName = "第二关 · 风廊",
+                subtitle = "机关 · 载人台阶与压力板",
+                hint = "踩上移动台阶过关，推铁球压板开门",
+                length = 84,
+                unlockCharacter = 2
+            };
+
+            l.heights = H(84,
+                new[] { 8, 11, 2 }, new[] { 18, 21, 4 }, new[] { 30, 33, 1 },
+                new[] { 42, 45, 3 }, new[] { 54, 57, 5 }, new[] { 66, 69, 2 }, new[] { 76, 79, 4 });
+
+            l.platforms = new[]
+            {
+                new Vector3Int(13, 7, 2), new Vector3Int(24, 9, 3), new Vector3Int(28, 6, 2),
+                new Vector3Int(36, 8, 3), new Vector3Int(40, 11, 2), new Vector3Int(48, 8, 3),
+                new Vector3Int(52, 11, 2), new Vector3Int(60, 9, 3), new Vector3Int(72, 8, 3)
+            };
+
+            l.thinPlatforms = new[]
+            {
+                new Vector3Int(16, 11, 2), new Vector3Int(45, 12, 2), new Vector3Int(63, 12, 2)
+            };
+
+            l.beetles = new[]
+            {
+                new Vector3(9f, 2f, 1.5f), new Vector3(20f, 2f, 1.5f),
+                new Vector3(31f, 2f, 2f), new Vector3(43f, 2f, 1.8f),
+                new Vector3(55f, 2f, 2f), new Vector3(68f, 2f, 1.5f), new Vector3(77f, 1.5f, 1.5f)
+            };
+
+            l.moths = new[]
+            {
+                new Vector3(15f, 9f, 0f), new Vector3(27f, 11f, 0f),
+                new Vector3(38f, 10f, 0f), new Vector3(50f, 11f, 0f),
+                new Vector3(62f, 12f, 0f), new Vector3(74f, 10f, 0f)
+            };
+
+            l.spikes = new[]
+            {
+                new Vector3(6f, 0f, 0f), new Vector3(14f, 2f, 0f), new Vector3(25f, 4f, 0f),
+                new Vector3(32f, 1f, 0f), new Vector3(45f, 3f, 0f), new Vector3(56f, 5f, 0f),
+                new Vector3(67f, 2f, 0f), new Vector3(78f, 4f, 0f)
+            };
+
+            l.dust = new[]
+            {
+                new Vector2(13.5f, 8.2f), new Vector2(19f, 5.2f), new Vector2(25f, 12.2f),
+                new Vector2(29f, 7.2f), new Vector2(37f, 9.2f), new Vector2(41f, 12.2f),
+                new Vector2(49f, 9.2f), new Vector2(53f, 12.2f), new Vector2(61f, 10.2f),
+                new Vector2(73f, 9.2f), new Vector2(80f, 5.2f)
+            };
+
+            l.wicks = new[]
+            {
+                new Vector2(16.5f, 12.5f), new Vector2(45.5f, 13.5f), new Vector2(63.5f, 13.5f)
+            };
+
+            l.checkpoints = new[] { new Vector2(0f, 0f), new Vector2(31f, 0f), new Vector2(63f, 0f) };
+            l.springs = new[] { new Vector2(23f, 0f), new Vector2(59f, 0f) };
+
+            l.movingPlatformA = new[] { new Vector2(70f, 6f) };
+            l.movingTravel = new[] { new Vector2(0f, 4f) };
+
+            // 载人台阶：横跨大沟
+            l.carriers = new[]
+            {
+                new CarrierDef
+                {
+                    start = new Vector2(34f, 5f),
+                    path = new[] { Vector2.zero, new Vector2(0f, 6f), new Vector2(8f, 6f), new Vector2(8f, 0f) },
+                    speed = 2.0f, stopTime = 1.0f
+                },
+                new CarrierDef
+                {
+                    start = new Vector2(46f, 4f),
+                    path = new[] { Vector2.zero, new Vector2(6f, 0f) },
+                    speed = 1.6f, stopTime = 0.8f
+                }
+            };
+
+            l.crates = new[] { new Vector2(21f, 4f), new Vector2(44f, 3f) };
+
+            l.ironBalls = new[] { new Vector2(58f, 5.5f) };
+            l.plates = new[] { new Vector2(64f, 5.05f) };
+
+            l.hasKeyDoor = true;
+            l.keyPos = new Vector2(66f, 8.2f);
+            l.doorPos = new Vector2(74f, 4f);
+            l.goal = new Vector2(81f, 0f);
+            l.camMinX = 10f; l.camMaxX = 72f;
+            // 双人协作：两块踏板，两人各站一块才能开启通往终点的门
+            l.coopPlates = new[]
+            {
+                new Vector2(70f, 6.5f),
+                new Vector2(78f, 2.5f)
+            };
+            l.camMinY = 3f; l.camMaxY = 16f;
+            return l;
+        }
+
+        // ==================================================== 第三关：高塔
+
+        static LevelDef Level3()
+        {
+            var l = new LevelDef
+            {
+                id = "level3",
+                displayName = "第三关 · 高塔",
+                subtitle = "垂直攀登 · 灯塔在塔顶",
+                hint = "灯塔在塔顶，必须爬上最高处",
+                length = 76,
+                unlockCharacter = 3
+            };
+
+            l.heights = H(76,
+                new[] { 6, 9, 2 }, new[] { 16, 19, 4 }, new[] { 30, 33, 1 },
+                new[] { 44, 47, 5 }, new[] { 58, 61, 3 }, new[] { 68, 71, 6 });
+
+            l.platforms = new[]
+            {
+                new Vector3Int(10, 8, 2),
+                new Vector3Int(13, 13, 2),
+                new Vector3Int(11, 18, 2),
+                new Vector3Int(15, 23, 3),
+                new Vector3Int(21, 12, 2),
+                new Vector3Int(24, 17, 2),
+                new Vector3Int(27, 22, 2),
+                new Vector3Int(35, 10, 2),
+                new Vector3Int(38, 16, 2),
+                new Vector3Int(35, 22, 3),
+                new Vector3Int(50, 12, 2),
+                new Vector3Int(53, 18, 2),
+                // 新增：原来从 (53,18) 顶面 18.5 直接到 (50,24) 顶面 24.5 要升 6 格，
+                // 而阿跃二段跳最大只升 6.13，几乎跳不上去 —— 这就是「第三关最高点很难跳」。
+                // 加一级中间平台，两跳各升 3 格。
+                new Vector3Int(51, 21, 2),
+                new Vector3Int(50, 24, 3),
+                new Vector3Int(64, 14, 3),
+                new Vector3Int(70, 20, 3)
+            };
+
+            l.thinPlatforms = new[]
+            {
+                new Vector3Int(18, 8, 2), new Vector3Int(41, 12, 2),
+                new Vector3Int(56, 14, 2), new Vector3Int(67, 10, 2)
+            };
+
+            l.beetles = new[]
+            {
+                new Vector3(7f, 2f, 1.5f), new Vector3(17f, 4f, 1.5f),
+                new Vector3(31f, 1f, 1.8f), new Vector3(45f, 5f, 2f),
+                new Vector3(59f, 3f, 1.5f), new Vector3(69f, 6f, 1.2f),
+                new Vector3(24f, 12f, 1.5f), new Vector3(38f, 16f, 1.8f)
+            };
+
+            l.moths = new[]
+            {
+                new Vector3(14f, 15f, 0f), new Vector3(26f, 19f, 0f),
+                new Vector3(39f, 18f, 0f), new Vector3(52f, 20f, 0f),
+                new Vector3(66f, 16f, 0f)
+            };
+
+            l.spikes = new[]
+            {
+                new Vector3(5f, 0f, 0f), new Vector3(20f, 4f, 0f), new Vector3(34f, 0f, 0f),
+                new Vector3(48f, 5f, 0f), new Vector3(62f, 3f, 0f)
+            };
+
+            l.dust = new[]
+            {
+                new Vector2(11f, 9.2f), new Vector2(14f, 14.2f), new Vector2(12f, 19.2f),
+                new Vector2(16f, 24.2f), new Vector2(22f, 13.2f), new Vector2(25f, 18.2f),
+                new Vector2(28f, 23.2f), new Vector2(36f, 11.2f), new Vector2(39f, 17.2f),
+                new Vector2(36f, 23.2f), new Vector2(51f, 13.2f), new Vector2(54f, 19.2f),
+                new Vector2(51f, 25.2f), new Vector2(65f, 15.2f), new Vector2(71f, 21.2f)
+            };
+
+            l.wicks = new[]
+            {
+                new Vector2(16f, 25.5f),
+                new Vector2(36f, 25.5f),
+                new Vector2(51f, 26.5f)
+            };
+
+            l.checkpoints = new[] { new Vector2(0f, 0f), new Vector2(35f, 0f), new Vector2(64f, 0f) };
+            l.springs = new[] { new Vector2(9f, 0f), new Vector2(49f, 0f) };
+            l.movingPlatformA = new Vector2[0];
+            l.movingTravel = new Vector2[0];
+
+            // 垂直载人台阶：把玩家送到高处
+            l.carriers = new[]
+            {
+                new CarrierDef
+                {
+                    start = new Vector2(30f, 4f),
+                    path = new[] { Vector2.zero, new Vector2(0f, 8f), new Vector2(4f, 8f) },
+                    speed = 2.4f, stopTime = 1.2f
+                },
+                new CarrierDef
+                {
+                    start = new Vector2(44f, 8f),
+                    path = new[] { Vector2.zero, new Vector2(0f, 10f) },
+                    speed = 2.2f, stopTime = 1.0f
+                }
+            };
+
+            l.crates = new Vector2[0];
+            l.ironBalls = new Vector2[0];
+            l.plates = new Vector2[0];
+            l.hasKeyDoor = false;
+
+            // 灯塔在塔顶
+            l.goal = new Vector2(52f, 25.2f);
+            l.camMinX = 10f; l.camMaxX = 64f;
+            l.coopPlates = new Vector2[0];
+            l.camMinY = 3f; l.camMaxY = 34f;
+            return l;
+        }
+
+        // ==================================================== 第四关：裂缝
+
+        static LevelDef Level4()
+        {
+            var l = new LevelDef
+            {
+                id = "level4",
+                displayName = "第四关 · 裂缝",
+                subtitle = "宽沟 · 需要空中双冲刺",
+                hint = "阿闪（空中冲刺 x2）能飞越最宽的沟",
+                length = 92,
+                unlockCharacter = -1
+            };
+
+            l.heights = H(92,
+                new[] { 4, 7, 2 }, new[] { 18, 21, 3 }, new[] { 32, 35, 1 },
+                new[] { 46, 49, 4 }, new[] { 60, 63, 2 }, new[] { 74, 77, 5 },
+                new[] { 86, 89, 3 });
+
+            l.platforms = new[]
+            {
+                new Vector3Int(12, 7, 2), new Vector3Int(26, 8, 2),
+                new Vector3Int(40, 9, 2), new Vector3Int(54, 8, 2),
+                new Vector3Int(68, 10, 2), new Vector3Int(82, 9, 2)
+            };
+
+            l.thinPlatforms = new[]
+            {
+                new Vector3Int(16, 11, 2), new Vector3Int(44, 12, 2), new Vector3Int(72, 12, 2)
+            };
+
+            l.beetles = new[]
+            {
+                new Vector3(6f, 2f, 1.5f), new Vector3(20f, 3f, 2f),
+                new Vector3(34f, 1f, 1.5f), new Vector3(48f, 4f, 1.8f),
+                new Vector3(62f, 2f, 2f), new Vector3(76f, 5f, 1.5f), new Vector3(88f, 3f, 1.2f)
+            };
+
+            l.moths = new[]
+            {
+                new Vector3(14f, 9f, 0f), new Vector3(28f, 10f, 0f),
+                new Vector3(42f, 11f, 0f), new Vector3(56f, 10f, 0f),
+                new Vector3(70f, 12f, 0f), new Vector3(84f, 11f, 0f)
+            };
+
+            l.spikes = new[]
+            {
+                new Vector3(3f, 0f, 0f), new Vector3(16f, 2f, 0f), new Vector3(30f, 3f, 0f),
+                new Vector3(44f, 1f, 0f), new Vector3(58f, 4f, 0f), new Vector3(72f, 2f, 0f),
+                new Vector3(86f, 5f, 0f)
+            };
+
+            l.dust = new[]
+            {
+                new Vector2(13f, 8.2f), new Vector2(16f, 12.2f), new Vector2(27f, 9.2f),
+                new Vector2(41f, 10.2f), new Vector2(44f, 13.2f), new Vector2(55f, 9.2f),
+                new Vector2(69f, 11.2f), new Vector2(72f, 13.2f), new Vector2(83f, 10.2f),
+                new Vector2(90f, 4.2f)
+            };
+
+            l.wicks = new[]
+            {
+                new Vector2(17f, 12.5f), new Vector2(45f, 13.5f), new Vector2(73f, 13.5f)
+            };
+
+            l.checkpoints = new[] { new Vector2(0f, 0f), new Vector2(35f, 0f), new Vector2(64f, 0f) };
+            l.springs = new[] { new Vector2(16f, 0f), new Vector2(58f, 0f) };
+
+            // 宽沟靠冲刺飞越，不提供载人台阶
+            l.movingPlatformA = new Vector2[0];
+            l.movingTravel = new Vector2[0];
+            l.carriers = new[]
+            {
+                new CarrierDef
+                {
+                    start = new Vector2(24f, 5f),
+                    path = new[] { Vector2.zero, new Vector2(0f, 4f) },
+                    speed = 2.0f, stopTime = 0.8f
+                }
+            };
+
+            l.crates = new Vector2[0];
+            l.ironBalls = new Vector2[0];
+            l.plates = new Vector2[0];
+            l.hasKeyDoor = true;
+            l.keyPos = new Vector2(80f, 10.2f);
+            l.doorPos = new Vector2(89f, 3f);
+            l.goal = new Vector2(90f, 0f);
+            l.camMinX = 10f; l.camMaxX = 78f;
+            l.coopPlates = new Vector2[0];
+            l.camMinY = 3f; l.camMaxY = 16f;
+            return l;
+        }
+
+        // ==================================================== 第五关：熔心
+
+        static LevelDef Level5()
+        {
+            var l = new LevelDef
+            {
+                id = "level5",
+                displayName = "第五关 · 熔心",
+                subtitle = "终章 · 熔岩地带",
+                hint = "阿萤（+3 生命）能扛住连续伤害",
+                length = 100,
+                unlockCharacter = -1
+            };
+
+            l.heights = H(100,
+                new[] { 5, 8, 2 }, new[] { 14, 17, 4 }, new[] { 24, 27, 1 },
+                new[] { 34, 37, 5 }, new[] { 44, 47, 2 }, new[] { 54, 57, 6 },
+                new[] { 64, 67, 3 }, new[] { 74, 77, 7 }, new[] { 84, 87, 4 },
+                new[] { 94, 97, 6 });
+
+            l.platforms = new[]
+            {
+                new Vector3Int(11, 9, 2), new Vector3Int(20, 11, 3),
+                new Vector3Int(30, 8, 2), new Vector3Int(40, 12, 3),
+                new Vector3Int(50, 9, 2), new Vector3Int(60, 13, 3),
+                new Vector3Int(70, 10, 2), new Vector3Int(80, 14, 3),
+                new Vector3Int(90, 11, 2)
+            };
+
+            l.thinPlatforms = new[]
+            {
+                new Vector3Int(23, 13, 2), new Vector3Int(47, 14, 2),
+                new Vector3Int(67, 15, 2), new Vector3Int(91, 15, 2)
+            };
+
+            l.beetles = new[]
+            {
+                new Vector3(6f, 2f, 1.2f), new Vector3(15f, 4f, 1.5f), new Vector3(25f, 1f, 1.5f),
+                // (35,5) 原本巡逻 33.1~36.9，与 (36,5) 上升的载人台阶重叠，会被托上天；
+                // 收到 34.4~35.0，避开台阶左缘 35.05
+                new Vector3(34.5f, 5f, 0.3f),
+                new Vector3(45f, 2f, 1.5f), new Vector3(55f, 6f, 1.2f),
+                new Vector3(65f, 3f, 1.5f),
+                // (75,7) 原本巡逻 73.4~76.6，与 (76,6) 上升的载人台阶重叠，同样会被托上天；
+                // 收到 73.6~74.6，避开台阶左缘 75.05
+                new Vector3(74f, 7f, 0.5f),
+                new Vector3(85f, 4f, 1.5f), new Vector3(95f, 6f, 1.2f)
+            };
+
+            l.moths = new[]
+            {
+                new Vector3(12f, 11f, 0f), new Vector3(22f, 13f, 0f), new Vector3(32f, 10f, 0f),
+                new Vector3(42f, 14f, 0f), new Vector3(52f, 11f, 0f), new Vector3(62f, 15f, 0f),
+                new Vector3(72f, 12f, 0f), new Vector3(82f, 16f, 0f), new Vector3(92f, 13f, 0f)
+            };
+
+            l.spikes = new[]
+            {
+                new Vector3(3f, 0f, 0f), new Vector3(10f, 2f, 0f), new Vector3(15f, 4f, 0f),
+                new Vector3(21f, 4f, 0f), new Vector3(26f, 1f, 0f), new Vector3(31f, 2f, 0f),
+                new Vector3(38f, 5f, 0f), new Vector3(41f, 2f, 0f), new Vector3(48f, 2f, 0f),
+                new Vector3(53f, 6f, 0f), new Vector3(58f, 3f, 0f), new Vector3(63f, 3f, 0f),
+                new Vector3(70f, 7f, 0f), new Vector3(76f, 4f, 0f), new Vector3(83f, 4f, 0f),
+                new Vector3(88f, 6f, 0f), new Vector3(96f, 6f, 0f)
+            };
+
+            l.dust = new[]
+            {
+                new Vector2(12f, 10.2f), new Vector2(21f, 12.2f), new Vector2(24f, 14.2f),
+                new Vector2(31f, 9.2f), new Vector2(41f, 13.2f), new Vector2(48f, 15.2f),
+                new Vector2(51f, 10.2f), new Vector2(61f, 14.2f), new Vector2(68f, 16.2f),
+                new Vector2(71f, 11.2f), new Vector2(81f, 15.2f), new Vector2(91f, 12.2f),
+                new Vector2(92f, 16.2f)
+            };
+
+            l.wicks = new[]
+            {
+                new Vector2(24f, 15.5f), new Vector2(48f, 16.5f), new Vector2(82f, 18.5f)
+            };
+
+            l.checkpoints = new[] { new Vector2(0f, 0f), new Vector2(38f, 0f), new Vector2(72f, 0f) };
+            l.springs = new[] { new Vector2(19f, 0f), new Vector2(59f, 0f), new Vector2(89f, 0f) };
+
+            l.movingPlatformA = new Vector2[0];
+            l.movingTravel = new Vector2[0];
+            l.carriers = new[]
+            {
+                new CarrierDef
+                {
+                    start = new Vector2(36f, 5f),
+                    path = new[] { Vector2.zero, new Vector2(0f, 7f), new Vector2(6f, 0f) },
+                    speed = 2.3f, stopTime = 0.9f
+                },
+                new CarrierDef
+                {
+                    start = new Vector2(76f, 6f),
+                    path = new[] { Vector2.zero, new Vector2(0f, 8f) },
+                    speed = 2.1f, stopTime = 1.0f
+                }
+            };
+
+            l.crates = new[] { new Vector2(28f, 2f) };
+            l.ironBalls = new[] { new Vector2(44f, 7.5f), new Vector2(86f, 5.5f) };
+            l.plates = new[] { new Vector2(90f, 5.05f) };
+            l.hasKeyDoor = true;
+            l.keyPos = new Vector2(94f, 11.2f);
+            l.doorPos = new Vector2(98f, 5f);
+            l.goal = new Vector2(99f, 0f);
+            l.camMinX = 10f; l.camMaxX = 86f;
+            l.coopPlates = new Vector2[0];
+            l.camMinY = 3f; l.camMaxY = 22f;
+            return l;
+        }
+    }
+}

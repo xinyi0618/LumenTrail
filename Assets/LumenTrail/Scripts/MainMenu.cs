@@ -1,0 +1,1655 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+
+namespace LumenTrail
+{
+    /// <summary>
+    /// 主菜单（UGUI）：关卡选择、角色选择、局域网联机、设置、制作人员。
+    /// Canvas 按 1920x1080 设计，自动适配 16:9。
+    /// </summary>
+    public class MainMenu : MonoBehaviour
+    {
+        public const string SceneName = "MainMenu";
+
+        enum Tab { Levels, Characters, Lan, Settings, Credits }
+
+        Canvas canvas;
+        Tab tab = Tab.Levels;
+        int selLevel;
+
+        RectTransform contentRoot;
+        readonly List<GameObject> spawned = new List<GameObject>();
+
+        Button tabLevels, tabChars, tabLan, tabSettings, tabCredits;
+        Text toastText;
+        float toastTimer;
+        Image bgImage;
+        float t;
+
+        // 联机相关
+        Text lanStatusText;
+        InputField lanIpField;
+        GameObject lanP2Panel;
+        int lanP2CharIndex;
+        Text lanP2CharText;
+
+        void Awake()
+        {
+            selLevel = LevelCatalog.CurrentIndex;
+        }
+
+        void Start()
+        {
+            BuildAll();
+            ApplyTab(Tab.Levels);
+
+            // 未登录则先弹出登录界面
+            if (!Account.IsLoggedIn)
+            {
+                ShowLogin();
+            }
+
+            // 已从关卡返回时，恢复联机监听
+            EnsureNetwork();
+            HookNetworkEvents();
+        }
+
+        bool networkHooked;
+
+        /// <summary>挂联机事件监听。</summary>
+        void HookNetworkEvents()
+        {
+            var net = LanNetwork.Instance;
+            if (net == null || networkHooked) return;
+
+            networkHooked = true;
+            net.OnRemoteEvent += OnLanEvent;
+        }
+
+        /// <summary>处理来自队友的事件。</summary>
+        void OnLanEvent(string evt)
+        {
+            if (string.IsNullOrEmpty(evt)) return;
+
+            // 房主通知开局
+            if (evt.StartsWith("start:"))
+            {
+                int idx;
+                if (int.TryParse(evt.Substring(6), out idx))
+                {
+                    idx = Mathf.Clamp(idx, 0, LevelCatalog.LevelCount - 1);
+
+                    GameManager.TwoPlayerMode = true;
+                    selLevel = idx;
+
+                    Debug.Log("[LAN] 收到开局通知，进入第 " + (idx + 1) + " 关");
+                    ShowToast("房主开始了第 " + (idx + 1) + " 关");
+                    Launch(idx);
+                }
+                return;
+            }
+
+            Debug.Log("[LAN] 收到队友事件: " + evt);
+        }
+
+        void OnDestroy()
+        {
+            var net = LanNetwork.Instance;
+            if (net != null && networkHooked) net.OnRemoteEvent -= OnLanEvent;
+        }
+
+        void ShowLogin()
+        {
+            Debug.Log("[MainMenu] ShowLogin 被调用，创建登录面板");
+
+            var go = new GameObject("LoginPanel");
+            go.transform.SetParent(transform, false);
+            var panel = go.AddComponent<LoginPanel>();
+            Debug.Log("[MainMenu] LoginPanel 组件已添加: " + (panel != null));
+            panel.OnLoggedIn = () =>
+            {
+                // 登录后刷新界面（解锁状态可能变了）
+                CharacterCatalog.CurrentIndex = Mathf.Clamp(CharacterCatalog.CurrentIndex, 0, CharacterCatalog.All().Length - 1);
+                selLevel = LevelCatalog.CurrentIndex;
+                ApplyTab(tab);
+                ShowToast("欢迎，" + Account.CurrentUser);
+            };
+            panel.Build();
+        }
+
+        void Update()
+        {
+            t += Time.deltaTime;
+
+            if (tab == Tab.Lan) RefreshLanStatus();
+
+            if (toastTimer > 0f)
+            {
+                toastTimer -= Time.deltaTime;
+                if (toastText != null)
+                {
+                    var c = toastText.color;
+                    c.a = Mathf.Clamp01(toastTimer * 2f);
+                    toastText.color = c;
+                }
+            }
+
+            if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                var next = (int)tab + 1;
+                if (next > 4) next = 0;
+                ApplyTab((Tab)next);
+            }
+            if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) Step(-1);
+            if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) Step(1);
+
+            if (bgImage != null)
+            {
+                var c = bgImage.color;
+                c.a = 0.92f + Mathf.Sin(t * 0.7f) * 0.04f;
+                bgImage.color = c;
+            }
+        }
+
+        void Step(int d)
+        {
+            if (tab == Tab.Levels)
+            {
+                selLevel = Mathf.Clamp(selLevel + d, 0, LevelCatalog.LevelCount - 1);
+                ApplyTab(Tab.Levels);
+            }
+            else if (tab == Tab.Characters)
+            {
+                // 只在已解锁角色间切换
+                var n = CharacterCatalog.All().Length;
+                var cur = CharacterCatalog.CurrentIndex;
+                for (var step = 1; step <= n; step++)
+                {
+                    var idx = (cur + d * step + n * 4) % n;
+                    if (CharacterCatalog.IsUnlocked(idx))
+                    {
+                        CharacterCatalog.CurrentIndex = idx;
+                        break;
+                    }
+                }
+                ApplyTab(Tab.Characters);
+            }
+        }
+
+        // ============================================================ 构建
+
+        void BuildAll()
+        {
+            canvas = UiKit.CreateCanvas("MenuCanvas");
+            canvas.transform.SetParent(transform, false);
+            var root = (RectTransform)canvas.transform;
+
+            // ---- UI 管理器 + 面板（PPT 要求的面板基类架构）
+            BuildUiManager(root);
+
+            var bgRt = UiKit.Rect(root, "Background");
+            UiKit.Stretch(bgRt);
+
+            // 纯色底（不使用圆角，铺满全屏）
+            var bgImg = bgRt.gameObject.AddComponent<Image>();
+            bgImg.color = new Color(0.05f, 0.07f, 0.15f, 1f);
+            bgImg.raycastTarget = false;
+            bgImage = bgImg;
+
+            // 顶部径向渐变，增加空间感
+            var gradRt = UiKit.Rect(root, "BgGradient");
+            UiKit.Stretch(gradRt);
+            UiKit.Gradient(gradRt, new Color(0.35f, 0.5f, 1f, 0.22f));
+            gradRt.GetComponent<Image>().raycastTarget = false;
+
+            // 中央柔光（径向，避免矩形边）
+            var glowRt = UiKit.Rect(root, "BgGlow");
+            UiKit.Place(glowRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 120f), new Vector2(1600f, 1000f));
+            var glowImg = glowRt.gameObject.AddComponent<Image>();
+            glowImg.sprite = UiSkins.RadialGlow;
+            glowImg.type = Image.Type.Simple;
+            glowImg.color = new Color(0.4f, 0.62f, 1f, 0.16f);
+            glowImg.raycastTarget = false;
+
+            // ---- 装饰层（月亮、星芒、四角描边、光柱、灯笼、分隔线）
+            UiDeco.BuildStatic(root);
+
+            BuildSkyDecor(root);
+            BuildTitle(root);
+            BuildTabs(root);
+
+            // 内容区：顶部从导航栏下方开始，底部到页脚上方，
+            // 这样任何页签的面板都不会与导航栏或页脚重叠。
+            contentRoot = UiKit.Rect(root, "Content");
+            contentRoot.anchorMin = new Vector2(0f, 0f);
+            contentRoot.anchorMax = new Vector2(1f, 1f);
+            contentRoot.offsetMin = new Vector2(0f, 92f);      // 底部避开页脚（68+24）
+            contentRoot.offsetMax = new Vector2(0f, -300f);    // 顶部避开导航栏（228+56+16）
+
+            var toastRt = UiKit.Rect(root, "Toast");
+            UiKit.Place(toastRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(760f, 44f));
+            toastText = UiKit.Label(toastRt, "", 26, UiKit.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            toastText.color = new Color(1f, 1f, 1f, 0f);
+
+            BuildFooter(root);
+        }
+
+        void BuildSkyDecor(RectTransform root)
+        {
+            var cloudA = Art.Get("cloud_0");
+            var cloudB = Art.Get("cloud_1");
+
+            for (var i = 0; i < 6; i++)
+            {
+                var rt = UiKit.Rect(root, "Cloud" + i);
+                UiKit.Place(rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                    new Vector2(-960f + i * 340f, -140f - i * 90f), new Vector2(300f, 150f));
+
+                var sp = (i % 2 == 0 || cloudB == null) ? cloudA : cloudB;
+                if (sp == null) continue;
+                var img = UiKit.SpriteImage(rt, sp, new Color(1f, 1f, 1f, 0.07f));
+                img.preserveAspect = true;
+            }
+        }
+
+        void BuildTitle(RectTransform root)
+        {
+            // 标题背后的柔光
+            var tglow = UiKit.Rect(root, "TitleGlow");
+            UiKit.Place(tglow, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(1200f, 420f));
+            var tgImg = tglow.gameObject.AddComponent<Image>();
+            tgImg.sprite = UiSkins.RadialGlow;
+            tgImg.type = Image.Type.Simple;
+            tgImg.color = new Color(1f, 0.82f, 0.35f, 0.18f);
+            tgImg.raycastTarget = false;
+
+            var titleRt = UiKit.Rect(root, "Title");
+            UiKit.Place(titleRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1200f, 110f));
+            var title = UiKit.Label(titleRt, "跃 光 小 径", 88, UiKit.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.AddShadow(title, new Color(0f, 0f, 0f, 0.85f), 5f);
+            UiKit.AddOutline(title, new Color(0.28f, 0.17f, 0.02f, 0.9f), 2.5f);
+
+            var subRt = UiKit.Rect(root, "Subtitle");
+            UiKit.Place(subRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -178f), new Vector2(1000f, 36f));
+            var subTxt = UiKit.Label(subRt, "LUMEN TRAIL   ·   2D 横版跳跃闯关", 24,
+                new Color(0.72f, 0.80f, 0.95f));
+            UiKit.AddShadow(subTxt, new Color(0f, 0f, 0f, 0.7f), 2f);
+        }
+
+        void BuildTabs(RectTransform root)
+        {
+            // 页签背景条
+            var barBg = UiKit.Rect(root, "TabBarBg");
+            UiKit.Place(barBg, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -222f), new Vector2(1040f, 72f));
+            var tbb = barBg.gameObject.AddComponent<Image>();
+            tbb.sprite = UiSkins.RoundedPanel;
+            tbb.type = Image.Type.Sliced;
+            tbb.color = new Color(0.06f, 0.08f, 0.15f, 0.72f);
+            tbb.raycastTarget = false;
+
+            var bar = UiKit.Rect(root, "TabBar");
+            UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -228f), new Vector2(1020f, 56f));
+
+            var labels = new[] { "关卡选择", "角色选择", "局域网联机", "设置", "制作人员" };
+            var w = 180f;
+            var gap = 14f;
+            var startX = -(labels.Length * w + (labels.Length - 1) * gap) * 0.5f + w * 0.5f;
+
+            Button[] btns = new Button[labels.Length];
+
+            for (var i = 0; i < labels.Length; i++)
+            {
+                var rt = UiKit.Rect(bar, "Tab" + i);
+                UiKit.Place(rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                    new Vector2(startX + i * (w + gap), 0f), new Vector2(w, 52f));
+
+                var idx = i;
+                var b = UiKit.Button(rt, labels[i], 21, UiKit.Panel, UiKit.TextDim);
+                b.onClick.AddListener(() => { ApplyTab((Tab)idx); Sound.Play("ui"); });
+                btns[i] = b;
+            }
+
+            tabLevels = btns[0];
+            tabChars = btns[1];
+            tabLan = btns[2];
+            tabSettings = btns[3];
+            tabCredits = btns[4];
+        }
+
+        void BuildFooter(RectTransform root)
+        {
+            // 页脚整体下移并压缩，给内容区让出空间
+            var line = UiKit.Rect(root, "FooterLine");
+            UiKit.Place(line, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 68f), new Vector2(1500f, 2f));
+            UiKit.Image(line, new Color(0.3f, 0.4f, 0.6f, 0.4f));
+
+            var hint = UiKit.Rect(root, "Hint");
+            UiKit.Place(hint, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1500f, 24f));
+            UiKit.Label(hint, "A / D 选择     Tab 切换页签     Enter 开始     ESC 退出", 18, UiKit.TextDim);
+
+            var keys = UiKit.Rect(root, "Keys");
+            UiKit.Place(keys, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1600f, 22f));
+            UiKit.Label(keys, "游戏中：A/D 移动　空格 跳跃　Shift 冲刺　贴墙跳　踩头击杀", 15,
+                new Color(0.50f, 0.57f, 0.70f));
+        }
+
+        // ============================================================ 页签切换
+
+        /// <summary>开发者模式修改进度后，刷新当前页签。</summary>
+        public void RefreshAfterProgressChange()
+        {
+            selLevel = Mathf.Clamp(selLevel, 0, LevelCatalog.LevelCount - 1);
+            ApplyTab(tab);
+        }
+
+        /// <summary>供验证脚本切换页签用。</summary>
+        public void AuditSwitchTab(string tabName)
+        {
+            Tab t;
+            switch (tabName)
+            {
+                case "Levels": t = Tab.Levels; break;
+                case "Characters": t = Tab.Characters; break;
+                case "Lan": t = Tab.Lan; break;
+                case "Settings": t = Tab.Settings; break;
+                case "Credits": t = Tab.Credits; break;
+                default: t = Tab.Levels; break;
+            }
+            ApplyTab(t);
+        }
+
+        void ApplyTab(Tab newTab)
+        {
+            tab = newTab;
+
+            foreach (var go in spawned) if (go != null) Destroy(go);
+            spawned.Clear();
+
+            HighlightTab(tabLevels, tab == Tab.Levels);
+            HighlightTab(tabChars, tab == Tab.Characters);
+            HighlightTab(tabLan, tab == Tab.Lan);
+            HighlightTab(tabSettings, tab == Tab.Settings);
+            HighlightTab(tabCredits, tab == Tab.Credits);
+
+            switch (tab)
+            {
+                case Tab.Levels: BuildLevelPage(); break;
+                case Tab.Characters: BuildCharPage(); break;
+                case Tab.Lan: BuildLanPage(); break;
+                case Tab.Settings: BuildSettingsPage(); break;
+                case Tab.Credits: BuildCreditsPage(); break;
+            }
+        }
+
+        void HighlightTab(Button b, bool on)
+        {
+            if (b == null) return;
+            var img = b.GetComponent<Image>();
+            if (img != null) img.color = on ? UiKit.Blue : UiKit.Panel;
+            var txt = b.GetComponentInChildren<Text>();
+            if (txt != null)
+            {
+                txt.color = on ? Color.white : UiKit.TextDim;
+                txt.fontStyle = on ? FontStyle.Bold : FontStyle.Normal;
+            }
+
+            // 选中时在页签下加一条高亮线
+            var rt = b.GetComponent<RectTransform>();
+            if (rt == null) return;
+
+            var existing = rt.Find("TabGlow");
+            if (on)
+            {
+                if (existing == null)
+                {
+                    var g = UiKit.Rect(rt, "TabGlow");
+                    g.anchorMin = new Vector2(0.12f, 0f);
+                    g.anchorMax = new Vector2(0.88f, 0f);
+                    g.pivot = new Vector2(0.5f, 0f);
+                    g.anchoredPosition = new Vector2(0f, 3f);
+                    g.sizeDelta = new Vector2(0f, 3f);
+
+                    var gi = g.gameObject.AddComponent<Image>();
+                    gi.sprite = UiSkins.RoundedSolid;
+                    gi.type = Image.Type.Sliced;
+                    gi.color = new Color(0.65f, 0.90f, 1f, 0.95f);
+                    gi.raycastTarget = false;
+                }
+            }
+            else if (existing != null)
+            {
+                Destroy(existing.gameObject);
+            }
+        }
+
+        GameObject Spawn(RectTransform rt)
+        {
+            spawned.Add(rt.gameObject);
+            return rt.gameObject;
+        }
+
+        static void Edge(RectTransform parent, Color c, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            var rt = UiKit.Rect(parent, "Edge");
+            UiKit.Place(rt, anchor, pivot, pos, size);
+            UiKit.Image(rt, c).raycastTarget = false;
+        }
+
+        static void AddCardBorder(RectTransform rt, Color c, float th, float w, float h)
+        {
+            Edge(rt, c, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(w, th));
+            Edge(rt, c, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(w, th));
+            Edge(rt, c, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(th, h));
+            Edge(rt, c, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0f), new Vector2(th, h));
+        }
+
+        // ---------------------------------------------------------- 关卡页
+
+        void BuildLevelPage()
+        {
+            var levels = LevelCatalog.All();
+
+            const float cardW = 270f;
+            const float cardH = 330f;
+            const float gap = 26f;
+            const int perRow = 5;
+
+            // ---- 用 GridLayoutGroup 自动排列（PPT 要求的自动布局组件）
+            var row = UiKit.Rect(contentRoot, "LevelGrid");
+            UiKit.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 40f),
+                new Vector2(perRow * cardW + (perRow - 1) * gap, cardH));
+            Spawn(row);
+
+            var grid = row.gameObject.AddComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(cardW, cardH);
+            grid.spacing = new Vector2(gap, gap);
+            grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+            grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+            grid.childAlignment = TextAnchor.MiddleCenter;
+            grid.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+            grid.constraintCount = 1;
+
+            for (var i = 0; i < levels.Length; i++)
+                BuildLevelCard(row, i, levels[i], 0f, cardW, cardH);
+
+            // 底部信息条（用 HorizontalLayoutGroup 横排）
+            var infoBar = UiKit.Rect(contentRoot, "InfoBar");
+            UiKit.Place(infoBar, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 186f), new Vector2(900f, 30f));
+            Spawn(infoBar);
+
+            var hlg = infoBar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 18f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.padding = new RectOffset(10, 10, 0, 0);
+
+            var ch = CharacterCatalog.SafeCurrent;
+            AddInfoChip(infoBar, "当前角色", ch.displayName);
+            AddInfoChip(infoBar, "能力", ch.AbilityText);
+            AddInfoChip(infoBar, "已解锁", Account.UnlockedCharacters() + " / " + CharacterCatalog.All().Length);
+
+            // 开始按钮（放在信息条与页脚之间，不与页脚重叠）
+            var btnRt = UiKit.Rect(contentRoot, "StartBtn");
+            UiKit.Place(btnRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(400f, 62f));
+            Spawn(btnRt);
+
+            var open = LevelCatalog.Unlocked(selLevel);
+            var b = UiKit.Button(btnRt, open ? "开 始 游 戏" : "尚 未 解 锁", 26,
+                open ? UiKit.Green : new Color(0.28f, 0.30f, 0.36f),
+                open ? new Color(0.05f, 0.12f, 0.07f) : UiKit.TextDim);
+
+            b.onClick.AddListener(() =>
+            {
+                if (LevelCatalog.Unlocked(selLevel)) Launch(selLevel);
+                else ShowToast("需要先通关上一关");
+            });
+
+            UiHoverFx.Attach(btnRt.gameObject);
+        }
+
+        /// <summary>信息条上的一个小标签（自动布局驱动尺寸）。</summary>
+        void AddInfoChip(RectTransform parent, string label, string value)
+        {
+            var go = new GameObject("Chip");
+            go.transform.SetParent(parent, false);
+
+            var rt = go.AddComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(160f, 28f);
+
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredWidth = 160f;
+            le.preferredHeight = 28f;
+
+            var img = go.AddComponent<Image>();
+            img.sprite = UiSkins.RoundedPanel;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.08f, 0.11f, 0.19f, 0.8f);
+            img.raycastTarget = false;
+
+            var txtRt = UiKit.Rect(rt, "T");
+            UiKit.Stretch(txtRt, 6, 2, 6, 2);
+            var t = UiKit.Label(txtRt, label + "  " + value, 15, new Color(0.78f, 0.86f, 0.98f),
+                TextAnchor.MiddleCenter);
+
+            // 按文字实际宽度自适应
+            var le2 = rt.gameObject.GetComponent<LayoutElement>();
+            if (le2 != null) le2.preferredWidth = Mathf.Max(120f, t.preferredWidth + 24f);
+        }
+
+        void BuildLevelCard(RectTransform row, int idx, LevelDef def, float x, float w, float h)
+        {
+            var open = LevelCatalog.Unlocked(idx);
+            var sel = selLevel == idx;
+
+            var rt = UiKit.Rect(row, "Card" + idx);
+            // GridLayoutGroup 会自动控制位置与尺寸，这里只设 pivot
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(w, h);
+
+            // 所有卡片外观完全一致：同样的底色、同样的描边
+            var bg = UiKit.Image(rt, !open ? UiKit.PanelLo : UiKit.Panel);
+            AddCardBorder(rt, new Color(0.30f, 0.42f, 0.62f, 0.85f), 2f, w, h);
+
+            // 选中态只用「金色装饰框 + 更亮底色」区分，不改变卡片结构
+            if (sel)
+            {
+                var selTint = UiKit.Rect(rt, "SelTint");
+                UiKit.Stretch(selTint);
+                var stImg = selTint.gameObject.AddComponent<Image>();
+                stImg.sprite = UiSkins.RoundedSolid;
+                stImg.type = Image.Type.Sliced;
+                stImg.color = new Color(0.16f, 0.24f, 0.42f, 0.55f);
+                stImg.raycastTarget = false;
+
+                UiDeco.AddCardFrame(rt, new Color(1f, 0.85f, 0.42f, 0.95f));
+            }
+
+            // 悬停高亮层（事件接口驱动透明度）
+            var glowRt = UiKit.Rect(rt, "HoverGlow");
+            UiKit.Stretch(glowRt);
+            var glowImg = glowRt.gameObject.AddComponent<Image>();
+            glowImg.sprite = UiSkins.RoundedGlow;
+            glowImg.type = Image.Type.Sliced;
+            glowImg.color = new Color(1f, 0.9f, 0.5f, 0f);
+            glowImg.raycastTarget = false;
+
+            // 编号徽章：统一使用圆环素材，颜色不随选中变化
+            var badge = UiKit.Rect(rt, "Badge");
+            UiKit.Place(badge, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -14f), new Vector2(46f, 46f));
+
+            var ringSp = Art.Get("UiDeco/deco_badge_ring");
+            var badgeImg = badge.gameObject.AddComponent<Image>();
+            if (ringSp != null)
+            {
+                badgeImg.sprite = ringSp;
+                badgeImg.color = new Color(1f, 0.86f, 0.45f, 0.9f);
+            }
+            else
+            {
+                badgeImg.sprite = UiSkins.CircleSolid;
+                badgeImg.color = new Color(0.18f, 0.28f, 0.46f, 0.95f);
+            }
+            badgeImg.raycastTarget = false;
+
+            var bt = UiKit.Rect(badge, "N");
+            UiKit.Stretch(bt);
+            UiKit.Label(bt, (idx + 1).ToString(), 20, UiKit.GoldSoft, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            var titleRt = UiKit.Rect(rt, "Title");
+            UiKit.Place(titleRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(w - 20f, 30f));
+            UiKit.Label(titleRt, def.displayName, 23, UiKit.TextMain, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            // 副标题：上移到标题正下方，只保留一行高度
+            var subRt = UiKit.Rect(rt, "Sub");
+            UiKit.Place(subRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -82f), new Vector2(w - 20f, 22f));
+            var st = UiKit.Label(subRt, def.subtitle, 13, UiKit.TextDim);
+            st.horizontalOverflow = HorizontalWrapMode.Wrap;
+
+            // 立绘：放在卡片中段（副标题下方、机制提示上方）
+            var hero = Art.Get(CharacterCatalog.SafeCurrent.SpritePrefix + "idle_0");
+            if (hero != null)
+            {
+                var pv = UiKit.Rect(rt, "Preview");
+                UiKit.Place(pv, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(80f, 96f));
+                UiKit.SpriteImage(pv, hero);
+            }
+
+            // 机制提示：放在立绘下方，与评级之间
+            var hintRt = UiKit.Rect(rt, "Hint");
+            UiKit.Place(hintRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(w - 20f, 34f));
+            var ht = UiKit.Label(hintRt, def.hint, 12, UiKit.Gold);
+            ht.horizontalOverflow = HorizontalWrapMode.Wrap;
+
+            var g = LevelCatalog.Grade(idx);
+            var gStr = g == 3 ? "S" : (g == 2 ? "A" : (g == 1 ? "B" : "—"));
+            var gColor = g == 3 ? UiKit.Gold : (g == 2 ? UiKit.Green : UiKit.Blue);
+
+            var grRt = UiKit.Rect(rt, "Grade");
+            UiKit.Place(grRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(w - 16f, 28f));
+            UiKit.Label(grRt, "评级 " + gStr, 22, gColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            var best = LevelCatalog.BestTime(idx);
+            var timeRt = UiKit.Rect(rt, "Best");
+            UiKit.Place(timeRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(w - 16f, 20f));
+            UiKit.Label(timeRt, best > 0 ? "最佳 " + (best / 100f).ToString("0.00") + " 秒" : "尚无记录", 13,
+                new Color(0.6f, 0.68f, 0.8f));
+
+            // 卡片右下角点缀星芒（参考图每张卡片都有）
+            UiDeco.AddCardSparkle(rt, new Color(1f, 0.87f, 0.5f, 0.55f));
+
+            if (!open)
+            {
+                var mask = UiKit.Rect(rt, "Mask");
+                UiKit.Stretch(mask);
+                UiKit.Image(mask, new Color(0f, 0f, 0f, 0.6f)).raycastTarget = false;
+
+                var lk = UiKit.Rect(rt, "Lock");
+                UiKit.Place(lk, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(w - 24f, 30f));
+                UiKit.Label(lk, "通关上一关解锁", 16, new Color(0.8f, 0.74f, 0.6f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+
+            var btn = rt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = bg;
+            var i2 = idx;
+            btn.onClick.AddListener(() =>
+            {
+                if (LevelCatalog.Unlocked(i2)) { selLevel = i2; ApplyTab(Tab.Levels); Sound.Play("ui"); }
+                else ShowToast("需要先通关上一关");
+            });
+
+            // GridLayoutGroup 需要的尺寸声明
+            var le = rt.gameObject.AddComponent<LayoutElement>();
+            le.preferredWidth = w;
+            le.preferredHeight = h;
+
+            // 悬停/按下反馈（UGUI 事件接口）
+            UiHoverFx.Attach(rt.gameObject, glowImg, open);
+        }
+
+        // ---------------------------------------------------------- 角色页
+
+        void BuildCharPage()
+        {
+            var chars = CharacterCatalog.All();
+
+            const float cardW = 240f;
+            const float cardH = 330f;
+            const float gap = 22f;
+
+            // ---- GridLayoutGroup 自动排列角色卡
+            // 卡片放在内容区上半部，详情面板固定在下半部，互不重叠
+            var row = UiKit.Rect(contentRoot, "CharGrid");
+            UiKit.Place(row, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f),
+                new Vector2(chars.Length * cardW + (chars.Length - 1) * gap, cardH));
+            Spawn(row);
+
+            var grid = row.gameObject.AddComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(cardW, cardH);
+            grid.spacing = new Vector2(gap, gap);
+            grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+            grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+            grid.childAlignment = TextAnchor.MiddleCenter;
+            grid.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+            grid.constraintCount = 1;
+
+            for (var i = 0; i < chars.Length; i++)
+                BuildCharCard(row, i, chars[i], 0f, cardW, cardH);
+
+            var cur = CharacterCatalog.SafeCurrent;
+            var dRt = UiKit.Rect(contentRoot, "Detail");
+            // 详情面板贴内容区底部，与卡片区完全分开
+            UiKit.Place(dRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(900f, 136f));
+            Spawn(dRt);
+
+            // 圆角面板 + 描边
+            var dbg = UiKit.Image(dRt, UiKit.Panel);
+            dbg.raycastTarget = false;
+            var dStroke = UiKit.Rect(dRt, "Stroke");
+            UiKit.Stretch(dStroke);
+            var dsImg = dStroke.gameObject.AddComponent<Image>();
+            dsImg.sprite = UiSkins.RoundedOutline;
+            dsImg.type = Image.Type.Sliced;
+            dsImg.color = new Color(0.38f, 0.58f, 0.92f, 0.45f);
+            dsImg.raycastTarget = false;
+
+            // ---- 用 VerticalLayoutGroup 竖排文字信息
+            var infoCol = UiKit.Rect(dRt, "InfoCol");
+            UiKit.Place(infoCol, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -14f), new Vector2(800f, 112f));
+
+            var vlg = infoCol.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 8f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+
+            AddInfoRow(infoCol, "名字", cur.displayName + "　·　" + cur.title, 26, UiKit.TextMain, FontStyle.Bold, 34f);
+            AddInfoRow(infoCol, "", cur.description, 17, UiKit.TextDim, FontStyle.Normal, 26f);
+            AddInfoRow(infoCol, "", "能力：" + cur.AbilityText, 19, UiKit.Gold, FontStyle.Bold, 28f);
+        }
+
+        /// <summary>竖排信息行（VerticalLayoutGroup 驱动尺寸）。</summary>
+        void AddInfoRow(RectTransform parent, string label, string value, int size, Color color,
+            FontStyle style, float height)
+        {
+            var go = new GameObject("Row");
+            go.transform.SetParent(parent, false);
+
+            var rt = go.AddComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(0f, height);
+
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredHeight = height;
+            le.flexibleWidth = 1f;
+
+            var text = string.IsNullOrEmpty(label) ? value : (label + "　" + value);
+            UiKit.Label(rt, text, size, color, TextAnchor.MiddleLeft, style);
+        }
+
+        void BuildCharCard(RectTransform row, int idx, CharacterDef def, float x, float w, float h)
+        {
+            var unlocked = CharacterCatalog.IsUnlocked(idx);
+            var on = CharacterCatalog.CurrentIndex == idx && unlocked;
+
+            var rt = UiKit.Rect(row, "CC" + idx);
+            // GridLayoutGroup 自动定位
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(w, h);
+
+            // 所有角色卡外观统一，选中态只叠加装饰框
+            var bg = UiKit.Image(rt, !unlocked ? UiKit.PanelLo : UiKit.Panel);
+            AddCardBorder(rt, new Color(0.30f, 0.42f, 0.62f, 0.85f), 2f, w, h);
+
+            if (on)
+            {
+                var selTint = UiKit.Rect(rt, "SelTint");
+                UiKit.Stretch(selTint);
+                var stImg = selTint.gameObject.AddComponent<Image>();
+                stImg.sprite = UiSkins.RoundedSolid;
+                stImg.type = Image.Type.Sliced;
+                stImg.color = new Color(0.16f, 0.24f, 0.42f, 0.55f);
+                stImg.raycastTarget = false;
+
+                UiDeco.AddCardFrame(rt, new Color(1f, 0.85f, 0.42f, 0.95f));
+            }
+
+            // 悬停高亮层
+            var hoverRt = UiKit.Rect(rt, "HoverGlow");
+            UiKit.Stretch(hoverRt);
+            var hoverImg = hoverRt.gameObject.AddComponent<Image>();
+            hoverImg.sprite = UiSkins.RoundedGlow;
+            hoverImg.type = Image.Type.Sliced;
+            hoverImg.color = new Color(1f, 0.9f, 0.5f, 0f);
+            hoverImg.raycastTarget = false;
+
+            // 光晕
+            var glow = UiKit.Rect(rt, "Glow");
+            UiKit.Place(glow, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(w - 60f, 140f));
+            var gc = def.lampGlow;
+            UiKit.Image(glow, new Color(gc.r / 255f, gc.g / 255f, gc.b / 255f, unlocked ? 0.10f : 0.02f)).raycastTarget = false;
+
+            // 立绘（未解锁则压暗）
+            var sp = Art.Get(def.SpritePrefix + "idle_0");
+            if (sp != null)
+            {
+                var pv = UiKit.Rect(rt, "PV");
+                UiKit.Place(pv, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(100f, 135f));
+                var img = UiKit.SpriteImage(pv, sp);
+                if (!unlocked) img.color = new Color(0.22f, 0.22f, 0.28f, 1f);
+            }
+
+            var nRt = UiKit.Rect(rt, "N");
+            UiKit.Place(nRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -168f), new Vector2(w - 16f, 28f));
+            UiKit.Label(nRt, def.displayName, 22, unlocked ? UiKit.TextMain : new Color(0.5f, 0.5f, 0.56f),
+                TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            var tRt = UiKit.Rect(rt, "T");
+            UiKit.Place(tRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -198f), new Vector2(w - 16f, 22f));
+            UiKit.Label(tRt, def.title, 15, unlocked ? UiKit.Gold : new Color(0.4f, 0.4f, 0.45f));
+
+            if (unlocked)
+            {
+                var aRt = UiKit.Rect(rt, "A");
+                UiKit.Place(aRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(w - 20f, 42f));
+                var at = UiKit.Label(aRt, def.AbilityText, 14, UiKit.TextDim);
+                at.horizontalOverflow = HorizontalWrapMode.Wrap;
+            }
+            else
+            {
+                // 锁提示
+                var lk = UiKit.Rect(rt, "Lock");
+                UiKit.Place(lk, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(w - 20f, 50f));
+                var lt = UiKit.Label(lk, "🔒 " + CharacterCatalog.UnlockHint(idx), 15,
+                    new Color(0.72f, 0.66f, 0.52f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                lt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            }
+
+            if (on)
+            {
+                var bd = UiKit.Rect(rt, "Using");
+                UiKit.Place(bd, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -10f), new Vector2(72f, 24f));
+                UiKit.Image(bd, UiKit.Gold);
+                var bt = UiKit.Rect(bd, "x");
+                UiKit.Stretch(bt);
+                UiKit.Label(bt, "使用中", 13, new Color(0.1f, 0.1f, 0.12f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+
+            var btn = rt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = bg;
+            var i2 = idx;
+            btn.onClick.AddListener(() =>
+            {
+                if (!CharacterCatalog.IsUnlocked(i2))
+                {
+                    ShowToast(CharacterCatalog.UnlockHint(i2));
+                    return;
+                }
+                CharacterCatalog.CurrentIndex = i2;
+                ApplyTab(Tab.Characters);
+                Sound.Play("ui");
+            });
+
+            // 卡片右下角点缀星芒
+            UiDeco.AddCardSparkle(rt, new Color(1f, 0.87f, 0.5f, 0.55f));
+
+            // GridLayoutGroup 尺寸声明
+            var le = rt.gameObject.AddComponent<LayoutElement>();
+            le.preferredWidth = w;
+            le.preferredHeight = h;
+
+            // 悬停/按下反馈
+            UiHoverFx.Attach(rt.gameObject, hoverImg, unlocked);
+        }
+
+        // ---------------------------------------------------------- 局域网联机
+
+        void BuildLanPage()
+        {
+            var box = UiKit.Rect(contentRoot, "LanBox");
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(900f, 560f));
+            Spawn(box);
+            UiKit.Image(box, UiKit.Panel);
+
+            var t1 = UiKit.Rect(box, "Title");
+            UiKit.Place(t1, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(600f, 40f));
+            UiKit.Label(t1, "双 人 联 机", 32, UiKit.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            var sub = UiKit.Rect(box, "Sub");
+            UiKit.Place(sub, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(820f, 26f));
+            UiKit.Label(sub, "局域网直连 · 无需注册账号 · 一人建房，另一人输入房主 IP 加入", 17, UiKit.TextDim);
+
+            var net = LanNetwork.Instance;
+
+            // 显示全部可用 IP（可能有多个网卡，让用户挑对的那个）
+            string ip;
+            if (net != null)
+            {
+                var all = net.AllLocalIPs();
+                ip = all.Length > 0 ? string.Join("  或  ", all) : net.LocalIP();
+            }
+            else
+            {
+                var tmp = new GameObject("LanProbe").AddComponent<LanNetwork>();
+                var all = tmp.AllLocalIPs();
+                ip = all.Length > 0 ? string.Join("  或  ", all) : tmp.LocalIP();
+                Destroy(tmp.gameObject);
+            }
+
+            var ipLabel = UiKit.Rect(box, "IpLabel");
+            UiKit.Place(ipLabel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -108f), new Vector2(820f, 30f));
+            var ipText = UiKit.Label(ipLabel, "本机 IP：" + ip + "　　端口：" + LanNetwork.DefaultPort, 19, UiKit.Cyan);
+            ipText.name = "IpText";
+
+            // 提示行
+            var ipHint = UiKit.Rect(box, "IpHint");
+            UiKit.Place(ipHint, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -136f), new Vector2(820f, 24f));
+            UiKit.Label(ipHint, "把 IP 告诉队友；若有多个，选 192.168 开头的那个", 15,
+                new Color(0.6f, 0.68f, 0.82f));
+
+            // 主机
+            var hostRt = UiKit.Rect(box, "HostBtn");
+            UiKit.Place(hostRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(56f, -184f), new Vector2(366f, 58f));
+            var hostBtn = UiKit.Button(hostRt, "创建房间（我当房主）", 21, UiKit.Green, new Color(0.05f, 0.12f, 0.07f));
+            hostBtn.onClick.AddListener(() =>
+            {
+                EnsureNetwork();
+                LanNetwork.Instance.StartHost("Host");
+                RefreshLanStatus();
+                ShowToast("房间已创建，把本机 IP 告诉队友");
+            });
+
+            // 加入
+            var joinRt = UiKit.Rect(box, "JoinBtn");
+            UiKit.Place(joinRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-56f, -184f), new Vector2(366f, 58f));
+            var joinBtn = UiKit.Button(joinRt, "加入房间", 21, UiKit.Blue, Color.white);
+            joinBtn.onClick.AddListener(() =>
+            {
+                var ip2 = lanIpField != null ? lanIpField.text.Trim() : "";
+                if (string.IsNullOrEmpty(ip2)) { ShowToast("请先填写房主的 IP 地址"); return; }
+                EnsureNetwork();
+                LanNetwork.Instance.JoinGame(ip2);
+                RefreshLanStatus();
+            });
+
+            // 输入框：填房主 IP
+            var inputRt = UiKit.Rect(box, "IpInput");
+            UiKit.Place(inputRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -262f), new Vector2(720f, 52f));
+            var inBg = UiKit.Image(inputRt, new Color(0.06f, 0.08f, 0.14f, 1f));
+
+            var textRt = UiKit.Rect(inputRt, "Text");
+            UiKit.Stretch(textRt, 16, 6, 16, 6);
+            var txt = UiKit.Label(textRt, "", 20, UiKit.TextMain, TextAnchor.MiddleLeft);
+
+            var phRt = UiKit.Rect(inputRt, "Placeholder");
+            UiKit.Stretch(phRt, 16, 6, 16, 6);
+            var ph = UiKit.Label(phRt, "输入房主的 IP，例如 192.168.1.100", 18,
+                new Color(0.5f, 0.56f, 0.68f), TextAnchor.MiddleLeft);
+            ph.fontStyle = FontStyle.Italic;
+
+            lanIpField = inputRt.gameObject.AddComponent<InputField>();
+            lanIpField.textComponent = txt;
+            lanIpField.placeholder = ph;
+            lanIpField.targetGraphic = inBg;
+            lanIpField.characterLimit = 32;
+
+            // 状态
+            var stRt = UiKit.Rect(box, "Status");
+            UiKit.Place(stRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -318f), new Vector2(820f, 28f));
+            lanStatusText = UiKit.Label(stRt, "状态：未连接", 19, UiKit.TextDim, TextAnchor.MiddleCenter);
+
+            // ---- 玩家 2 角色面板：左中右三段布局，互不重叠
+            var p2 = UiKit.Rect(box, "P2Panel");
+            UiKit.Place(p2, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(860f, 104f));
+            lanP2Panel = p2.gameObject;
+            UiKit.Image(p2, new Color(0.08f, 0.10f, 0.18f, 0.9f));
+
+            // 左段：标题在面板顶部一行
+            var p2l = UiKit.Rect(p2, "L");
+            UiKit.Place(p2l, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -10f), new Vector2(180f, 24f));
+            UiKit.Label(p2l, "玩家 2 角色", 18, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            lanP2CharIndex = CharacterCatalog.Player2Index;
+
+            // 左段：立绘在标题下方，不与标题重叠
+            var prevRt = UiKit.Rect(p2, "P");
+            UiKit.Place(prevRt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(26f, 8f), new Vector2(46f, 52f));
+
+            var prevImg = prevRt.gameObject.AddComponent<RawImage>();
+            lanP2Preview = prevImg;
+            RefreshP2Preview();
+
+            // 中段：切换按钮
+            var leftRt = UiKit.Rect(p2, "Left");
+            UiKit.Place(leftRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(200f, 0f), new Vector2(52f, 44f));
+            var lb = UiKit.Button(leftRt, "<", 24, UiKit.PanelHi, UiKit.TextMain);
+            lb.onClick.AddListener(() => CycleP2(-1));
+
+            var rightRt = UiKit.Rect(p2, "Right");
+            UiKit.Place(rightRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(262f, 0f), new Vector2(52f, 44f));
+            var rb = UiKit.Button(rightRt, ">", 24, UiKit.PanelHi, UiKit.TextMain);
+            rb.onClick.AddListener(() => CycleP2(1));
+
+            // 右段：名字与能力
+            var nameRt = UiKit.Rect(p2, "Name");
+            UiKit.Place(nameRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(340f, 16f), new Vector2(500f, 28f));
+            lanP2CharText = UiKit.Label(nameRt, "", 21, UiKit.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var hintRt = UiKit.Rect(p2, "Hint");
+            UiKit.Place(hintRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(340f, -16f), new Vector2(500f, 24f));
+            var hintText = UiKit.Label(hintRt, "", 16, UiKit.TextDim, TextAnchor.MiddleLeft);
+            hintText.name = "P2Hint";
+
+            UpdateP2Display();
+
+            // ---- 联机开始按钮（联机成功后才可点）
+            var startRt = UiKit.Rect(box, "LanStartBtn");
+            UiKit.Place(startRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 182f), new Vector2(420f, 62f));
+
+            lanStartBtn = UiKit.Button(startRt, "等 待 队 友 加 入", 24,
+                new Color(0.28f, 0.30f, 0.36f), UiKit.TextDim);
+            lanStartBtn.onClick.AddListener(() =>
+            {
+                var net = LanNetwork.Instance;
+                if (net == null || !net.IsConnected)
+                {
+                    ShowToast("还没连上队友，无法开始");
+                    return;
+                }
+
+                if (!net.IsMasterClient)
+                {
+                    ShowToast("只有房主可以开始游戏");
+                    return;
+                }
+
+                StartLanGame();
+            });
+
+            // ---- 关卡选择器（联机模式也能选关，与单人一致的解锁规则）
+            var lvPanel = UiKit.Rect(box, "LanLevelPanel");
+            UiKit.Place(lvPanel, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 128f), new Vector2(760f, 52f));
+
+            // 左箭头
+            var lvPrev = UiKit.Rect(lvPanel, "Prev");
+            UiKit.Place(lvPrev, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(56f, 46f));
+            var lvPrevBtn = UiKit.Button(lvPrev, "<", 24, UiKit.PanelHi, UiKit.TextMain);
+            lvPrevBtn.onClick.AddListener(() => CycleLanLevel(-1));
+
+            // 关卡名
+            var lvName = UiKit.Rect(lvPanel, "Name");
+            UiKit.Place(lvName, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(600f, 40f));
+            lanLevelText = UiKit.Label(lvName, "", 20, UiKit.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            // 右箭头
+            var lvNext = UiKit.Rect(lvPanel, "Next");
+            UiKit.Place(lvNext, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(56f, 46f));
+            var lvNextBtn = UiKit.Button(lvNext, ">", 24, UiKit.PanelHi, UiKit.TextMain);
+            lvNextBtn.onClick.AddListener(() => CycleLanLevel(1));
+
+            RefreshLanLevelText();
+        }
+
+        Button lanStartBtn;
+        Text lanLevelText;
+
+        /// <summary>联机页切换关卡（只在已解锁的关卡间循环）。</summary>
+        void CycleLanLevel(int dir)
+        {
+            var n = LevelCatalog.LevelCount;
+            for (var step = 1; step <= n; step++)
+            {
+                var idx = (selLevel + dir * step + n * 4) % n;
+                if (LevelCatalog.Unlocked(idx))
+                {
+                    selLevel = idx;
+                    break;
+                }
+            }
+
+            RefreshLanLevelText();
+            Sound.Play("ui");
+        }
+
+        void RefreshLanLevelText()
+        {
+            if (lanLevelText == null) return;
+
+            var idx = Mathf.Clamp(selLevel, 0, LevelCatalog.LevelCount - 1);
+            var lv = LevelCatalog.All()[idx];
+            var open = LevelCatalog.Unlocked(idx);
+
+            if (open)
+            {
+                lanLevelText.text = (idx + 1) + " / " + LevelCatalog.LevelCount + "　" + lv.displayName;
+                lanLevelText.color = UiKit.Gold;
+            }
+            else
+            {
+                lanLevelText.text = (idx + 1) + " / " + LevelCatalog.LevelCount + "　🔒 尚未解锁";
+                lanLevelText.color = new Color(0.6f, 0.6f, 0.68f);
+            }
+        }
+
+        /// <summary>房主开始双人游戏。</summary>
+        void StartLanGame()
+        {
+            var net = LanNetwork.Instance;
+            if (net == null) return;
+
+            // 通知客人进入同一关
+            net.SendEvent("start:" + selLevel);
+
+            GameManager.TwoPlayerMode = true;
+            CharacterCatalog.Player2Index = lanP2CharIndex;
+
+            Sound.Play("goal");
+            Launch(selLevel);
+        }
+
+        RawImage lanP2Preview;
+
+        /// <summary>刷新玩家 2 头像（RawImage 需要换 texture + uvRect）。</summary>
+        void RefreshP2Preview()
+        {
+            if (lanP2Preview == null) return;
+
+            var def = CharacterCatalog.All()[lanP2CharIndex];
+            var sp = Art.Get(def.SpritePrefix + "idle_0");
+
+            if (sp == null)
+            {
+                lanP2Preview.color = new Color(1f, 1f, 1f, 0.12f);
+                return;
+            }
+
+            lanP2Preview.texture = sp.texture;
+
+            var tr = sp.textureRect;
+            var tw = sp.texture.width;
+            var th = sp.texture.height;
+            lanP2Preview.uvRect = new Rect(tr.x / tw, tr.y / th, tr.width / tw, tr.height / th);
+            lanP2Preview.color = Color.white;
+        }
+
+        void EnsureNetwork()
+        {
+            if (LanNetwork.Instance != null) return;
+            var go = new GameObject("LanNetwork");
+            go.AddComponent<LanNetwork>();
+        }
+
+        void CycleP2(int dir)
+        {
+            var n = CharacterCatalog.All().Length;
+            // 只在已解锁角色间循环
+            for (var step = 1; step <= n; step++)
+            {
+                var idx = (lanP2CharIndex + dir * step + n * 4) % n;
+                if (CharacterCatalog.IsUnlocked(idx))
+                {
+                    lanP2CharIndex = idx;
+                    break;
+                }
+            }
+            CharacterCatalog.Player2Index = lanP2CharIndex;
+            UpdateP2Display();
+            Sound.Play("ui");
+        }
+
+        void UpdateP2Display()
+        {
+            if (lanP2CharText == null) return;
+
+            var def = CharacterCatalog.All()[lanP2CharIndex];
+            lanP2CharText.text = def.displayName + "（" + def.title + "）";
+
+            // 头像：改用 RawImage 刷新（原来查 Image 组件永远是 null，所以头像不换）
+            RefreshP2Preview();
+
+            if (lanP2Panel != null)
+            {
+                var hintT = lanP2Panel.transform.Find("Hint/P2Hint");
+                if (hintT != null)
+                {
+                    var tt = hintT.GetComponent<Text>();
+                    if (tt != null) tt.text = def.AbilityText;
+                }
+            }
+        }
+
+        void RefreshLanStatus()
+        {
+            if (lanStatusText == null) return;
+
+            var net = LanNetwork.Instance;
+            if (net == null)
+            {
+                lanStatusText.text = "状态：未连接";
+                lanStatusText.color = UiKit.TextDim;
+                RefreshLanStartBtn(null);
+                return;
+            }
+
+            var extra = "";
+            if (net.IsConnected)
+            {
+                extra = "　·　延迟 " + net.PingMs + "ms";
+                if (net.IsMasterClient) extra += "　·　房主";
+            }
+
+            lanStatusText.text = "状态：" + net.StatusMessage + extra;
+            lanStatusText.color = net.IsConnected ? UiKit.Green : UiKit.Gold;
+
+            RefreshLanStartBtn(net);
+        }
+
+        /// <summary>根据连接状态更新开始按钮。</summary>
+        void RefreshLanStartBtn(LanNetwork net)
+        {
+            if (lanStartBtn == null) return;
+
+            var img = lanStartBtn.GetComponent<Image>();
+            var txt = lanStartBtn.GetComponentInChildren<Text>();
+
+            var connected = net != null && net.IsConnected;
+            var isHost = net != null && net.IsMasterClient;
+
+            if (!connected)
+            {
+                if (txt != null) txt.text = "等 待 队 友 加 入";
+                if (img != null) img.color = new Color(0.28f, 0.30f, 0.36f);
+                if (txt != null) txt.color = UiKit.TextDim;
+                lanStartBtn.interactable = false;
+            }
+            else if (!isHost)
+            {
+                if (txt != null) txt.text = "等 待 房 主 开 始";
+                if (img != null) img.color = new Color(0.30f, 0.42f, 0.62f);
+                if (txt != null) txt.color = UiKit.TextMain;
+                lanStartBtn.interactable = false;
+            }
+            else
+            {
+                if (txt != null) txt.text = "开 始 双 人 游 戏";
+                if (img != null) img.color = UiKit.Green;
+                if (txt != null) txt.color = new Color(0.05f, 0.12f, 0.07f);
+                lanStartBtn.interactable = true;
+            }
+
+            RefreshLanLevelText();
+        }
+
+        // ---------------------------------------------------------- 设置页
+
+        void BuildSettingsPage()
+        {
+            var box = UiKit.Rect(contentRoot, "SettingsBox");
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(780f, 540f));
+            Spawn(box);
+            UiKit.Image(box, UiKit.Panel);
+
+            var cur = PlayerPrefs.GetFloat("LumenTrail.Volume", 0.8f);
+
+            var t1 = UiKit.Rect(box, "VolLabel");
+            UiKit.Place(t1, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -30f), new Vector2(300f, 32f));
+            UiKit.Label(t1, "主音量", 24, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var vv = UiKit.Rect(box, "VolVal");
+            UiKit.Place(vv, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -30f), new Vector2(120f, 32f));
+            var volLabel = UiKit.Label(vv, Mathf.RoundToInt(cur * 100) + "%", 22, UiKit.Gold, TextAnchor.MiddleRight);
+
+            var slRt = UiKit.Rect(box, "VolSlider");
+            UiKit.Place(slRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -88f), new Vector2(660f, 30f));
+
+            var slider = slRt.gameObject.AddComponent<Slider>();
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = cur;
+
+            var slBg = UiKit.Rect(slRt, "Background");
+            UiKit.Stretch(slBg, 0, 11, 0, 11);
+            UiKit.Image(slBg, new Color(0.16f, 0.19f, 0.28f, 1f));
+
+            var fillArea = UiKit.Rect(slRt, "FillArea");
+            UiKit.Stretch(fillArea, 0, 11, 0, 11);
+            var fill = UiKit.Rect(fillArea, "Fill");
+            UiKit.Stretch(fill);
+            var fillImg = UiKit.Image(fill, UiKit.Blue);
+
+            var handleArea = UiKit.Rect(slRt, "HandleArea");
+            UiKit.Stretch(handleArea);
+            var handle = UiKit.Rect(handleArea, "Handle");
+            handle.sizeDelta = new Vector2(26f, 26f);
+            UiKit.Image(handle, UiKit.Gold);
+
+            slider.fillRect = fill;
+            slider.handleRect = handle;
+            slider.targetGraphic = handle.GetComponent<Image>();
+            slider.direction = Slider.Direction.LeftToRight;
+
+            slider.onValueChanged.AddListener(v =>
+            {
+                AudioListener.volume = v;
+                if (volLabel != null) volLabel.text = Mathf.RoundToInt(v * 100) + "%";
+            });
+
+            var t2 = UiKit.Rect(box, "FsLabel");
+            UiKit.Place(t2, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -156f), new Vector2(300f, 32f));
+            UiKit.Label(t2, "全屏显示", 24, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var tgRt = UiKit.Rect(box, "FsToggle");
+            UiKit.Place(tgRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-60f, -156f), new Vector2(44f, 44f));
+            var togBg = UiKit.Image(tgRt, new Color(0.18f, 0.22f, 0.32f, 1f));
+            var toggle = tgRt.gameObject.AddComponent<Toggle>();
+
+            var check = UiKit.Rect(tgRt, "Check");
+            UiKit.Stretch(check, 6, 6, 6, 6);
+            var checkImg = UiKit.Image(check, UiKit.Green);
+            checkImg.raycastTarget = false;
+
+            toggle.targetGraphic = togBg;
+            toggle.graphic = checkImg;
+            toggle.isOn = PlayerPrefs.GetInt("LumenTrail.Fullscreen", 1) == 1;
+            toggle.onValueChanged.AddListener(v => Screen.fullScreen = v);
+
+            var svRt = UiKit.Rect(box, "Save");
+            UiKit.Place(svRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-160f, 36f), new Vector2(280f, 54f));
+            var svBtn = UiKit.Button(svRt, "保 存 设 置", 22, UiKit.Green, new Color(0.05f, 0.12f, 0.07f));
+            svBtn.onClick.AddListener(() =>
+            {
+                PlayerPrefs.SetFloat("LumenTrail.Volume", slider.value);
+                PlayerPrefs.SetInt("LumenTrail.Fullscreen", toggle.isOn ? 1 : 0);
+                PlayerPrefs.Save();
+                ShowToast("设置已保存");
+                Sound.Play("ui");
+            });
+
+            // ---- 账号信息与退出登录
+            var accRt = UiKit.Rect(box, "AccInfo");
+            UiKit.Place(accRt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 104f), new Vector2(680f, 26f));
+            var accText = Account.IsLoggedIn
+                ? "已登录： " + Account.CurrentUser + "　　（已通关 " + Account.ClearedCount() + " / " + LevelCatalog.LevelCount + " 关）"
+                : "游客模式（进度不保存）";
+            UiKit.Label(accRt, accText, 18, UiKit.TextDim, TextAnchor.MiddleLeft);
+
+            var loRt = UiKit.Rect(box, "Logout");
+            UiKit.Place(loRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(160f, 36f), new Vector2(280f, 54f));
+            var loBtn = UiKit.Button(loRt, "退 出 登 录", 20, new Color(0.55f, 0.28f, 0.22f), UiKit.TextMain);
+            loBtn.onClick.AddListener(() =>
+            {
+                Account.Logout();
+                ShowToast("已退出登录");
+                Sound.Play("ui");
+
+            // 重新打开登录界面
+                var lg = new GameObject("LoginPanel");
+                lg.transform.SetParent(transform, false);
+                var lp = lg.AddComponent<LoginPanel>();
+                lp.OnLoggedIn = () =>
+                {
+                    selLevel = LevelCatalog.CurrentIndex;
+                    ApplyTab(Tab.Levels);
+                    ShowToast("欢迎，" + Account.CurrentUser);
+                };
+            });
+
+            // ---- 分辨率下拉框（Dropdown 控件）
+            BuildResolutionDropdown(box);
+        }
+
+        /// <summary>分辨率选择下拉框（UGUI Dropdown）。</summary>
+        void BuildResolutionDropdown(RectTransform box)
+        {
+            var lbl = UiKit.Rect(box, "ResLabel");
+            UiKit.Place(lbl, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -196f), new Vector2(300f, 32f));
+            UiKit.Label(lbl, "窗口分辨率", 24, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var ddRt = UiKit.Rect(box, "ResDropdown");
+            UiKit.Place(ddRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -196f), new Vector2(280f, 44f));
+
+            var bg = ddRt.gameObject.AddComponent<Image>();
+            bg.sprite = UiSkins.RoundedButton;
+            bg.type = Image.Type.Sliced;
+            bg.color = new Color(0.18f, 0.24f, 0.36f, 1f);
+
+            // 显示当前值的文字
+            var captionRt = UiKit.Rect(ddRt, "Caption");
+            UiKit.Stretch(captionRt, 18, 4, 34, 4);
+            var caption = UiKit.Label(captionRt, "", 19, UiKit.TextMain, TextAnchor.MiddleLeft);
+
+            // 右侧小三角
+            var arrowRt = UiKit.Rect(ddRt, "Arrow");
+            UiKit.Place(arrowRt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(14f, 10f));
+            var arrowImg = arrowRt.gameObject.AddComponent<Image>();
+            arrowImg.sprite = UiSkins.RoundedSolid;
+            arrowImg.type = Image.Type.Sliced;
+            arrowImg.color = new Color(0.7f, 0.8f, 1f, 0.9f);
+            arrowImg.raycastTarget = false;
+
+            var dd = ddRt.gameObject.AddComponent<Dropdown>();
+
+            // 模板（Dropdown 必需）
+            var template = UiKit.Rect(ddRt, "Template");
+            template.anchorMin = new Vector2(0f, 0f);
+            template.anchorMax = new Vector2(1f, 0f);
+            template.pivot = new Vector2(0.5f, 1f);
+            template.anchoredPosition = new Vector2(0f, -2f);
+            template.sizeDelta = new Vector2(0f, 180f);
+            var tplImg = template.gameObject.AddComponent<Image>();
+            tplImg.sprite = UiSkins.RoundedPanel;
+            tplImg.type = Image.Type.Sliced;
+            tplImg.color = new Color(0.08f, 0.10f, 0.17f, 0.99f);
+
+            var scrollRt = UiKit.Rect(template, "Viewport");
+            UiKit.Stretch(scrollRt, 4, 4, 4, 4);
+            scrollRt.gameObject.AddComponent<RectMask2D>();
+
+            var contentRt = UiKit.Rect(scrollRt, "Content");
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = new Vector2(0f, 44f);
+
+            var itemRt = UiKit.Rect(contentRt, "Item");
+            itemRt.anchorMin = new Vector2(0f, 1f);
+            itemRt.anchorMax = new Vector2(1f, 1f);
+            itemRt.pivot = new Vector2(0.5f, 1f);
+            itemRt.anchoredPosition = Vector2.zero;
+            itemRt.sizeDelta = new Vector2(0f, 42f);
+
+            var itemBg = itemRt.gameObject.AddComponent<Image>();
+            itemBg.sprite = UiSkins.RoundedSolid;
+            itemBg.type = Image.Type.Sliced;
+            itemBg.color = new Color(0.16f, 0.22f, 0.34f, 0.7f);
+
+            var itemCheck = UiKit.Rect(itemRt, "Checkmark");
+            UiKit.Stretch(itemCheck, 8, 8, 8, 8);
+            var checkImg = itemCheck.gameObject.AddComponent<Image>();
+            checkImg.sprite = UiSkins.RoundedSolid;
+            checkImg.type = Image.Type.Sliced;
+            checkImg.color = new Color(0.45f, 0.75f, 1f, 0.35f);
+            checkImg.raycastTarget = false;
+
+            var itemLabelRt = UiKit.Rect(itemRt, "Label");
+            UiKit.Stretch(itemLabelRt, 18, 4, 18, 4);
+            var itemLabel = UiKit.Label(itemLabelRt, "1920 × 1080", 19, UiKit.TextMain, TextAnchor.MiddleLeft);
+
+            var toggle = itemRt.gameObject.AddComponent<Toggle>();
+            toggle.targetGraphic = itemBg;
+            toggle.graphic = checkImg;
+
+            dd.template = template;
+            dd.captionText = caption;
+            dd.itemText = itemLabel;
+            dd.targetGraphic = bg;
+
+            var options = new List<Dropdown.OptionData>
+            {
+                new Dropdown.OptionData("1920 × 1080"),
+                new Dropdown.OptionData("1600 × 900"),
+                new Dropdown.OptionData("1280 × 720"),
+                new Dropdown.OptionData("2560 × 1440")
+            };
+            dd.options = options;
+
+            var idx = PlayerPrefs.GetInt("LumenTrail.ResIdx", 0);
+            dd.value = Mathf.Clamp(idx, 0, options.Count - 1);
+            dd.RefreshShownValue();
+
+            dd.onValueChanged.AddListener(v =>
+            {
+                PlayerPrefs.SetInt("LumenTrail.ResIdx", v);
+                PlayerPrefs.Save();
+
+                int w = 1920, h = 1080;
+                switch (v)
+                {
+                    case 1: w = 1600; h = 900; break;
+                    case 2: w = 1280; h = 720; break;
+                    case 3: w = 2560; h = 1440; break;
+                }
+
+                // 仅窗口模式生效，全屏时由系统决定
+                if (!Screen.fullScreen)
+                    Screen.SetResolution(w, h, false);
+
+                ShowToast("分辨率已设为 " + w + " × " + h);
+                Sound.Play("ui");
+            });
+
+            // 关闭模板显示
+            template.gameObject.SetActive(false);
+
+            UiHoverFx.Attach(ddRt.gameObject);
+        }
+
+        // ---------------------------------------------------------- 制作人员
+
+        void BuildCreditsPage()
+        {
+            var box = UiKit.Rect(contentRoot, "CreditsBox");
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(900f, 420f));
+            Spawn(box);
+            UiKit.Image(box, UiKit.Panel);
+
+            var lines = new[]
+            {
+                ("《跃光小径》Lumen Trail", 30, UiKit.Gold, FontStyle.Bold),
+                ("2D 横版跳跃闯关游戏 · Unity 2022.3", 19, UiKit.TextDim, FontStyle.Normal),
+                ("", 14, UiKit.TextDim, FontStyle.Normal),
+                ("策 划 / 程 序：丁一　1240283069", 22, UiKit.TextMain, FontStyle.Normal),
+                ("美 术 / 音 频：董浩辉　1240283022", 22, UiKit.TextMain, FontStyle.Normal),
+                ("", 14, UiKit.TextDim, FontStyle.Normal),
+                ("全部像素美术由代码程序化生成", 17, UiKit.TextDim, FontStyle.Normal),
+                ("音效与 BGM 由代码合成", 17, UiKit.TextDim, FontStyle.Normal),
+                ("局域网联机：纯 TCP 自建（无需第三方服务）", 17, UiKit.TextDim, FontStyle.Normal),
+                ("UI 系统：UGUI（Canvas / CanvasScaler / GraphicRaycaster）", 17, UiKit.TextDim, FontStyle.Normal),
+                ("自动布局：GridLayoutGroup / VerticalLayoutGroup / HorizontalLayoutGroup", 17, UiKit.TextDim, FontStyle.Normal),
+                ("事件系统：IPointerEnter / Exit / Down / Up 接口", 17, UiKit.TextDim, FontStyle.Normal),
+                ("", 14, UiKit.TextDim, FontStyle.Normal),
+                ("愿你的前路始终有光", 21, UiKit.GoldSoft, FontStyle.Italic)
+            };
+
+            // ---- ScrollView：可滚动的内容区
+            var viewportRt = UiKit.Rect(box, "Viewport");
+            UiKit.Stretch(viewportRt, 20, 20, 20, 20);
+            viewportRt.gameObject.AddComponent<RectMask2D>();
+
+            var contentRt = UiKit.Rect(viewportRt, "Content");
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.anchoredPosition = Vector2.zero;
+
+            // 用 VerticalLayoutGroup + ContentSizeFitter 自动排版并撑开高度
+            var vlg = contentRt.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 10f;
+            vlg.padding = new RectOffset(10, 10, 12, 12);
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+
+            var fitter = contentRt.gameObject.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            foreach (var item in lines)
+            {
+                var rt = UiKit.Rect(contentRt, "Line");
+
+                var le = rt.gameObject.AddComponent<LayoutElement>();
+                le.preferredHeight = item.Item2 + 12f;
+                le.flexibleWidth = 1f;
+
+                var txt = UiKit.Label(rt, item.Item1, item.Item2, item.Item3, TextAnchor.MiddleCenter, item.Item4);
+                txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            }
+
+            var scroll = box.gameObject.AddComponent<ScrollRect>();
+            scroll.content = contentRt;
+            scroll.viewport = viewportRt;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Elastic;
+            scroll.elasticity = 0.12f;
+            scroll.scrollSensitivity = 30f;
+
+            // 右侧滚动条
+            var barRt = UiKit.Rect(box, "Scrollbar");
+            barRt.anchorMin = new Vector2(1f, 0f);
+            barRt.anchorMax = new Vector2(1f, 1f);
+            barRt.pivot = new Vector2(1f, 0.5f);
+            barRt.anchoredPosition = new Vector2(-8f, 0f);
+            barRt.sizeDelta = new Vector2(8f, -32f);
+
+            var barBg = barRt.gameObject.AddComponent<Image>();
+            barBg.sprite = UiSkins.RoundedSolid;
+            barBg.type = Image.Type.Sliced;
+            barBg.color = new Color(0.12f, 0.15f, 0.23f, 0.9f);
+
+            var handleRt = UiKit.Rect(barRt, "Handle");
+            handleRt.anchorMin = new Vector2(0f, 0f);
+            handleRt.anchorMax = new Vector2(1f, 1f);
+            handleRt.sizeDelta = Vector2.zero;
+
+            var handleImg = handleRt.gameObject.AddComponent<Image>();
+            handleImg.sprite = UiSkins.RoundedSolid;
+            handleImg.type = Image.Type.Sliced;
+            handleImg.color = new Color(0.42f, 0.58f, 0.85f, 0.85f);
+
+            var sb = barRt.gameObject.AddComponent<Scrollbar>();
+            sb.handleRect = handleRt;
+            sb.targetGraphic = handleImg;
+            sb.direction = Scrollbar.Direction.BottomToTop;
+
+            scroll.verticalScrollbar = sb;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;
+            scroll.verticalScrollbarSpacing = 8f;
+        }
+
+        void ShowToast(string msg)
+        {
+            if (toastText == null) return;
+            toastText.text = msg;
+            toastText.color = new Color(1f, 0.92f, 0.55f, 1f);
+            toastTimer = 1.8f;
+        }
+
+        // ---------------------------------------------------------- UI 管理器
+
+        UiManager uiManager;
+        ToastPanel toastPanel;
+
+        void BuildUiManager(RectTransform root)
+        {
+            // UiManager 挂在本对象上
+            uiManager = GetComponent<UiManager>();
+            if (uiManager == null) uiManager = gameObject.AddComponent<UiManager>();
+
+            // 提示面板（继承 BasePanel）
+            var toastRt = UiManager.CreatePanel(root, "ToastPanel");
+            toastPanel = toastRt.gameObject.AddComponent<ToastPanel>();
+
+            // 先构建一次内容（BasePanel 的 OnBuild），再隐藏
+            toastPanel.ShowMessage("");
+
+            uiManager.Register(toastPanel);
+        }
+
+        /// <summary>通过 UI 管理器显示提示面板。</summary>
+        public void ShowPanelToast(string msg)
+        {
+            if (toastPanel != null) toastPanel.ShowMessage(msg);
+            else ShowToast(msg);
+        }
+
+        public static void Launch(int idx)
+        {
+            LevelCatalog.CurrentIndex = idx;
+            var scene = "LumenTrail_Level0" + (idx + 1);
+            if (Application.CanStreamedLevelBeLoaded(scene)) SceneManager.LoadScene(scene);
+            else SceneManager.LoadScene("LumenTrail_Level01");
+        }
+    }
+}
