@@ -904,7 +904,9 @@ namespace LumenTrail
         void BuildLanPage()
         {
             var box = UiKit.Rect(contentRoot, "LanBox");
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(900f, 560f));
+            // 高度 620：原来 560 时「状态」行（自顶 318~346）与「等待队友加入」按钮（自底 182~244）重叠，
+            // 加高 60 后两者之间留出 30px 间距；上下仍不压页签栏和底部操作提示。
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(900f, 620f));
             Spawn(box);
             UiKit.Image(box, UiKit.Panel);
 

@@ -97,8 +97,8 @@ namespace LumenTrail
             bgi.color = new Color(0.35f, 0.55f, 1f, 0.13f);
             bgi.raycastTarget = false;
 
-            // 主体
-            var bg = UiKit.Image(bar, new Color(0.06f, 0.08f, 0.15f, 0.72f));
+            // 主体（alpha 0.88：压过关卡边界石墙 / 明亮背景时仍能看清里面的数字）
+            var bg = UiKit.Image(bar, new Color(0.05f, 0.07f, 0.14f, 0.88f));
             bg.sprite = UiSkins.RoundedPanel;
             bg.raycastTarget = false;
 
@@ -228,8 +228,8 @@ namespace LumenTrail
             gi.color = new Color(0.4f, 0.6f, 1f, 0.12f);
             gi.raycastTarget = false;
 
-            // 主体
-            var bg = UiKit.Image(rt, new Color(0.06f, 0.08f, 0.15f, 0.78f));
+            // 主体（alpha 0.90：原来 0.78 在夜空背景下几乎看不出面板轮廓）
+            var bg = UiKit.Image(rt, new Color(0.05f, 0.07f, 0.14f, 0.90f));
             bg.sprite = UiSkins.RoundedPanel;
             bg.raycastTarget = false;
 
@@ -311,17 +311,55 @@ namespace LumenTrail
             // 宽度给足：五种道具同时生效时一行放得下，不会折行压住下面的合作提示
             var pkRt = UiKit.Rect(root, "PickupStatus");
             UiKit.Place(pkRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(34f, -264f), new Vector2(1300f, 30f));
+            pickupBg = MakeHudBackplate(pkRt);
             pickupText = UiKit.Label(pkRt, "", 20, new Color(0.5f, 1f, 0.75f), TextAnchor.MiddleLeft);
             UiKit.AddShadow(pickupText, new Color(0f, 0f, 0f, 0.7f), 2f);
 
             // ---- 合作印记提示：同样紧贴状态栏下方
             var coopRt = UiKit.Rect(root, "CoopHint");
             UiKit.Place(coopRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(34f, -300f), new Vector2(1300f, 30f));
+            coopBg = MakeHudBackplate(coopRt);
             coopText = UiKit.Label(coopRt, "", 18, new Color(1f, 0.88f, 0.55f), TextAnchor.MiddleLeft);
             UiKit.AddShadow(coopText, new Color(0f, 0f, 0f, 0.7f), 2f);
         }
 
+        /// <summary>
+        /// 给左上的道具状态行 / 合作提示加一块贴合文字宽度的深色半透明底板。
+        /// 没有底板时这两行文字会直接压在关卡边界石墙 / 地形上，几乎读不清。
+        /// 底板宽度每帧按 preferredWidth 更新，文字为空时自动隐藏。
+        /// </summary>
+        static Image MakeHudBackplate(RectTransform owner)
+        {
+            var rt = UiKit.Rect(owner, "Backplate");
+            rt.anchorMin = new Vector2(0f, 0.5f);
+            rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = new Vector2(-10f, 0f);
+            rt.sizeDelta = new Vector2(100f, 30f);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = UiSkins.RoundedPanel;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.05f, 0.07f, 0.14f, 0.80f);
+            img.raycastTarget = false;
+            img.enabled = false;
+            return img;
+        }
+
+        static void FitBackplate(Image plate, Text label)
+        {
+            if (plate == null || label == null) return;
+            var has = !string.IsNullOrEmpty(label.text);
+            plate.enabled = has;
+            if (has)
+            {
+                var rt = plate.rectTransform;
+                rt.sizeDelta = new Vector2(label.preferredWidth + 24f, 30f);
+            }
+        }
+
         Text coopText;
+        Image pickupBg;
+        Image coopBg;
         Text goalText;
         Image progressFill;
 
@@ -367,6 +405,9 @@ namespace LumenTrail
                     coopText.color = new Color(1f, 0.88f, 0.55f);
                 }
             }
+
+            FitBackplate(pickupBg, pickupText);
+            FitBackplate(coopBg, coopText);
         }
 
         void BuildCenter()
@@ -608,7 +649,11 @@ namespace LumenTrail
             }
 
             // Toast
-            if (toastTimer > 0f)
+            // 暂停 / 结算面板出现时必须把 Toast 藏掉：Toast 画在 HUD 层、面板是半透明的，
+            // 不藏的话 Toast 文字会透过面板变成"幽灵文字"。
+            var panelOpen = gm.IsPaused || gm.IsLevelComplete || gm.IsGameOver;
+
+            if (toastTimer > 0f && !panelOpen)
             {
                 toastTimer -= t;
                 var a = Mathf.Clamp01(toastTimer * 2f);
@@ -623,6 +668,12 @@ namespace LumenTrail
             else if (toastBgGroup != null && toastBgGroup.alpha > 0f)
             {
                 toastBgGroup.alpha = 0f;
+                if (toastText != null)
+                {
+                    var c = toastText.color;
+                    c.a = 0f;
+                    toastText.color = c;
+                }
             }
 
             Refresh(gm);
