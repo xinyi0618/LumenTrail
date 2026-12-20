@@ -1288,8 +1288,10 @@ namespace LumenTrail
 
         void BuildSettingsPage()
         {
+            // 内容区(Content)顶部只到导航栏下方 300px，可用高度 688。
+            // 这里必须 <=688 且居中，否则面板顶部会盖住上面的页签栏（之前 700 高 + y=20 溢出 26px）。
             var box = UiKit.Rect(contentRoot, "SettingsBox");
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(780f, 700f));
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(780f, 660f));
             Spawn(box);
             UiKit.Image(box, UiKit.Panel);
 
