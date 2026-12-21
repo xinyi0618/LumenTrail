@@ -169,15 +169,19 @@ namespace LumenTrail
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
-            if (Input.GetKeyDown(KeyCode.Tab))
+            // 正在输入框里打字（登录 / 联机 IP）时不响应键盘导航与 ESC 退出，避免误触
+            if (!IsTypingInInputField())
             {
-                var next = (int)tab + 1;
-                if (next > (int)Tab.Credits) next = 0;
-                ApplyTab((Tab)next);
+                if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
+                if (Input.GetKeyDown(KeyCode.Tab))
+                {
+                    var next = (int)tab + 1;
+                    if (next > (int)Tab.Credits) next = 0;
+                    ApplyTab((Tab)next);
+                }
+                if (KeyBindings.Pressed(GameAction.MoveLeft)) Step(-1);
+                if (KeyBindings.Pressed(GameAction.MoveRight)) Step(1);
             }
-            if (KeyBindings.Pressed(GameAction.MoveLeft)) Step(-1);
-            if (KeyBindings.Pressed(GameAction.MoveRight)) Step(1);
 
             if (bgImage != null)
             {
@@ -210,6 +214,17 @@ namespace LumenTrail
                 }
                 ApplyTab(Tab.Characters);
             }
+        }
+
+        /// <summary>当前是否有输入框处于选中并可输入状态（登录用户名/密码、联机主机 IP）。</summary>
+        static bool IsTypingInInputField()
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es == null) return false;
+            var go = es.currentSelectedGameObject;
+            if (go == null) return false;
+            var f = go.GetComponent<InputField>();
+            return f != null && f.isActiveAndEnabled;
         }
 
         // ============================================================ 构建
