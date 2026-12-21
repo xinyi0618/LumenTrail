@@ -1431,6 +1431,7 @@ namespace LumenTrail
         public void OpenKeysPanel()
         {
             if (tab != Tab.Settings) ApplyTab(Tab.Settings);
+            capturing = false;              // 重新打开面板时不允许残留捕获状态
             HideGeneralSettings(true);
 
             if (keysPanel != null) { keysPanel.SetActive(true); keysOpen = true; RefreshKeyLabels(); return; }
@@ -1483,6 +1484,7 @@ namespace LumenTrail
             var resetBtn = UiKit.Button(resetRt, "恢 复 默 认", 20, new Color(0.55f, 0.42f, 0.18f), Color.white);
             resetBtn.onClick.AddListener(() =>
             {
+                CancelKeyCapture();         // 捕获中直接点「恢复默认」也要退出捕获
                 KeyBindings.ResetToDefaults();
                 RefreshKeyLabels();
                 ShowToast("已恢复默认键位");
@@ -1505,6 +1507,14 @@ namespace LumenTrail
             HideGeneralSettings(false);
         }
 
+        /// <summary>如果正处于改键捕获中，先退出捕获并刷新标签。</summary>
+        void CancelKeyCapture()
+        {
+            if (!capturing) return;
+            capturing = false;
+            RefreshKeyLabels();
+        }
+
         /// <summary>打开按键面板时隐藏常规设置（避免视觉叠加），关闭时恢复。</summary>
         void HideGeneralSettings(bool hide)
         {
@@ -1518,6 +1528,12 @@ namespace LumenTrail
             capturing = true;
             captureAction = a;
             captureSlot = slot;
+
+            // 关键：清掉 UGUI 的选中对象。按钮点击后仍是 EventSystem 的当前选中项，
+            // 改键时按下空格 / 回车会被 UGUI 当作 Submit 再次触发该按钮 → 又重新进入捕获，看起来像「提示一直不消失」。
+            if (UnityEngine.EventSystems.EventSystem.current != null)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+
             RefreshKeyLabels();
             ShowToast("请按下「" + KeyBindings.ActionName(a) + "」的新按键（Backspace 取消 / Delete 清除）");
             Sound.Play("ui");
