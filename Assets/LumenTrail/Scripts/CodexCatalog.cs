@@ -39,7 +39,8 @@ namespace LumenTrail
         static readonly PickupKind[] Pickups =
         {
             PickupKind.Heart, PickupKind.JumpBoots, PickupKind.Shield, PickupKind.Magnet,
-            PickupKind.Feather, PickupKind.Hourglass, PickupKind.Lucky
+            PickupKind.Feather, PickupKind.Hourglass, PickupKind.Lucky,
+            PickupKind.LifeLamp, PickupKind.DashCrystal
         };
 
         static readonly string[] PickupDescs =
@@ -50,7 +51,9 @@ namespace LumenTrail
             "自动吸附附近的光屑与灯芯。",
             "缓降，并且坠落不会受伤。",
             "让敌人与机关减速一段时间。",
-            "随机开出一种奖励道具，充满惊喜。"
+            "随机开出一种奖励道具。",
+            "立刻回满生命，并提升 1 格生命上限。",
+            "本关内空中冲刺次数 +1，最多叠加 2 次。"
         };
 
         static readonly string[] EnemyIds = { "beetle", "moth" };

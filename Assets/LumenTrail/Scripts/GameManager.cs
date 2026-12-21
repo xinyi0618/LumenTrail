@@ -264,13 +264,13 @@ namespace LumenTrail
             bgmSource.loop = true;
             bgmSource.outputAudioMixerGroup = LumenAudio.BgmGroup;
             bgmSource.volume = 0.32f;
-            bgmSource.clip = Sound.BuildBgm(levelIndex % 3, 12f);
+            bgmSource.clip = Sound.LoadBgm(Sound.BgmVariantForLevel(levelIndex));
             bgmSource.Play();
         }
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (KeyBindings.Pressed(GameAction.Pause))
             {
                 if (IsLevelComplete || IsGameOver)
                 {
@@ -281,7 +281,7 @@ namespace LumenTrail
             }
 
             // 放弃本局：随时可用，不用等死
-            if (Input.GetKeyDown(KeyCode.R))
+            if (KeyBindings.Pressed(GameAction.Restart))
             {
                 Time.timeScale = 1f;
                 RestartLevel();
@@ -289,7 +289,7 @@ namespace LumenTrail
             }
 
             // 直接回主菜单
-            if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.Q))
+            if (KeyBindings.Pressed(GameAction.Menu))
             {
                 Time.timeScale = 1f;
                 SceneFlow.Load(MainMenu.SceneName);

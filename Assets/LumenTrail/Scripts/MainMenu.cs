@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,7 +14,7 @@ namespace LumenTrail
     {
         public const string SceneName = "MainMenu";
 
-        enum Tab { Levels, Characters, Lan, Settings, Codex, Credits }
+    public enum Tab { Levels, Characters, Lan, Settings, Codex, Credits }
 
         Canvas canvas;
         Tab tab = Tab.Levels;
@@ -78,7 +79,7 @@ namespace LumenTrail
             bgm.loop = true;
             bgm.outputAudioMixerGroup = LumenAudio.BgmGroup;
             bgm.volume = 0.26f;
-            bgm.clip = Sound.BuildBgm(0, 12f);
+            bgm.clip = Sound.LoadBgm(0);
             bgm.Play();
         }
 
@@ -161,6 +162,13 @@ namespace LumenTrail
                 }
             }
 
+            // 改键捕获优先：捕获期间不响应页签切换 / 退出 / 左右选择
+            if (capturing)
+            {
+                HandleKeyCapture();
+                return;
+            }
+
             if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
             if (Input.GetKeyDown(KeyCode.Tab))
             {
@@ -168,8 +176,8 @@ namespace LumenTrail
                 if (next > (int)Tab.Credits) next = 0;
                 ApplyTab((Tab)next);
             }
-            if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) Step(-1);
-            if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) Step(1);
+            if (KeyBindings.Pressed(GameAction.MoveLeft)) Step(-1);
+            if (KeyBindings.Pressed(GameAction.MoveRight)) Step(1);
 
             if (bgImage != null)
             {
@@ -355,11 +363,14 @@ namespace LumenTrail
 
             var hint = UiKit.Rect(root, "Hint");
             UiKit.Place(hint, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1500f, 24f));
-            UiKit.Label(hint, "A / D 选择     Tab 切换页签     Enter 开始     ESC 退出", 18, UiKit.TextDim);
+            UiKit.Label(hint, KeyBindings.PrimaryName(GameAction.MoveLeft) + " / " + KeyBindings.PrimaryName(GameAction.MoveRight) +
+                               " 选择     Tab 切换页签     Enter 开始     ESC 退出", 18, UiKit.TextDim);
 
             var keys = UiKit.Rect(root, "Keys");
             UiKit.Place(keys, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1600f, 22f));
-            UiKit.Label(keys, "游戏中：A/D 移动　空格 跳跃　Shift 冲刺　贴墙跳　踩头击杀", 15,
+            UiKit.Label(keys, "游戏中：" + KeyBindings.PrimaryName(GameAction.MoveLeft) + " / " + KeyBindings.PrimaryName(GameAction.MoveRight) +
+                               " 移动　" + KeyBindings.PrimaryName(GameAction.Jump) + " 跳跃　" +
+                               KeyBindings.PrimaryName(GameAction.Dash) + " 冲刺　贴墙跳　踩头击杀", 15,
                 new Color(0.50f, 0.57f, 0.70f));
         }
 
@@ -393,6 +404,12 @@ namespace LumenTrail
         {
             tab = newTab;
 
+            // 切页签时收起按键面板与改键状态
+            capturing = false;
+            keysOpen = false;
+            keysPanel = null;
+            keySlotTexts = null;
+
             foreach (var go in spawned) if (go != null) Destroy(go);
             spawned.Clear();
 
@@ -413,6 +430,9 @@ namespace LumenTrail
                 case Tab.Credits: BuildCreditsPage(); break;
             }
         }
+
+        /// <summary>自动化测试用：按页签切换。</summary>
+        public void ApplyTabForTest(Tab t) { ApplyTab(t); }
 
         void HighlightTab(Button b, bool on)
         {
@@ -1327,8 +1347,8 @@ namespace LumenTrail
             toggle.onValueChanged.AddListener(v => Screen.fullScreen = v);
 
             var svRt = UiKit.Rect(box, "Save");
-            UiKit.Place(svRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-160f, 36f), new Vector2(280f, 54f));
-            var svBtn = UiKit.Button(svRt, "保 存 设 置", 22, UiKit.Green, new Color(0.05f, 0.12f, 0.07f));
+            UiKit.Place(svRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-250f, 36f), new Vector2(220f, 54f));
+            var svBtn = UiKit.Button(svRt, "保 存 设 置", 21, UiKit.Green, new Color(0.05f, 0.12f, 0.07f));
             svBtn.onClick.AddListener(() =>
             {
                 SaveStore.SetGlobalFloat("LumenTrail.Volume", slider.value);
@@ -1348,7 +1368,7 @@ namespace LumenTrail
             UiKit.Label(accRt, accText, 18, UiKit.TextDim, TextAnchor.MiddleLeft);
 
             var loRt = UiKit.Rect(box, "Logout");
-            UiKit.Place(loRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(160f, 36f), new Vector2(280f, 54f));
+            UiKit.Place(loRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(250f, 36f), new Vector2(220f, 54f));
             var loBtn = UiKit.Button(loRt, "退 出 登 录", 20, new Color(0.55f, 0.28f, 0.22f), UiKit.TextMain);
             loBtn.onClick.AddListener(() =>
             {
@@ -1368,8 +1388,196 @@ namespace LumenTrail
                 };
             });
 
+            // ---- 按键设置入口（中间按钮）
+            var kbRt = UiKit.Rect(box, "KeySettings");
+            UiKit.Place(kbRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(220f, 54f));
+            var kbBtn = UiKit.Button(kbRt, "按 键 设 置", 21, UiKit.Blue, Color.white);
+            kbBtn.onClick.AddListener(OpenKeysPanel);
+
             // ---- 分辨率下拉框（Dropdown 控件）
             BuildResolutionDropdown(box);
+        }
+
+        // ============================================================ 按键设置
+
+        GameObject keysPanel;
+        bool keysOpen;
+        bool capturing;
+        GameAction captureAction;
+        int captureSlot;
+        Text[,] keySlotTexts;
+
+        public bool KeysPanelOpen { get { return keysOpen; } }
+        public bool IsCapturing { get { return capturing; } }
+        public GameAction CaptureAction { get { return captureAction; } }
+        public int CaptureSlot { get { return captureSlot; } }
+
+        /// <summary>打开按键设置面板（覆盖在常规设置之上）。</summary>
+        public void OpenKeysPanel()
+        {
+            if (tab != Tab.Settings) ApplyTab(Tab.Settings);
+            HideGeneralSettings(true);
+
+            if (keysPanel != null) { keysPanel.SetActive(true); keysOpen = true; RefreshKeyLabels(); return; }
+
+            var box = UiKit.Rect(contentRoot, "KeysPanel");
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(780f, 660f));
+            Spawn(box);
+            // 完全不透明的底板：即使常规设置没有被隐藏，也不会透出下层文字
+            UiKit.Image(box, new Color(0.08f, 0.10f, 0.18f, 1f));
+            keysPanel = box.gameObject;
+            keysOpen = true;
+
+            var titleRt = UiKit.Rect(box, "KeysTitle");
+            UiKit.Place(titleRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -22f), new Vector2(400f, 40f));
+            UiKit.Label(titleRt, "按 键 设 置", 28, UiKit.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var tipRt = UiKit.Rect(box, "KeysTip");
+            UiKit.Place(tipRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -66f), new Vector2(700f, 26f));
+            UiKit.Label(tipRt, "点击键位后按下新按键；Backspace 取消，Delete 清除该键位。", 15,
+                new Color(0.62f, 0.70f, 0.84f), TextAnchor.MiddleLeft);
+
+            var actions = KeyBindings.AllActions;
+            keySlotTexts = new Text[actions.Length, KeyBindings.SlotCount];
+
+            for (var i = 0; i < actions.Length; i++)
+            {
+                var a = actions[i];
+                var y = -108f - i * 62f;
+
+                var labRt = UiKit.Rect(box, "Act_" + a);
+                UiKit.Place(labRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, y), new Vector2(190f, 46f));
+                UiKit.Label(labRt, KeyBindings.ActionName(a), 21, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+                for (var s = 0; s < KeyBindings.SlotCount; s++)
+                {
+                    var slot = s;
+                    var act = a;
+                    var bRt = UiKit.Rect(box, "Slot_" + a + "_" + s);
+                    UiKit.Place(bRt, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                        new Vector2(240f + s * 168f, y), new Vector2(156f, 46f));
+                    var btn = UiKit.Button(bRt, "—", 20, new Color(0.16f, 0.21f, 0.33f, 1f), Color.white);
+                    var txt = bRt.GetComponentInChildren<Text>();
+                    keySlotTexts[i, s] = txt;
+                    btn.onClick.AddListener(() => BeginKeyCapture(act, slot));
+                }
+            }
+
+            var resetRt = UiKit.Rect(box, "KeysReset");
+            UiKit.Place(resetRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-130f, 30f), new Vector2(220f, 50f));
+            var resetBtn = UiKit.Button(resetRt, "恢 复 默 认", 20, new Color(0.55f, 0.42f, 0.18f), Color.white);
+            resetBtn.onClick.AddListener(() =>
+            {
+                KeyBindings.ResetToDefaults();
+                RefreshKeyLabels();
+                ShowToast("已恢复默认键位");
+                Sound.Play("ui");
+            });
+
+            var backRt = UiKit.Rect(box, "KeysBack");
+            UiKit.Place(backRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(130f, 30f), new Vector2(220f, 50f));
+            var backBtn = UiKit.Button(backRt, "返 回 设 置", 20, UiKit.PanelHi, UiKit.TextMain);
+            backBtn.onClick.AddListener(CloseKeysPanel);
+
+            RefreshKeyLabels();
+        }
+
+        public void CloseKeysPanel()
+        {
+            capturing = false;
+            keysOpen = false;
+            if (keysPanel != null) keysPanel.SetActive(false);
+            HideGeneralSettings(false);
+        }
+
+        /// <summary>打开按键面板时隐藏常规设置（避免视觉叠加），关闭时恢复。</summary>
+        void HideGeneralSettings(bool hide)
+        {
+            if (contentRoot == null) return;
+            var t = contentRoot.Find("SettingsBox");
+            if (t != null) t.gameObject.SetActive(!hide);
+        }
+
+        void BeginKeyCapture(GameAction a, int slot)
+        {
+            capturing = true;
+            captureAction = a;
+            captureSlot = slot;
+            RefreshKeyLabels();
+            ShowToast("请按下「" + KeyBindings.ActionName(a) + "」的新按键（Backspace 取消 / Delete 清除）");
+            Sound.Play("ui");
+        }
+
+        void HandleKeyCapture()
+        {
+            if (Input.GetKeyDown(KeyCode.Backspace))
+            {
+                capturing = false;
+                RefreshKeyLabels();
+                ShowToast("已取消改键");
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Delete))
+            {
+                string err;
+                var ok = KeyBindings.TryClear(captureAction, captureSlot, out err);
+                capturing = false;
+                RefreshKeyLabels();
+                ShowToast(ok ? "已清除该键位" : err);
+                return;
+            }
+
+            foreach (KeyCode k in (KeyCode[])Enum.GetValues(typeof(KeyCode)))
+            {
+                if (k == KeyCode.None || !Input.GetKeyDown(k)) continue;
+                FeedCaptureKey(k);
+                return;
+            }
+        }
+
+        /// <summary>把一次按键喂给当前的改键捕获（自动化测试用；正常流程由 HandleKeyCapture 调用）。</summary>
+        public void FeedCaptureKey(KeyCode k)
+        {
+            if (!capturing) return;
+
+            string err;
+            var ok = KeyBindings.TryBind(captureAction, captureSlot, k, out err);
+            capturing = false;
+            RefreshKeyLabels();
+            ShowToast(ok
+                ? "「" + KeyBindings.ActionName(captureAction) + "」已设为 " + KeyBindings.KeyName(k)
+                : err);
+            Sound.Play(ok ? "checkpoint" : "hurt");
+        }
+
+        /// <summary>自动化测试用：直接开始捕获某个键位。</summary>
+        public void BeginKeyCaptureForTest(GameAction a, int slot) { BeginKeyCapture(a, slot); }
+
+        /// <summary>自动化测试用：读取某个键位按钮上实际显示的文字。</summary>
+        public string SlotLabelForTest(GameAction a, int slot)
+        {
+            if (keySlotTexts == null) return null;
+            var actions = KeyBindings.AllActions;
+            for (var i = 0; i < actions.Length; i++)
+                if (actions[i] == a && slot >= 0 && slot < KeyBindings.SlotCount && keySlotTexts[i, slot] != null)
+                    return keySlotTexts[i, slot].text;
+            return null;
+        }
+
+        void RefreshKeyLabels()
+        {
+            if (keySlotTexts == null) return;
+            var actions = KeyBindings.AllActions;
+            for (var i = 0; i < actions.Length; i++)
+                for (var s = 0; s < KeyBindings.SlotCount; s++)
+                {
+                    var txt = keySlotTexts[i, s];
+                    if (txt == null) continue;
+                    txt.text = (capturing && captureAction == actions[i] && captureSlot == s)
+                        ? "按下按键…"
+                        : KeyBindings.KeyName(KeyBindings.Get(actions[i], s));
+                }
         }
 
         /// <summary>在设置面板里生成一行「标签 + 百分比 + 滑条」，回调接入 AudioMixer。</summary>
@@ -1621,7 +1829,8 @@ namespace LumenTrail
             UiKit.Place(codexHead, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(492f, -66f), new Vector2(600f, 28f));
             UiKit.Label(codexHead, "收 集 图 鉴　" + foundEntries + " / " + totalEntries, 23, UiKit.GoldSoft, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-            const float cardW = 300f, cardH = 96f, gapX = 12f, gapY = 8f;
+            // 17 条图鉴 → 3 列 6 行；卡片高度压到 84 以保证最后一行仍在 650 高的面板内
+            const float cardW = 300f, cardH = 84f, gapX = 12f, gapY = 6f;
             for (var i = 0; i < entries.Count; i++)
             {
                 var e = entries[i];
@@ -1656,7 +1865,7 @@ namespace LumenTrail
                 UiKit.Label(nameRt, e.name, 19, e.unlocked ? Color.white : new Color(0.58f, 0.65f, 0.78f), TextAnchor.MiddleLeft, FontStyle.Bold);
 
                 var descRt = UiKit.Rect(card, "Desc");
-                UiKit.Place(descRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(86f, -36f), new Vector2(206f, 54f));
+                UiKit.Place(descRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(86f, -36f), new Vector2(206f, 44f));
                 UiKit.Label(descRt, e.desc, 13, e.unlocked ? new Color(0.68f, 0.76f, 0.88f) : new Color(0.44f, 0.51f, 0.64f), TextAnchor.UpperLeft);
             }
         }

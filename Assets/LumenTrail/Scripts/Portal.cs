@@ -18,6 +18,7 @@ namespace LumenTrail
         float phase;
         Collider2D arrivalIgnore;
         float arrivalIgnoreUntil;
+        float arrivalOutsideTime;
 
         void Awake()
         {
@@ -31,6 +32,29 @@ namespace LumenTrail
         {
             if (cooldown > 0f) cooldown -= Time.deltaTime;
 
+            // 到达保护：用包围盒判断玩家是否真的离开了本门，而不是依赖 OnTriggerExit2D 的事件顺序
+            // （传送与物理同步在同一帧内完成时，退出事件可能先于进入事件触发，把保护提前清掉）
+            if (arrivalIgnore != null)
+            {
+                if (Time.time >= arrivalIgnoreUntil || col == null)
+                {
+                    arrivalIgnore = null;
+                }
+                else
+                {
+                    var b = col.bounds;
+                    var hb = arrivalIgnore.bounds;
+                    var overlap = hb.max.x > b.min.x && hb.min.x < b.max.x &&
+                                  hb.max.y > b.min.y && hb.min.y < b.max.y;
+                    if (overlap) arrivalOutsideTime = 0f;
+                    else
+                    {
+                        arrivalOutsideTime += Time.deltaTime;
+                        if (arrivalOutsideTime > 0.12f) arrivalIgnore = null;   // 真正离开 0.12 秒后才恢复可用
+                    }
+                }
+            }
+
             if (sr != null)
             {
                 var pulse = 0.85f + Mathf.Sin(Time.time * 3f + phase) * 0.15f;
@@ -42,18 +66,12 @@ namespace LumenTrail
         void OnTriggerEnter2D(Collider2D c) { TryTeleport(c); }
         void OnTriggerStay2D(Collider2D c) { TryTeleport(c); }
 
-        void OnTriggerExit2D(Collider2D c)
-        {
-            // 玩家真正离开落点门后才再次允许触发，避免从落点走出来又被同一个门送回
-            if (arrivalIgnore == c) arrivalIgnore = null;
-        }
-
         void TryTeleport(Collider2D other)
         {
             if (linked == null || linked == this) return;
             if (cooldown > 0f) return;
             // 刚到达该门：站在落点判定圈内不重复触发。
-            // 正常离开时由 OnTriggerExit2D 立即清除；30 秒只是极端情况下（退出事件丢失）的保险，避免永久锁死。
+            // 玩家真正离开 0.12 秒后由 Update 的包围盒检测解除；30 秒只是极端情况下的保险，避免永久锁死。
             if (other == arrivalIgnore && Time.time < arrivalIgnoreUntil) return;
             if (other.GetComponent<HeroController>() == null) return;
 
@@ -68,9 +86,10 @@ namespace LumenTrail
             body.position = dest;
             hero.transform.position = dest;
 
-            // 传送落点在目标门触发圈内：标记到达忽略，玩家离开后由 OnTriggerExit2D 清除
+            // 传送落点在目标门触发圈内：标记到达忽略，玩家离开后由包围盒检测清除
             linked.arrivalIgnore = other;
             linked.arrivalIgnoreUntil = Time.time + 30f;
+            linked.arrivalOutsideTime = 0f;
             cooldown = 0.45f;
             linked.cooldown = 0.45f;
 

@@ -511,9 +511,12 @@ namespace LumenTrail.EditorTools
             // 第 2 个：空中平台，约 55% 处附近
             // 第 3 个：空中平台，约 80% 处附近
 
+            // 已占用的位置（幸运方块 / 新道具彼此错开）
+            var used = new List<Vector3>();
+
             // 地面位
             var groundX = len * 0.30f;
-            AddLuckyAtGround(parent, lv, groundX, plannedSpikes);
+            used.Add(AddLuckyAtGround(parent, lv, groundX, plannedSpikes));
 
             // 空中位：从平台列表里挑两个，位置分散开
             if (airSpots.Count > 0)
@@ -527,30 +530,110 @@ namespace LumenTrail.EditorTools
                 var mid = FindClosest(airSpots, midTarget, null);
                 var late = FindClosest(airSpots, lateTarget, mid);
 
-                if (mid != null) AddLuckyAt(parent, mid.Value);
-                if (late != null) AddLuckyAt(parent, late.Value);
+                if (mid != null) used.Add(AddLuckyAt(parent, mid.Value));
+                if (late != null) used.Add(AddLuckyAt(parent, late.Value));
 
                 // 平台不足时退回地面
                 if (mid == null && late == null)
                 {
-                    AddLuckyAtGround(parent, lv, len * 0.55f, plannedSpikes);
-                    AddLuckyAtGround(parent, lv, len * 0.82f, plannedSpikes);
+                    used.Add(AddLuckyAtGround(parent, lv, len * 0.55f, plannedSpikes));
+                    used.Add(AddLuckyAtGround(parent, lv, len * 0.82f, plannedSpikes));
                 }
                 else if (mid == null)
                 {
-                    AddLuckyAtGround(parent, lv, len * 0.55f, plannedSpikes);
+                    used.Add(AddLuckyAtGround(parent, lv, len * 0.55f, plannedSpikes));
                 }
                 else if (late == null)
                 {
-                    AddLuckyAtGround(parent, lv, len * 0.82f, plannedSpikes);
+                    used.Add(AddLuckyAtGround(parent, lv, len * 0.82f, plannedSpikes));
                 }
             }
             else
             {
                 // 没有平台：全部放地面
-                AddLuckyAtGround(parent, lv, len * 0.55f, plannedSpikes);
-                AddLuckyAtGround(parent, lv, len * 0.82f, plannedSpikes);
+                used.Add(AddLuckyAtGround(parent, lv, len * 0.55f, plannedSpikes));
+                used.Add(AddLuckyAtGround(parent, lv, len * 0.82f, plannedSpikes));
             }
+
+            // ---- 生命灯 / 冲刺水晶（任务书要求的两个道具）：每关各 1 个
+            //      优先放在空中平台位（与幸运方块错开），平台不够时退回地面安全位
+            AddExtraPickup(parent, lv, PickupKind.LifeLamp, len * 0.45f, airSpots, used, plannedSpikes);
+            AddExtraPickup(parent, lv, PickupKind.DashCrystal, len * 0.68f, airSpots, used, plannedSpikes);
+        }
+
+        /// <summary>放置生命灯 / 冲刺水晶：空中平台位优先，否则地面安全位；避开已占用位置与地刺。</summary>
+        static void AddExtraPickup(Transform parent, LevelDef lv, PickupKind kind, float targetX,
+            List<Vector3> airSpots, List<Vector3> used, List<Vector2> plannedSpikes)
+        {
+            Vector3? best = null;
+            var bestDist = float.MaxValue;
+            var worldTarget = LevelCatalog.OriginX + targetX;
+
+            foreach (var s in airSpots)
+            {
+                var clash = false;
+                foreach (var u in used)
+                    if (Mathf.Abs(u.x - s.x) < 2.0f && Mathf.Abs(u.y - s.y) < 2.0f) { clash = true; break; }
+                if (clash) continue;
+
+                var d = Mathf.Abs(s.x - worldTarget);
+                if (d < bestDist) { bestDist = d; best = s; }
+            }
+
+            if (best.HasValue)
+            {
+                AddPickupWorld(parent, kind, best.Value);
+                used.Add(best.Value);
+                return;
+            }
+
+            AddPickupAtGround(parent, lv, kind, targetX, plannedSpikes);
+        }
+
+        /// <summary>在指定世界坐标生成一个道具（生命灯 / 冲刺水晶）。</summary>
+        static void AddPickupWorld(Transform parent, PickupKind kind, Vector3 world)
+        {
+            var go = new GameObject("Pickup_" + kind);
+            go.transform.SetParent(parent, false);
+            go.transform.position = world;
+
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = ArtBaker.Load(Pickup.SpriteName(kind));
+            sr.sortingOrder = 7;
+
+            var c = go.AddComponent<CircleCollider2D>();
+            c.isTrigger = true;
+            c.radius = 0.7f;
+
+            var p = go.AddComponent<Pickup>();
+            p.kind = kind;
+            p.amount = 1;
+
+            Debug.Log("[Pickup] " + kind + " @ " + world + "  sprite=" + Pickup.SpriteName(kind));
+        }
+
+        /// <summary>在地面指定 x 处生成一个道具；该处被地刺威胁时沿地面左右找最近的安全位。</summary>
+        static void AddPickupAtGround(Transform parent, LevelDef lv, PickupKind kind, float gx, List<Vector2> plannedSpikes)
+        {
+            var candidates = new[] { 0f, 1.6f, -1.6f, 2.4f, -2.4f, 3.2f, -3.2f, 4.5f, -4.5f, 6f, -6f, 8f, -8f };
+
+            foreach (var dx in candidates)
+            {
+                var x = gx + dx;
+                if (x < 1f || x > lv.length - 2f) continue;
+
+                var idx = Mathf.Clamp(Mathf.RoundToInt(x), 0, lv.heights.Length - 1);
+                var world = new Vector3(LevelCatalog.OriginX + x, lv.heights[idx] + 2.2f, 0f);
+
+                if (IsSpikeTrap(world, plannedSpikes)) continue;
+
+                AddPickupWorld(parent, kind, world);
+                return;
+            }
+
+            Debug.LogWarning("[Pickup] " + kind + " 地面 x=" + gx.ToString("0.0") + " 附近全是地刺，改放高处");
+            AddPickupWorld(parent, kind, new Vector3(LevelCatalog.OriginX + gx, lv.heights[
+                Mathf.Clamp(Mathf.RoundToInt(gx), 0, lv.heights.Length - 1)] + 6.5f, 0f));
         }
 
         /// <summary>找离目标 x 最近的空中位（可排除已用过的）。</summary>
@@ -571,7 +654,7 @@ namespace LumenTrail.EditorTools
         }
 
         /// <summary>在指定世界坐标生成一个幸运方块。</summary>
-        static void AddLuckyAt(Transform parent, Vector3 world)
+        static Vector3 AddLuckyAt(Transform parent, Vector3 world)
         {
             var go = new GameObject("Pickup_Lucky");
             go.transform.SetParent(parent, false);
@@ -589,13 +672,14 @@ namespace LumenTrail.EditorTools
             p.kind = PickupKind.Lucky;
 
             Debug.Log("[Pickup] Lucky(air) @ " + world);
+            return world;
         }
 
         /// <summary>
         /// 在地面指定 x 处生成一个幸运方块。
         /// 如果该处被地刺威胁，就沿着地面左右找最近的安全位置（保持「离地 2.2 格」的高度）。
         /// </summary>
-        static void AddLuckyAtGround(Transform parent, LevelDef lv, float gx, List<Vector2> plannedSpikes)
+        static Vector3 AddLuckyAtGround(Transform parent, LevelDef lv, float gx, List<Vector2> plannedSpikes)
         {
             var candidates = new[] { 0f, 1.6f, -1.6f, 2.4f, -2.4f, 3.2f, -3.2f, 4.5f, -4.5f, 6f, -6f, 8f, -8f };
 
@@ -613,43 +697,13 @@ namespace LumenTrail.EditorTools
                     Debug.Log("[Pickup] 地面幸运方块从 x=" + gx.ToString("0.0") +
                               " 挪到 x=" + x.ToString("0.0") + "（避开地刺）");
 
-                AddLuckyAt(parent, world);
-                return;
+                return AddLuckyAt(parent, world);
             }
 
             // 整段地面都躲不开地刺：放到高处的平台上
             Debug.LogWarning("[Pickup] 地面 x=" + gx.ToString("0.0") + " 附近全是地刺，改放高处");
-            AddLuckyAt(parent, new Vector3(LevelCatalog.OriginX + gx, lv.heights[
+            return AddLuckyAt(parent, new Vector3(LevelCatalog.OriginX + gx, lv.heights[
                 Mathf.Clamp(Mathf.RoundToInt(gx), 0, lv.heights.Length - 1)] + 6.5f, 0f));
-        }
-
-        static void AddPickup(Transform parent, LevelDef lv, PickupKind kind, int amount,
-            float gx, float gyOffset, float duration)
-        {
-            var idx = Mathf.Clamp(Mathf.RoundToInt(gx), 0, lv.heights.Length - 1);
-            var groundY = lv.heights[idx];
-
-            // 放在地面上方 2.2 格，玩家跳一下能拿到
-            var world = new Vector3(LevelCatalog.OriginX + gx, groundY + 2.2f, 0f);
-
-            var go = new GameObject("Pickup_" + kind);
-            go.transform.SetParent(parent, false);
-            go.transform.position = world;
-
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = ArtBaker.Load(Pickup.SpriteName(kind));
-            sr.sortingOrder = 7;
-
-            var c = go.AddComponent<CircleCollider2D>();
-            c.isTrigger = true;
-            c.radius = 0.7f;
-
-            var p = go.AddComponent<Pickup>();
-            p.kind = kind;
-            p.amount = amount;
-            p.duration = duration;
-
-            Debug.Log("[Pickup] " + kind + " @ " + world + "  sprite=" + Pickup.SpriteName(kind));
         }
 
         // ---------------------------------------------------------- 鏁屼汉

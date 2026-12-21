@@ -69,7 +69,8 @@ namespace LumenTrail
 
                     // 道具（32x32）
                     "pickup_heart", "pickup_boots", "pickup_shield",
-                    "pickup_magnet", "pickup_feather", "pickup_hourglass", "pickup_lucky"
+                    "pickup_magnet", "pickup_feather", "pickup_hourglass", "pickup_lucky",
+                    "pickup_liflamp", "pickup_dashcrystal"
                 };
 
                 foreach (var c in CharacterCatalog.All())
@@ -158,13 +159,15 @@ namespace LumenTrail
                     case "door_closed": w = 32; h = 48; px = Door(false); break;
                     case "door_open": w = 32; h = 48; px = Door(true); break;
                     case "key": w = h = 20; px = Key(); break;
-                    case "pickup_heart": w = h = 32; px = PickupHeart(); break;
-                    case "pickup_boots": w = h = 32; px = PickupBoots(); break;
-                    case "pickup_shield": w = h = 32; px = PickupShield(); break;
+                    case "pickup_heart": w = h = 32; px = CenterPad(PickupHeart(), 28, 28, 32, 32); break;
+                    case "pickup_boots": w = h = 32; px = CenterPad(PickupBoots(), 28, 28, 32, 32); break;
+                    case "pickup_shield": w = h = 32; px = CenterPad(PickupShield(), 28, 28, 32, 32); break;
                     case "pickup_magnet": w = h = 32; px = PickupMagnet(); break;
                     case "pickup_feather": w = h = 32; px = PickupFeather(); break;
                     case "pickup_hourglass": w = h = 32; px = PickupHourglass(); break;
                     case "pickup_lucky": w = h = 32; px = PickupLucky(); break;
+                    case "pickup_liflamp": w = h = 32; px = PickupLifeLamp(); break;
+                    case "pickup_dashcrystal": w = h = 32; px = PickupDashCrystal(); break;
                     case "moving_platform_l": w = h = 32; px = PlatformBlock(true, true); break;
                     case "moving_platform_m": w = h = 32; px = PlatformBlock(false, true); break;
                     case "moving_platform_r": w = h = 32; px = PlatformBlock(true, true, true); break;
@@ -217,6 +220,13 @@ namespace LumenTrail
                         Debug.LogWarning("[LumenTrail] 未定义贴图：" + key);
                         return null;
                 }
+            }
+
+            if (px == null || px.Length != w * h)
+            {
+                Debug.LogError("[LumenTrail] 贴图尺寸不一致：" + key + " 期望 " + w + "x" + h +
+                               "，实际像素数 " + (px == null ? 0 : px.Length));
+                return null;
             }
 
             var texture = new Texture2D(w, h, TextureFormat.RGBA32, false);
@@ -825,6 +835,87 @@ namespace LumenTrail
                 for (var x = 16 - half; x < 16 + half; x++)
                     if (x >= 0 && x < w) px[y * w + x] = sand;
             }
+
+            Outline(px, w, h, Ink);
+            return px;
+        }
+
+        /// <summary>生命灯：暖光提灯 + 灯罩里的小红心（回满生命并提升上限）。</summary>
+        static Color32[] PickupLifeLamp()
+        {
+            const int w = 32, h = 32;
+            var px = Fill(w, h, new Color32(0, 0, 0, 0));
+
+            var glow = new Color32(255, 200, 90, 0x50);
+            var cap = new Color32(0x6B, 0x4A, 0x2A, 0xFF);
+            var glass = new Color32(0xFF, 0xE2, 0x8A, 0xFF);
+            var glassDark = new Color32(0xE0, 0xA8, 0x40, 0xFF);
+            var baseC = new Color32(0x8A, 0x63, 0x33, 0xFF);
+            var heart = new Color32(0xFF, 0x4A, 0x5E, 0xFF);
+            var heartHi = new Color32(0xFF, 0x96, 0xA4, 0xFF);
+
+            Circle(px, w, h, 16, 16, 14, glow);
+
+            // 灯座（底部，y 轴向上）
+            Rect(px, w, h, 11, 4, 10, 2, baseC);
+            Rect(px, w, h, 9, 6, 14, 3, baseC);
+
+            // 灯罩
+            Rect(px, w, h, 10, 9, 12, 15, glass);
+            Rect(px, w, h, 10, 9, 2, 15, glassDark);
+            Rect(px, w, h, 20, 9, 2, 15, glassDark);
+
+            // 灯盖（顶部）
+            Rect(px, w, h, 11, 24, 10, 3, cap);
+            Rect(px, w, h, 13, 27, 6, 2, cap);
+
+            // 灯罩里的小红心
+            Circle(px, w, h, 14, 17, 2, heart);
+            Circle(px, w, h, 18, 17, 2, heart);
+            for (var y = 11; y <= 16; y++)
+            {
+                var t = (y - 11) / 5f;
+                var half = Mathf.RoundToInt(Mathf.Lerp(1f, 4f, t));
+                for (var x = 16 - half; x < 16 + half; x++)
+                    if (x >= 0 && x < w) px[y * w + x] = heart;
+            }
+            px[18 * w + 13] = heartHi;
+
+            Outline(px, w, h, Ink);
+            return px;
+        }
+
+        /// <summary>冲刺水晶：青色菱形水晶 + 三道速度线（本关空中冲刺 +1）。</summary>
+        static Color32[] PickupDashCrystal()
+        {
+            const int w = 32, h = 32;
+            var px = Fill(w, h, new Color32(0, 0, 0, 0));
+
+            var glow = new Color32(90, 220, 255, 0x50);
+            var body = new Color32(0x5A, 0xD8, 0xFF, 0xFF);
+            var bodyDark = new Color32(0x1E, 0x7A, 0xC0, 0xFF);
+            var bodyHi = new Color32(0xD8, 0xF6, 0xFF, 0xFF);
+            var streak = new Color32(0xFF, 0xFF, 0xFF, 0xC0);
+
+            Circle(px, w, h, 16, 16, 14, glow);
+
+            // 菱形水晶：左半亮、右半暗
+            for (var y = 5; y <= 27; y++)
+            {
+                var d = Mathf.Abs(y - 16);
+                var half = Mathf.Max(0, 8 - d);
+                for (var x = 16 - half; x <= 16 + half; x++)
+                {
+                    if (x < 0 || x >= w) continue;
+                    px[y * w + x] = x < 16 ? bodyHi : body;
+                }
+                if (half > 2) px[y * w + 16 + half - 1] = bodyDark;
+            }
+
+            // 速度线
+            for (var i = 0; i < 5; i++) px[12 * w + 2 + i] = streak;
+            for (var i = 0; i < 7; i++) px[16 * w + 1 + i] = streak;
+            for (var i = 0; i < 5; i++) px[20 * w + 2 + i] = streak;
 
             Outline(px, w, h, Ink);
             return px;
@@ -1604,6 +1695,30 @@ namespace LumenTrail
             var px = new Color32[w * h];
             for (var i = 0; i < px.Length; i++) px[i] = c;
             return px;
+        }
+
+        /// <summary>
+        /// 把较小的像素画居中垫到 w×h 画布。
+        /// 用于「绘制函数尺寸」与「注册表声明尺寸」不一致的情况，避免 SetPixels32 因像素数不匹配而抛异常。
+        /// </summary>
+        static Color32[] CenterPad(Color32[] src, int sw, int sh, int w, int h)
+        {
+            if (src == null || src.Length == w * h) return src;
+
+            var dst = Fill(w, h, new Color32(0, 0, 0, 0));
+            var ox = (w - sw) / 2;
+            var oy = (h - sh) / 2;
+
+            for (var y = 0; y < sh; y++)
+                for (var x = 0; x < sw; x++)
+                {
+                    var dx = x + ox;
+                    var dy = y + oy;
+                    if (dx < 0 || dx >= w || dy < 0 || dy >= h) continue;
+                    dst[dy * w + dx] = src[y * sw + x];
+                }
+
+            return dst;
         }
 
         static void Rect(Color32[] px, int w, int h, int x0, int y0, int rw, int rh, Color32 c)

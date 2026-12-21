@@ -11,7 +11,9 @@ namespace LumenTrail
         Magnet,      // 自动吸取光屑与灯芯
         Feather,     // 缓降，免疫坠落伤害
         Hourglass,   // 敌人与机关减速
-        Lucky        // 幸运方块：随机开出其他道具
+        Lucky,       // 幸运方块：随机开出其他道具
+        LifeLamp,    // 生命灯：回满生命并提升 1 格上限（任务书要求的道具）
+        DashCrystal  // 冲刺水晶：本关空中冲刺次数 +1（任务书要求的道具）
     }
 
     /// <summary>
@@ -90,6 +92,14 @@ namespace LumenTrail
                     case PickupKind.Lucky:
                         // 幸运方块：颜色在 6 种间循环，营造「随机」感
                         sr.color = RainbowColor(t * 0.6f);
+                        break;
+
+                    case PickupKind.LifeLamp:
+                        sr.color = new Color(1f, 0.90f * pulse, 0.55f * pulse, 1f);
+                        break;
+
+                    case PickupKind.DashCrystal:
+                        sr.color = new Color(0.55f * pulse, 0.92f * pulse, 1f, 1f);
                         break;
                 }
             }
@@ -173,6 +183,23 @@ namespace LumenTrail
 
                 case PickupKind.Lucky:
                     RollLucky(gm, hero);
+                    break;
+
+                case PickupKind.LifeLamp:
+                {
+                    var before = gm.MaxHearts;
+                    gm.HealFull();          // 先回满
+                    gm.Heal(1);             // 满血状态下再吃 → 生命上限 +1（内部有 8 格硬上限）
+                    var up = gm.MaxHearts - before;
+                    gm.Toast(up > 0 ? "生命灯！生命回满，上限 +" + up : "生命灯！生命回满");
+                    Sound.Play("wick");
+                    break;
+                }
+
+                case PickupKind.DashCrystal:
+                    hero.AddAirDash(amount);
+                    gm.Toast("冲刺水晶！空中冲刺 +" + hero.BonusAirDashes + "（本关有效）");
+                    Sound.Play("dash");
                     break;
             }
         }
@@ -261,6 +288,8 @@ namespace LumenTrail
                 case PickupKind.Feather: return "缓冲护符";
                 case PickupKind.Hourglass: return "时光沙漏";
                 case PickupKind.Lucky: return "幸运方块";
+                case PickupKind.LifeLamp: return "生命灯";
+                case PickupKind.DashCrystal: return "冲刺水晶";
                 default: return "道具";
             }
         }
@@ -276,6 +305,8 @@ namespace LumenTrail
                 case PickupKind.Feather: return new Color(0.95f, 0.98f, 1f);
                 case PickupKind.Hourglass: return new Color(1f, 0.75f, 0.35f);
                 case PickupKind.Lucky: return new Color(1f, 0.95f, 0.6f);
+                case PickupKind.LifeLamp: return new Color(1f, 0.82f, 0.42f);
+                case PickupKind.DashCrystal: return new Color(0.45f, 0.9f, 1f);
                 default: return Color.white;
             }
         }
@@ -292,6 +323,8 @@ namespace LumenTrail
                 case PickupKind.Feather: return "pickup_feather";
                 case PickupKind.Hourglass: return "pickup_hourglass";
                 case PickupKind.Lucky: return "pickup_lucky";
+                case PickupKind.LifeLamp: return "pickup_liflamp";
+                case PickupKind.DashCrystal: return "pickup_dashcrystal";
                 default: return "pickup_heart";
             }
         }

@@ -104,13 +104,27 @@ namespace LumenTrail
             stepIndex = Mathf.Clamp(idx, 0, Hints.Length - 1);
             stepAt = Time.unscaledTime;
             var h = Hints[stepIndex];
+            var keyLabel = KeyLabelForStep(stepIndex);
             if (keyText != null)
             {
-                keyText.text = h.key;
-                keyText.fontSize = h.key.Length >= 4 ? 18 : 20;
+                keyText.text = keyLabel;
+                keyText.fontSize = keyLabel.Length >= 4 ? 18 : 20;
             }
             if (actionText != null) actionText.text = h.action;
             if (arrowRt != null) arrowRt.localRotation = Quaternion.Euler(0f, 0f, h.arrowRot);
+        }
+
+        /// <summary>教学气泡上的键帽文字：跟随当前键位绑定（第 5、6 步是固定文案）。</summary>
+        public static string KeyLabelForStep(int step)
+        {
+            switch (step)
+            {
+                case 0: return KeyBindings.PrimaryName(GameAction.MoveLeft) + " / " + KeyBindings.PrimaryName(GameAction.MoveRight);
+                case 1:
+                case 2: return KeyBindings.PrimaryName(GameAction.Jump);
+                case 3: return KeyBindings.PrimaryName(GameAction.Dash);
+                default: return Hints[Mathf.Clamp(step, 0, Hints.Length - 1)].key;
+            }
         }
 
         Vector2 ToCanvas(Vector3 world, Camera cam)

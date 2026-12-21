@@ -132,6 +132,22 @@ namespace LumenTrail
         int jumpCount = 2;
         int airDashUsed;
         int airDashCount = 1;
+        int baseAirDashCount = 1;
+
+        /// <summary>冲刺水晶带来的额外空中冲刺次数（本关有效，最多 +2）。</summary>
+        public int BonusAirDashes { get; private set; }
+
+        public const int MaxBonusAirDashes = 2;
+
+        /// <summary>当前空中冲刺总次数（角色基础值 + 冲刺水晶加成）。</summary>
+        public int AirDashCount { get { return airDashCount; } }
+
+        /// <summary>拾取冲刺水晶：本关空中冲刺次数 +1（最多 +2）。</summary>
+        public void AddAirDash(int n)
+        {
+            BonusAirDashes = Mathf.Clamp(BonusAirDashes + Mathf.Max(1, n), 0, MaxBonusAirDashes);
+            airDashCount = baseAirDashCount + BonusAirDashes;
+        }
 
         /// <summary>记录上一次真正离地的时刻，用于稳定判定。</summary>
         float lastGroundedTime;
@@ -203,7 +219,9 @@ namespace LumenTrail
             dashSpeed = (t != null ? t.dashSpeed : 24f) * Character.dashMultiplier;
             dashCooldown = (t != null ? t.dashCooldown : 1.0f) * Character.dashCooldownMultiplier;
             jumpCount = Mathf.Max(1, Character.jumpCount);
-            airDashCount = Mathf.Max(0, Character.airDashCount);
+            baseAirDashCount = Mathf.Max(0, Character.airDashCount);
+            BonusAirDashes = 0;                 // 换关 / 换角色时清掉冲刺水晶加成
+            airDashCount = baseAirDashCount;
 
             ApplyAnimator(Character);
             RefreshSprite();
@@ -246,9 +264,9 @@ namespace LumenTrail
             else
             {
                 move = ReadKeyboard();
-                pressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
-                held = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
-                dashPressed = Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.L);
+                pressed = KeyBindings.Pressed(GameAction.Jump);
+                held = KeyBindings.Down(GameAction.Jump);
+                dashPressed = KeyBindings.Pressed(GameAction.Dash);
             }
 
             inputX = move;
@@ -303,8 +321,8 @@ namespace LumenTrail
 
         static float ReadKeyboard()
         {
-            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) return -1f;
-            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) return 1f;
+            if (KeyBindings.Down(GameAction.MoveLeft)) return -1f;
+            if (KeyBindings.Down(GameAction.MoveRight)) return 1f;
             return 0f;
         }
 

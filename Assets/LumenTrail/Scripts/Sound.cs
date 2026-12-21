@@ -4,13 +4,20 @@ using UnityEngine;
 namespace LumenTrail
 {
     /// <summary>
-    /// 程序化音效系统：用代码合成全部 SFX 与简易 BGM，不依赖外部音频资源。
+    /// 音频系统：优先加载 Resources/Audio 下的真实音频文件（bgm_*.wav / sfx_*.wav），
+    /// 文件缺失时回退到代码合成，保证任何情况下都有声音。
     /// </summary>
     public static class Sound
     {
         static readonly Dictionary<string, AudioClip> Cache = new Dictionary<string, AudioClip>();
         static AudioSource source;
         static float volume = 0.6f;
+
+        const string AudioFolder = "Audio/";
+
+        /// <summary>统计：有多少音效 / BGM 实际来自音频文件（测试与调试用）。</summary>
+        public static int LoadedFromFiles;
+        public static int LoadedFromCode;
 
         public static void Init(AudioSource src)
         {
@@ -26,7 +33,13 @@ namespace LumenTrail
             AudioClip clip;
             if (!Cache.TryGetValue(id, out clip) || clip == null)
             {
-                clip = Build(id);
+                clip = Resources.Load<AudioClip>(AudioFolder + "sfx_" + id);
+                if (clip != null) LoadedFromFiles++;
+                else
+                {
+                    clip = Build(id);
+                    if (clip != null) LoadedFromCode++;
+                }
                 Cache[id] = clip;
             }
 
@@ -134,6 +147,41 @@ namespace LumenTrail
         {
             var clip = AudioClip.Create(name, data.Length, 1, SR, false);
             clip.SetData(data, 0);
+            return clip;
+        }
+
+        // ============================================================ BGM
+
+        /// <summary>BGM 名称：菜单 / 关卡 / 追逐（对应 Resources/Audio/bgm_*.wav）。</summary>
+        public static string BgmName(int variant)
+        {
+            switch (variant)
+            {
+                case 0: return "bgm_menu";
+                case 1: return "bgm_level";
+                default: return "bgm_chase";
+            }
+        }
+
+        /// <summary>按关卡取 BGM：第 1~4 关用「关卡」，第 5 关（熔岩）用「追逐」。</summary>
+        public static int BgmVariantForLevel(int levelIndex)
+        {
+            return levelIndex >= 4 ? 2 : 1;
+        }
+
+        /// <summary>加载 BGM：优先用音频文件，缺失时用代码合成同一首曲子。</summary>
+        public static AudioClip LoadBgm(int variant)
+        {
+            var name = BgmName(variant);
+            var clip = Resources.Load<AudioClip>(AudioFolder + name);
+            if (clip != null)
+            {
+                LoadedFromFiles++;
+                return clip;
+            }
+
+            clip = BuildBgm(variant, 12f);
+            if (clip != null) LoadedFromCode++;
             return clip;
         }
 

@@ -158,6 +158,30 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 * **第五关熔岩锁**：修复 `CoopObjective` 在 `RisingLava` 上找 `LavaGate` 永远为 null 的问题，改为查找实际的 `LavaGate` 组件，同步锁现在真的会暂停熔岩。
 * **掉命不复活敌人**：`GameManager.Respawn()` 不调用 `EnemyPool.ReviveAll()`，已击败的苔甲虫/灯蛾保持死亡；只有整关重开才刷新敌人（详见 `111/修复说明-传送门与敌人不复活.md`）。
 
+## 按键设置（2026-12-21 新增，任务书要求）
+
+* `KeyBindings.cs`：7 个动作（向左 / 向右移动、跳跃、冲刺、暂停、重开本局、返回主菜单），每个动作 3 个键位（主 / 副 / 备用），写入 JSON 存档的全局键 `Key.<动作>.<槽位>`。
+* 默认键位与原先硬编码完全一致：A / ←、D / →、空格 / W / ↑、左Shift / L、ESC、R、Q / Home。
+* 主菜单「设置 → 按键设置」：21 个键位按钮，点击后进入捕获（按钮显示「按下按键…」），按新键即生效；**Backspace 取消、Delete 清除该键位**；「恢复默认」一键还原。
+* 校验规则：已被其它动作占用的按键拒绝并提示；同一动作内重复拒绝；F1~F12 / Tab / 回车 / 退格 / Delete 为系统保留键；鼠标与手柄按键不接受；ESC 只能绑定给「暂停」（主菜单里 ESC 固定为退出）；每个动作至少保留一个按键。
+* 运行时所有玩法按键都走 `KeyBindings.Pressed/Down`，`HeroController` / `GameManager` 里不再有硬编码 `Input.GetKey`（自动化测试会检查源码）。
+* 教学气泡键帽、HUD 底部操作提示、暂停面板快捷键、结算面板提示、主菜单页脚提示全部跟随当前键位。
+
+## 音频资源（2026-12-21 新增，任务书要求）
+
+* `Assets/LumenTrail/Resources/Audio/` 现在有 **24 个真实音频文件**：3 首 BGM（`bgm_menu` / `bgm_level` / `bgm_chase`，各 12 秒无缝循环）与 21 个音效（`sfx_*.wav`，与 `Sound.Play(id)` 的 id 一一对应）。
+* 由 `Tools/gen_audio.py` 原创合成（16-bit PCM / 单声道 / 44100 Hz），不依赖任何外部素材；可用 `python Tools/gen_audio.py <输出目录>` 重新生成。
+* `Sound.cs` 优先 `Resources.Load` 这些文件，**文件缺失时仍回退到代码合成**，因此任何情况下都有声音；`Sound.LoadedFromFiles / LoadedFromCode` 可统计来源。
+* BGM 映射：主菜单 → `bgm_menu`；第 1~4 关 → `bgm_level`；第 5 关（熔岩）→ `bgm_chase`。
+
+## 道具补充（2026-12-21 新增，任务书要求）
+
+* 新增 **生命灯**（`PickupKind.LifeLamp`）：立刻回满生命，并提升 1 格生命上限（上限 8 格）。
+* 新增 **冲刺水晶**（`PickupKind.DashCrystal`）：本关空中冲刺次数 +1，最多叠加 2 次；换关 / 重开清零，HUD 左上角显示「冲刺水晶 +N（本关）」。
+* 两个道具各有一张 32×32 程序化像素贴图（`pickup_liflamp` / `pickup_dashcrystal`），每关各放 1 个（避开地刺与幸运方块位置）。
+* 图鉴相应从 15 条扩充到 **17 条**（9 种道具），图鉴页卡片改为 3 列 6 行；成就仍为 7 项。
+* 枚举值追加在末尾（7 / 8），旧存档里的 `Codex.Pickup.0~6` 不受影响。
+
 ## 编辑器菜单（Tools/LumenTrail）
 
 * 生成全部场景 — `LevelBuilder.BuildAll`（依次调用 ConfigBuilder、AudioMixerSetup、VisualFxSetup、AnimatorBuilder）

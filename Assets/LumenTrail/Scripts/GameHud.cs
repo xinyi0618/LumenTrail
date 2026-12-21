@@ -367,25 +367,7 @@ namespace LumenTrail
         {
             if (pickupText == null) return;
 
-            var hero = gm.hero;
-            var parts = new List<string>();
-
-            if (gm.HasShield)
-                parts.Add("护盾 " + gm.ShieldRemaining.ToString("0.0") + "s");
-
-            if (hero != null && hero.BonusJumpRemaining > 0f)
-                parts.Add("跳跃鞋 +1（" + hero.BonusJumpRemaining.ToString("0.0") + "s）");
-
-            if (gm.HasMagnet)
-                parts.Add("磁铁 " + gm.MagnetRemaining.ToString("0.0") + "s");
-
-            if (hero != null && hero.FeatherRemaining > 0f)
-                parts.Add("轻羽 " + hero.FeatherRemaining.ToString("0.0") + "s");
-
-            if (EnemyContact.SlowRemaining > 0f)
-                parts.Add("缓时 " + EnemyContact.SlowRemaining.ToString("0.0") + "s");
-
-            pickupText.text = parts.Count > 0 ? string.Join("　", parts.ToArray()) : "";
+            pickupText.text = BuildPickupStatus(gm, gm.hero);
 
             // 合作印记提示
             if (coopText != null)
@@ -408,6 +390,39 @@ namespace LumenTrail
 
             FitBackplate(pickupBg, pickupText);
             FitBackplate(coopBg, coopText);
+        }
+
+        /// <summary>拼出左上角的道具状态文字（限时道具 + 冲刺水晶加成）。</summary>
+        public static string BuildPickupStatus(GameManager gm, HeroController hero)
+        {
+            var parts = new List<string>();
+            if (gm == null) return "";
+
+            if (gm.HasShield)
+                parts.Add("护盾 " + gm.ShieldRemaining.ToString("0.0") + "s");
+
+            if (hero != null && hero.BonusJumpRemaining > 0f)
+                parts.Add("跳跃鞋 +1（" + hero.BonusJumpRemaining.ToString("0.0") + "s）");
+
+            if (gm.HasMagnet)
+                parts.Add("磁铁 " + gm.MagnetRemaining.ToString("0.0") + "s");
+
+            if (hero != null && hero.FeatherRemaining > 0f)
+                parts.Add("轻羽 " + hero.FeatherRemaining.ToString("0.0") + "s");
+
+            if (EnemyContact.SlowRemaining > 0f)
+                parts.Add("缓时 " + EnemyContact.SlowRemaining.ToString("0.0") + "s");
+
+            if (hero != null && hero.BonusAirDashes > 0)
+                parts.Add("冲刺水晶 +" + hero.BonusAirDashes + "（本关）");
+
+            return parts.Count > 0 ? string.Join("　", parts.ToArray()) : "";
+        }
+
+        /// <summary>自动化测试用：当前英雄的道具状态文字。</summary>
+        public static string PickupStatusForTest(HeroController hero)
+        {
+            return BuildPickupStatus(GameManager.Instance, hero);
         }
 
         void BuildCenter()
@@ -477,10 +492,34 @@ namespace LumenTrail
 
             var rt = UiKit.Rect(root, "Controls");
             UiKit.Place(rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(1500f, 30f));
-            controlsText = UiKit.Label(rt,
-                "A/D 移动　空格 跳跃　Shift 冲刺　贴墙跳　踩头击杀　ESC 暂停　R 重开　Q 回菜单",
-                18, new Color(0.86f, 0.92f, 1f, 1f));
+            controlsText = UiKit.Label(rt, ControlsLine(), 18, new Color(0.86f, 0.92f, 1f, 1f));
             UiKit.AddShadow(controlsText, new Color(0f, 0f, 0f, 0.85f), 2f);
+        }
+
+        /// <summary>底部操作提示：跟随当前键位绑定。</summary>
+        public static string ControlsLine()
+        {
+            return KeyBindings.PrimaryName(GameAction.MoveLeft) + " / " + KeyBindings.PrimaryName(GameAction.MoveRight) + " 移动　" +
+                   KeyBindings.PrimaryName(GameAction.Jump) + " 跳跃　" +
+                   KeyBindings.PrimaryName(GameAction.Dash) + " 冲刺　贴墙跳　踩头击杀　" +
+                   KeyBindings.PrimaryName(GameAction.Pause) + " 暂停　" +
+                   KeyBindings.PrimaryName(GameAction.Restart) + " 重开　" +
+                   KeyBindings.PrimaryName(GameAction.Menu) + " 回菜单";
+        }
+
+        /// <summary>暂停面板里的快捷键提示：跟随当前键位绑定。</summary>
+        public static string PauseShortcutLine()
+        {
+            return "快捷键：" + KeyBindings.PrimaryName(GameAction.Restart) + " 重开本局　　" +
+                   KeyBindings.PrimaryName(GameAction.Menu) + " 回主菜单";
+        }
+
+        /// <summary>结算面板提示：跟随当前键位绑定。</summary>
+        public static string EndHintLine(bool win)
+        {
+            return win
+                ? KeyBindings.PrimaryName(GameAction.Restart) + " 重玩　　" + KeyBindings.PrimaryName(GameAction.Pause) + " 返回菜单"
+                : KeyBindings.PrimaryName(GameAction.Restart) + " 重新开始　　" + KeyBindings.PrimaryName(GameAction.Pause) + " 返回菜单";
         }
 
         void BuildPause()
@@ -550,7 +589,7 @@ namespace LumenTrail
             // 快捷键提示
             var hintRt = UiKit.Rect(box, "Hint");
             UiKit.Place(hintRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(480f, 24f));
-            UiKit.Label(hintRt, "快捷键：R 重开本局　　Q 回主菜单", 16, new Color(0.62f, 0.70f, 0.84f));
+            UiKit.Label(hintRt, PauseShortcutLine(), 16, new Color(0.62f, 0.70f, 0.84f));
 
             pausePanel.SetActive(false);
         }
@@ -792,7 +831,7 @@ namespace LumenTrail
                         endStats.text = "用时  " + gm.Elapsed.ToString("0.0") + " 秒\n" +
                                         "光屑  " + gm.Dust + " / " + gm.DustTotal + "　　灯芯  " + gm.Wicks + " / " + gm.totalWicks + "\n" +
                                         "击败敌人  " + gm.EnemiesKilled;
-                        endHint.text = "R 重玩　　ESC 返回菜单";
+                        endHint.text = EndHintLine(true);
                     }
                     else
                     {
@@ -805,7 +844,7 @@ namespace LumenTrail
                             gradeGlowImg.color = new Color(1f, 0.35f, 0.3f, 0.10f);
                         }
                         endStats.text = "光屑  " + gm.Dust + "　　灯芯  " + gm.Wicks + " / " + gm.totalWicks;
-                        endHint.text = "R 重新开始　　ESC 返回菜单";
+                        endHint.text = EndHintLine(false);
                     }
 
                     if (gm.IsLevelComplete && gradeGlowImg != null)
