@@ -36,6 +36,7 @@ namespace LumenTrail
         bool activated;
         float soloTimer;
         int soloPressedId = -1;
+        bool soloPortalLatched;
 
         void Update()
         {
@@ -45,7 +46,10 @@ namespace LumenTrail
             {
                 // ---- 单人模式：只要任意一块踏板被踩住就算通过
                 //      （本地 CoopNet 状态即可，不需要走两人同步）
-                active = CheckAnyLocal() || soloPressedId >= 0;
+                var anyLocal = CheckAnyLocal() || soloPressedId >= 0;
+                // 第四关传送门：单人踩过一次开关后保持启用，之后可反复使用（不再受 5 秒宽限限制）
+                if (anyLocal && kind == CoopKind.SyncPortal) soloPortalLatched = true;
+                active = anyLocal || soloPortalLatched;
 
                 if (soloPressedId >= 0)
                 {

@@ -16,6 +16,8 @@ namespace LumenTrail
         Collider2D col;
         float cooldown;
         float phase;
+        Collider2D arrivalIgnore;
+        float arrivalIgnoreUntil;
 
         void Awake()
         {
@@ -40,10 +42,19 @@ namespace LumenTrail
         void OnTriggerEnter2D(Collider2D c) { TryTeleport(c); }
         void OnTriggerStay2D(Collider2D c) { TryTeleport(c); }
 
+        void OnTriggerExit2D(Collider2D c)
+        {
+            // 玩家真正离开落点门后才再次允许触发，避免从落点走出来又被同一个门送回
+            if (arrivalIgnore == c) arrivalIgnore = null;
+        }
+
         void TryTeleport(Collider2D other)
         {
-            if (linked == null) return;
+            if (linked == null || linked == this) return;
             if (cooldown > 0f) return;
+            // 刚到达该门：站在落点判定圈内不重复触发。
+            // 正常离开时由 OnTriggerExit2D 立即清除；30 秒只是极端情况下（退出事件丢失）的保险，避免永久锁死。
+            if (other == arrivalIgnore && Time.time < arrivalIgnoreUntil) return;
             if (other.GetComponent<HeroController>() == null) return;
 
             var hero = other.GetComponent<HeroController>();
@@ -57,8 +68,11 @@ namespace LumenTrail
             body.position = dest;
             hero.transform.position = dest;
 
-            cooldown = 0.8f;
-            linked.cooldown = 0.8f;
+            // 传送落点在目标门触发圈内：标记到达忽略，玩家离开后由 OnTriggerExit2D 清除
+            linked.arrivalIgnore = other;
+            linked.arrivalIgnoreUntil = Time.time + 30f;
+            cooldown = 0.45f;
+            linked.cooldown = 0.45f;
 
             var fx = ParticleFx.Instance;
             if (fx != null)

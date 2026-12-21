@@ -4,8 +4,9 @@ using UnityEngine;
 namespace LumenTrail
 {
     /// <summary>
-    /// 敌人对象池：被击败的苔甲虫 / 灯蛾不销毁，而是 SetActive(false) 后回收到这里；
-    /// 玩家受伤、在检查点重生时，EnemyPool.ReviveAll() 把池内敌人重新激活并重置状态（真正的复用，不是只藏起来）。
+    /// 敌人对象池：被击败的苔甲虫 / 灯蛾不销毁，而是 SetActive(false) 后回收到这里。
+    /// 正常玩法中：玩家受伤回检查点只移动玩家，不会调用 ReviveAll；被击败的敌人保持死亡，直到整关重开刷新场景。
+    /// ReviveAll() 仅保留为显式的“重置战斗”工具，不在 Respawn 路径自动调用。
     /// 池根节点属于当前场景，切关/回菜单时随场景销毁并自动清空引用。
     /// </summary>
     public static class EnemyPool
@@ -19,7 +20,8 @@ namespace LumenTrail
         static Transform root;
         static readonly List<Entry> idle = new List<Entry>();
 
-        public static int IdleCount { get { return idle.Count; } }
+        // 场景切换后旧 root 已销毁、idle 中的引用要等下一次 Release 才清理，这里先按 0 报告避免统计串关
+        public static int IdleCount { get { return root != null ? idle.Count : 0; } }
         public static int ReusedCount { get; private set; }
 
         static void EnsureRoot()

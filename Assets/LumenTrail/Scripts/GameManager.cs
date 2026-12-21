@@ -502,9 +502,7 @@ namespace LumenTrail
                 body.position = p.position;
             }
             hero.transform.position = p.position;
-
-            // 受伤后在检查点重生：把此前击败并回收的敌人从对象池复活复用
-            EnemyPool.ReviveAll();
+            // 注意：受伤回检查点只移动玩家，已经击败的敌人保持死亡，不在这里复活
         }
 
         // ---- 通关条件

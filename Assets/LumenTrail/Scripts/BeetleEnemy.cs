@@ -212,7 +212,7 @@ namespace LumenTrail
             if (GameManager.Instance != null) GameManager.Instance.OnEnemyDefeated();
             Sound.Play("stomp");
 
-            // 不销毁：回收进 EnemyPool，玩家受伤重生时复活复用（见 ReviveFromPool）
+            // 不销毁：回收进 EnemyPool；玩家受伤回检查点不会复活（整关重开才刷新敌人）
             EnemyPool.Release("beetle", gameObject);
         }
 

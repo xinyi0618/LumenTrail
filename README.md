@@ -117,7 +117,8 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 * `ObjectPool<T>`（`ObjectPool.cs`）：泛型组件池，支持预热、上限、Get/Release、Created/Active/Idle/Reused 统计
 * `DustSparkPool`（`DustSparkPool.cs`）：光屑拾取时的飞散小光点，预热 24 个、跨场景复用，飞完自动归还；`LumenDust` 收集时触发
 * `EnemyPool`（`EnemyPool.cs`）：被击败的苔甲虫/灯蛾不销毁，`SetActive(false)` 回收到当前场景的池；
-  玩家受伤被送回检查点时 `EnemyPool.ReviveAll()` 重新激活并 `ReviveFromPool()` 重置血量/位置/速度/减速状态，可再次击败并再次入池
+  **玩家受伤回检查点时不会复活已击败的敌人**（`GameManager.Respawn` 不调用 `ReviveAll`），敌人保持死亡直到整关重开刷新场景
+  （`ReviveAll()` / `ReviveFromPool()` 仅作为显式重置工具保留）
 * 原 `ParticleFx` 的自有粒子池继续使用（命中、尘土、光束、拖尾等）
 * 本游戏没有子弹/投射物系统，因此没有另造子弹；池化落地在光点、敌人与原有粒子
 
