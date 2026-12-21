@@ -29,6 +29,13 @@ namespace LumenTrail
         Text levelText;
         Text timeText;
 
+        // 第五关：熔岩位置提示（常驻，跑动时看不到熔岩也能知道它在哪）
+        GameObject lavaBox;
+        Text lavaText;
+        Image lavaFill;
+        RisingLava lavaHud;
+        bool lavaSearched;
+
         // 道具状态（画面左下）
         Text pickupText;
 
@@ -75,6 +82,7 @@ namespace LumenTrail
 
             BuildTopLeft();
             BuildTopRight();
+            BuildLavaHud();
             BuildCenter();
             BuildControls();
             BuildPause();
@@ -321,6 +329,97 @@ namespace LumenTrail
             coopBg = MakeHudBackplate(coopRt);
             coopText = UiKit.Label(coopRt, "", 18, new Color(1f, 0.88f, 0.55f), TextAnchor.MiddleLeft);
             UiKit.AddShadow(coopText, new Color(0f, 0f, 0f, 0.7f), 2f);
+        }
+
+        /// <summary>
+        /// 第五关熔岩水位 / 距离提示：固定在右上角关卡面板下方。
+        /// 镜头跟着玩家往上走时熔岩常常在屏幕下方之外，这条提示让玩家始终知道熔岩到哪里了。
+        /// </summary>
+        void BuildLavaHud()
+        {
+            var rt = UiKit.Rect(root, "LavaHud");
+            UiKit.Place(rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -162f), new Vector2(340f, 88f));
+            var bg = UiKit.Image(rt, new Color(0.12f, 0.05f, 0.04f, 0.90f));
+            bg.sprite = UiSkins.RoundedPanel;
+            bg.raycastTarget = false;
+
+            var stroke = UiKit.Rect(rt, "Stroke");
+            UiKit.Stretch(stroke);
+            var si = stroke.gameObject.AddComponent<Image>();
+            si.sprite = UiSkins.RoundedOutline;
+            si.type = Image.Type.Sliced;
+            si.color = new Color(1f, 0.45f, 0.2f, 0.55f);
+            si.raycastTarget = false;
+
+            var titleRt = UiKit.Rect(rt, "LavaTitle");
+            UiKit.Place(titleRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -8f), new Vector2(304f, 32f));
+            lavaText = UiKit.Label(titleRt, "", 20, new Color(1f, 0.62f, 0.25f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.AddShadow(lavaText, new Color(0f, 0f, 0f, 0.75f), 2f);
+
+            var barBg = UiKit.Rect(rt, "LavaBarBg");
+            UiKit.Place(barBg, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(18f, 12f), new Vector2(304f, 12f));
+            var barBgImg = UiKit.Image(barBg, new Color(0.22f, 0.14f, 0.1f, 1f));
+            barBgImg.raycastTarget = false;
+
+            var fill = UiKit.Rect(barBg, "Fill");
+            UiKit.Stretch(fill, 2, 2, 2, 2);
+            lavaFill = UiKit.Image(fill, new Color(1f, 0.48f, 0.14f, 1f), UiSkins.RoundedSolid);
+            lavaFill.type = Image.Type.Filled;
+            lavaFill.fillMethod = Image.FillMethod.Horizontal;
+            lavaFill.fillAmount = 0f;
+            lavaFill.raycastTarget = false;
+
+            lavaBox = rt.gameObject;
+            lavaBox.SetActive(false);
+        }
+
+        void RefreshLavaHud(GameManager gm)
+        {
+            if (lavaBox == null) return;
+
+            if (!lavaSearched)
+            {
+                lavaSearched = true;
+                lavaHud = FindObjectOfType<RisingLava>();
+            }
+
+            if (lavaHud == null || gm.hero == null || gm.IsLevelComplete || gm.IsGameOver)
+            {
+                if (lavaBox.activeSelf) lavaBox.SetActive(false);
+                return;
+            }
+            if (!lavaBox.activeSelf) lavaBox.SetActive(true);
+
+            var top = lavaHud.CurrentTopY;
+            var heroCol = gm.hero.GetComponent<Collider2D>();
+            var feet = heroCol != null ? heroCol.bounds.min.y : gm.hero.transform.position.y;
+            var dist = feet - top;
+            var stopped = top >= lavaHud.maxY - 0.01f;
+
+            string txt;
+            if (dist > 0.05f)
+                txt = "熔岩距你 " + dist.ToString("0.0") + " 格" + (stopped ? "（已到顶）" : "");
+            else
+                txt = stopped ? "熔岩已到顶 · 已在脚下！" : "熔岩已到脚下！";
+
+            var danger = dist <= 2f;
+            if (lavaText != null)
+            {
+                lavaText.text = txt;
+                if (danger)
+                {
+                    var pulse = 0.75f + Mathf.Sin(Time.unscaledTime * 10f) * 0.25f;
+                    lavaText.color = new Color(1f, Mathf.Lerp(0.25f, 0.58f, pulse), 0.2f, 1f);
+                }
+                else lavaText.color = new Color(1f, 0.62f, 0.25f, 1f);
+            }
+
+            if (lavaFill != null)
+            {
+                var span = Mathf.Max(0.01f, lavaHud.maxY - lavaHud.startY);
+                lavaFill.fillAmount = Mathf.Clamp01((top - lavaHud.startY) / span);
+                lavaFill.color = danger ? new Color(1f, 0.25f, 0.15f, 1f) : new Color(1f, 0.48f, 0.14f, 1f);
+            }
         }
 
         /// <summary>
@@ -809,6 +908,9 @@ namespace LumenTrail
 
             // 道具状态
             RefreshPickupStatus(gm);
+
+            // 第五关熔岩位置提示
+            RefreshLavaHud(gm);
 
             // 暂停
             if (pausePanel != null) pausePanel.SetActive(gm.IsPaused);

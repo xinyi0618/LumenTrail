@@ -83,7 +83,11 @@ namespace LumenTrail
 
             // 只有真正浸入才扣血
             var top = transform.position.y + col.size.y * 0.5f;
-            if (hero.transform.position.y > top) return;
+            // 改为「脚底碰到熔岩表面」即判定：用角色碰撞体的下边缘而不是身体中心
+            // （以前要角色中心低于熔岩面才扣血，视觉上大约要没入身体 1/3～1/2 才开始受伤）
+            var heroCol = c;
+            if (heroCol != null && heroCol.bounds.min.y > top + 0.03f) return;
+            if (heroCol == null && hero.transform.position.y > top) return;
 
             hero.ApplyKnockback(Random.Range(-4f, 4f), 12f);
             GameManager.Instance.DamageHero(damage, "被岩浆烫到");
