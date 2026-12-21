@@ -38,9 +38,18 @@ namespace LumenTrail
         int soloPressedId = -1;
         bool soloLatched;
         LavaGate lavaGate;
+        bool soloLockHeld;
 
         void Update()
         {
+            // 第五关同步锁在单人模式下单独处理：每「重新踩下」一次，熔岩暂停 8 秒。
+            // 不能套用其它机关的「离开后 5 秒宽限 + 只认上升沿」逻辑，否则暂停结束后快速再踩会被吞掉。
+            if (!GameManager.TwoPlayerMode && kind == CoopKind.SyncLock)
+            {
+                UpdateSoloSyncLock();
+                return;
+            }
+
             var active = false;
 
             if (!GameManager.TwoPlayerMode)
@@ -48,9 +57,9 @@ namespace LumenTrail
                 // ---- 单人模式：只要任意一块踏板被踩住就算通过
                 //      （本地 CoopNet 状态即可，不需要走两人同步）
                 var anyLocal = CheckAnyLocal() || soloPressedId >= 0;
-                // 单人模式：除了限时生效的第五关熔岩锁，其余机关踩过一次后就保持开启，
+                // 单人模式：第一至第四关机关踩过一次后就保持开启，
                 // 不要求孤身玩家一边踩踏板一边赶在 5 秒宽限内操作/穿过（双人模式不走这里）。
-                if (anyLocal && kind != CoopKind.SyncLock) soloLatched = true;
+                if (anyLocal) soloLatched = true;
                 active = anyLocal || soloLatched;
 
                 if (soloPressedId >= 0)
@@ -103,6 +112,37 @@ namespace LumenTrail
 
             soloPressedId = id;
             soloTimer = soloHoldTime;
+        }
+
+        /// <summary>
+        /// 第五关单人同步锁：以「实际站上踏板」的上升沿为一次触发。
+        /// 每次重新踩下都保证暂停 8 秒（不受单人 5 秒宽限、也不受其它机关的 latch 影响）；
+        /// 暂停进行中再次踩下不会叠加计时；暂停结束后需要先离开再重新踩下才会再次暂停。
+        /// </summary>
+        void UpdateSoloSyncLock()
+        {
+            if (lavaGate == null)
+            {
+                lavaGate = FindObjectOfType<LavaGate>();
+                if (lavaGate == null && lava != null) lavaGate = lava.GetComponent<LavaGate>();
+            }
+
+            var held = CheckAnyLocal();
+            activated = held;
+
+            if (held && !soloLockHeld && lavaGate != null)
+            {
+                // ignoreCooldown=true：单人没有第二个玩家帮忙拖住熔岩，重新踩下就应立刻生效
+                if (lavaGate.SetPaused(true, true))
+                {
+                    UnlockSeal();
+                    var fx = ParticleFx.Instance;
+                    if (fx != null) fx.Beam(transform.position, new Color(0.6f, 0.9f, 1f));
+                    Sound.Play("door");
+                }
+            }
+
+            soloLockHeld = held;
         }
 
         void Apply(bool on)

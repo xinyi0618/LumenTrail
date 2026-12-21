@@ -21,17 +21,22 @@ namespace LumenTrail
             if (lava != null) { baseRiseSpeed = lava.riseSpeed; hasBase = true; }
         }
 
-        public void SetPaused(bool wantPause)
+        /// <summary>
+        /// 请求暂停熔岩。返回是否真的开始了这次暂停。
+        /// ignoreCooldown 供单人同步锁使用：单人每次重新踩下都应能暂停 8 秒，不受双人冷却限制。
+        /// </summary>
+        public bool SetPaused(bool wantPause, bool ignoreCooldown = false)
         {
-            if (lava == null) return;
+            if (lava == null || !wantPause) return false;
 
-            if (wantPause)
-            {
-                if (cooldownRemaining > 0f || pauseRemaining > 0f) return;
-                pauseRemaining = pauseTime;
-                cooldownRemaining = pauseTime + cooldown;
-                lava.riseSpeed = 0f;
-            }
+            // 已经在暂停中：不叠加、不重置已有的 8 秒
+            if (pauseRemaining > 0f) return false;
+            if (!ignoreCooldown && cooldownRemaining > 0f) return false;
+
+            pauseRemaining = pauseTime;
+            cooldownRemaining = pauseTime + cooldown;
+            lava.riseSpeed = 0f;
+            return true;
         }
 
         void Update()
