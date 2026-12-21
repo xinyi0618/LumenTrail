@@ -110,8 +110,8 @@ namespace LumenTrail
         // 起点在地面下方，缓慢上涨，最终停在 y=3（低于大多数地面，只封住深坑）
         public static float LavaStartY(int levelIndex) { return -6f; }
 
-        /// <summary>每秒上升的世界单位数。0.10/秒：约 40 秒时熔岩顶面升到 y≈-2（开始进入镜头），约 90 秒升到上限。</summary>
-        public static float LavaRiseSpeed(int levelIndex) { return 0.10f; }
+        /// <summary>每秒上升的世界单位数。0.05/秒：顶点面升到镜头下沿约 42 秒，约 130 秒淹到地面，约 180 秒升到上限。</summary>
+        public static float LavaRiseSpeed(int levelIndex) { return 0.05f; }
 
         /// <summary>熔岩上限高度：停在 3，只淹没低洼区，不堵死主路。</summary>
         public static float LavaMaxY(int levelIndex) { return 3f; }
