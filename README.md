@@ -208,3 +208,6 @@ GitHub：https://github.com/xinyi0618/LumenTrail （`main` 分支，远程 `orig
   这样镜头跟随玩家向上、熔岩在画面下方之外时，也能随时知道熔岩到哪里。
 * 受伤判定改为 **脚底碰到熔岩面即掉血**：`RisingLava.OnTriggerStay2D` 用角色碰撞体的 `bounds.min.y`
   与熔岩顶面比较（原先用角色中心点，要没入身体约 1/3 才受伤）。
+* **渲染层级改为覆盖土地**：`ThemeBuilder.BuildLava` 里熔岩 `sortingOrder` 从 -2 提到 **3**。
+  地形/平台瓦片是 2，因此熔岩涨上来会盖住地面（之前被地形挡住，只能从空隙看到）；
+  尖刺 4、敌人 5、主角 6、道具 7 仍画在熔岩之上，被淹时角色与危险物仍看得清。

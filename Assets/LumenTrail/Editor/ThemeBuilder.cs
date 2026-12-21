@@ -231,7 +231,9 @@ namespace LumenTrail.EditorTools
 
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = ArtBaker.Load("particle");
-            sr.sortingOrder = -2;
+            // 熔岩要「淹没并覆盖」地面：排序在土地/平台瓦片（2）之上，
+            // 但低于尖刺（4）、敌人（5）、主角（6）、道具（7），所以被淹时角色仍看得清。
+            sr.sortingOrder = 3;
 
             var col = go.AddComponent<BoxCollider2D>();
             col.isTrigger = true;
