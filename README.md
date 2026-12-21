@@ -148,6 +148,16 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
   `FPS / 帧时间 / 最慢帧 / 内存已分配 / 保留 / 托管堆 / GC / 对象数 / 分辨率 / 是否开发版`
 * 每 0.5 秒（unscaled time）采样一次：`Profiler.GetTotalAllocatedMemoryLong()`、`GetTotalReservedMemoryLong()`、`GetMonoUsedSizeLong()`、`GC.CollectionCount(0)`、`FindObjectsOfType<GameObject>().Length`
 
+## 单人 / 双人模式区分与机关（2026-12-21 最终修复）
+
+* **模式入口严格区分**：`MainMenu.Launch(idx)`（关卡选择页“开始游戏”）固定进入单人；`MainMenu.LaunchLan(idx)`（联机页房主开始 / 客人收到开局）固定进入双人；回主菜单时也把遗留的 `TwoPlayerMode` 复位。单人入口会关闭残留联机房间，避免“玩过联机后点单人，却仍按双人条件判定”。
+* **单人机关（`CoopObjective` 的 `!TwoPlayerMode` 分支）**：任意一块踏板即可触发。第 1 关光桥、第 2 关踏板门、第 3 关升降台、第 4 关传送门踩过一次后 `soloLatched=true`，整关持续生效（不再受 5 秒宽限限制）；第 5 关同步锁保持限时：单人踩任意锁暂停熔岩 8 秒，不永久冻结。
+* **双人机关**：`CheckGroup()` 不变；第 2 关需两人同时踩踏板、第 3 关需一人踩住踏板供电、第 4 关需一人踩住开关另一人才能传、第 5 关需两人同时踩锁。`LaunchLan` 后提示恢复双人文字。
+* **提示随模式变化**：`CoopDef.soloHint` + `CoopSeal.CurrentHint`，单人 HUD 显示单人操作说明，不再显示“两人各踩一块”的要求。
+* **第四关传送门**：新增到达忽略 `arrivalIgnore`（真正离开落点门才清除，30 秒只作退出事件丢失保险）；冷却 0.45 秒；三对门都可反复、双向传送。
+* **第五关熔岩锁**：修复 `CoopObjective` 在 `RisingLava` 上找 `LavaGate` 永远为 null 的问题，改为查找实际的 `LavaGate` 组件，同步锁现在真的会暂停熔岩。
+* **掉命不复活敌人**：`GameManager.Respawn()` 不调用 `EnemyPool.ReviveAll()`，已击败的苔甲虫/灯蛾保持死亡；只有整关重开才刷新敌人（详见 `111/修复说明-传送门与敌人不复活.md`）。
+
 ## 编辑器菜单（Tools/LumenTrail）
 
 * 生成全部场景 — `LevelBuilder.BuildAll`（依次调用 ConfigBuilder、AudioMixerSetup、VisualFxSetup、AnimatorBuilder）

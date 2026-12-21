@@ -21,6 +21,22 @@ namespace LumenTrail
 
         public bool unlocked;
 
+        /// <summary>按当前单人或双人模式给出对应的操作说明。</summary>
+        public string CurrentHint
+        {
+            get
+            {
+                if (!GameManager.TwoPlayerMode)
+                {
+                    var gm = GameManager.Instance;
+                    var idx = gm != null ? gm.levelIndex : LevelCatalog.CurrentIndex;
+                    var def = LevelCatalog.CoopFor(idx);
+                    if (def != null && !string.IsNullOrEmpty(def.soloHint)) return def.soloHint;
+                }
+                return hint;
+            }
+        }
+
         public static bool IsUnlocked
         {
             get { return Instance != null && Instance.unlocked; }

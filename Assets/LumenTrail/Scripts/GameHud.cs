@@ -401,7 +401,7 @@ namespace LumenTrail
                 }
                 else
                 {
-                    coopText.text = "✦ 合作印记未点亮：" + CoopSeal.Instance.hint;
+                    coopText.text = "✦ 合作印记未点亮：" + CoopSeal.Instance.CurrentHint;
                     coopText.color = new Color(1f, 0.88f, 0.55f);
                 }
             }
@@ -758,7 +758,7 @@ namespace LumenTrail
                 }
                 else if (CoopSeal.Instance != null && !CoopSeal.Instance.unlocked)
                 {
-                    goalText.text = "目标：" + CoopSeal.Instance.hint;
+                    goalText.text = "目标：" + CoopSeal.Instance.CurrentHint;
                     goalText.color = new Color(1f, 0.88f, 0.55f);
                 }
                 else

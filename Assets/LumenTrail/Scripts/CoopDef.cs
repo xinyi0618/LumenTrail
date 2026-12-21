@@ -19,6 +19,8 @@ namespace LumenTrail
         public CoopKind kind;
         public string title = "";
         public string hint = "";
+        /// <summary>单人模式下显示的说明（机关对单人更宽松，不能把双人配合的要求套给单人）。</summary>
+        public string soloHint = "";
 
         /// <summary>踏板 / 石台位置（关卡坐标，x 为格子数，y 为格子高度）。</summary>
         public Vector2[] switchPos;

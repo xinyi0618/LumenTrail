@@ -545,7 +545,7 @@ namespace LumenTrail
             // 合作印记未点亮：本关的合作机关还没和队友一起完成
             if (CoopSeal.Instance != null && !CoopSeal.Instance.unlocked)
             {
-                Toast("还没点亮合作印记：" + CoopSeal.Instance.hint);
+                Toast("还没点亮合作印记：" + CoopSeal.Instance.CurrentHint);
                 Sound.Play("hurt");
                 return;
             }

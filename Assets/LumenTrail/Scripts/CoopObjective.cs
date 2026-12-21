@@ -36,7 +36,8 @@ namespace LumenTrail
         bool activated;
         float soloTimer;
         int soloPressedId = -1;
-        bool soloPortalLatched;
+        bool soloLatched;
+        LavaGate lavaGate;
 
         void Update()
         {
@@ -47,9 +48,10 @@ namespace LumenTrail
                 // ---- 单人模式：只要任意一块踏板被踩住就算通过
                 //      （本地 CoopNet 状态即可，不需要走两人同步）
                 var anyLocal = CheckAnyLocal() || soloPressedId >= 0;
-                // 第四关传送门：单人踩过一次开关后保持启用，之后可反复使用（不再受 5 秒宽限限制）
-                if (anyLocal && kind == CoopKind.SyncPortal) soloPortalLatched = true;
-                active = anyLocal || soloPortalLatched;
+                // 单人模式：除了限时生效的第五关熔岩锁，其余机关踩过一次后就保持开启，
+                // 不要求孤身玩家一边踩踏板一边赶在 5 秒宽限内操作/穿过（双人模式不走这里）。
+                if (anyLocal && kind != CoopKind.SyncLock) soloLatched = true;
+                active = anyLocal || soloLatched;
 
                 if (soloPressedId >= 0)
                 {
@@ -129,8 +131,10 @@ namespace LumenTrail
                 case CoopKind.SyncLock:
                     if (lava != null && on)
                     {
-                        var gate = lava.GetComponent<LavaGate>();
-                        if (gate != null) gate.SetPaused(true);
+                        // LavaGate 与 RisingLava 是两个不同的对象，必须查找真正的 LavaGate 组件
+                        if (lavaGate == null) lavaGate = FindObjectOfType<LavaGate>();
+                        if (lavaGate == null) lavaGate = lava.GetComponent<LavaGate>();
+                        if (lavaGate != null) lavaGate.SetPaused(true);
                     }
                     break;
             }

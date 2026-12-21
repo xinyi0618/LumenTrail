@@ -42,6 +42,8 @@ namespace LumenTrail
 
         void Start()
         {
+            // 回到主菜单时默认按单人处理；只有联机页的“开始双人游戏”/收到房主开局事件才会切到双人
+            GameManager.TwoPlayerMode = false;
             BuildAll();
             ApplyTab(Tab.Levels);
             EnsureMenuAudio();
@@ -105,12 +107,11 @@ namespace LumenTrail
                 {
                     idx = Mathf.Clamp(idx, 0, LevelCatalog.LevelCount - 1);
 
-                    GameManager.TwoPlayerMode = true;
                     selLevel = idx;
 
                     Debug.Log("[LAN] 收到开局通知，进入第 " + (idx + 1) + " 关");
                     ShowToast("房主开始了第 " + (idx + 1) + " 关");
-                    Launch(idx);
+                    LaunchLan(idx);
                 }
                 return;
             }
@@ -1148,11 +1149,10 @@ namespace LumenTrail
             // 通知客人进入同一关
             net.SendEvent("start:" + selLevel);
 
-            GameManager.TwoPlayerMode = true;
             CharacterCatalog.Player2Index = lanP2CharIndex;
 
             Sound.Play("goal");
-            Launch(selLevel);
+            LaunchLan(selLevel);
         }
 
         RawImage lanP2Preview;
@@ -1802,6 +1802,26 @@ namespace LumenTrail
 
         public static void Launch(int idx)
         {
+            LoadLevel(idx, false);
+        }
+
+        /// <summary>联机房主 / 收到房主开局通知时进入双人模式（与单人 Launch 严格区分）。</summary>
+        public static void LaunchLan(int idx)
+        {
+            LoadLevel(idx, true);
+        }
+
+        static void LoadLevel(int idx, bool coop)
+        {
+            // 单人/双人必须显式设定，不能沿用上一次联机遗留的静态状态
+            GameManager.TwoPlayerMode = coop;
+            if (!coop)
+            {
+                // 从“关卡选择”页开单人时，顺手关闭残留的联机房间，避免旧连接继续干扰单人关卡
+                var net = LanNetwork.Instance;
+                if (net != null) net.Shutdown();
+            }
+
             LevelCatalog.CurrentIndex = idx;
             var scene = "LumenTrail_Level0" + (idx + 1);
             if (Application.CanStreamedLevelBeLoaded(scene)) SceneFlow.Load(scene);

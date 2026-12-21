@@ -96,6 +96,7 @@ namespace LumenTrail
                         kind = CoopKind.Resonance,
                         title = "共鸣石台",
                         hint = "两人各站一块共鸣石台，让光桥浮现",
+                        soloHint = "单人：踩任意一块共鸣石台，光桥会保持浮现",
                         switchPos = new[]
                         {
                             new Vector2(16f, 0.5f), new Vector2(20f, 0.5f)
@@ -114,6 +115,7 @@ namespace LumenTrail
                         kind = CoopKind.PlateDoor,
                         title = "双人踏板门",
                         hint = "两人各踩一块踏板，打开前面的门",
+                        soloHint = "单人：踩任意一块踏板，门会保持开启",
                         switchPos = new[]
                         {
                             new Vector2(26f, 0.5f), new Vector2(29f, 0.5f)
@@ -131,6 +133,7 @@ namespace LumenTrail
                         kind = CoopKind.Lift,
                         title = "合作升降台",
                         hint = "一人踩住踏板，另一人乘升降台上去",
+                        soloHint = "单人：踩一下踏板启动升降台，升降台会持续运行",
                         switchPos = new[]
                         {
                             new Vector2(40f, 0.5f)
@@ -149,6 +152,7 @@ namespace LumenTrail
                         kind = CoopKind.SyncPortal,
                         title = "传送闸",
                         hint = "一人踩住开关，另一人才能使用传送门",
+                        soloHint = "单人：踩一下开关启动传送门，之后可反复使用",
                         switchPos = new[]
                         {
                             new Vector2(52f, 0.5f)
@@ -166,6 +170,7 @@ namespace LumenTrail
                         kind = CoopKind.SyncLock,
                         title = "同步锁",
                         hint = "两人同时踩住同步锁，让熔岩暂停",
+                        soloHint = "单人：踩任意一块同步锁，熔岩会暂停 8 秒",
                         switchPos = new[]
                         {
                             new Vector2(50f, 0.5f), new Vector2(52f, 0.5f)
