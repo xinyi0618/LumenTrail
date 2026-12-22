@@ -1,4 +1,4 @@
--- LumenTrail · Supabase cloud account/save schema (v1)
+-- LumenTrail · Supabase cloud account/save schema (v2: usernames min 3 chars)
 -- Project: jxj2  (https://ejuxwntekhnrybtxhkti.supabase.co)
 -- Paste this ENTIRE file into Supabase Dashboard -> SQL Editor -> New query -> Run.
 -- It is idempotent. Only creates lt_* objects; it does not touch existing tables.
@@ -57,14 +57,14 @@ declare
     v_token text;
     v_created bigint;
 begin
-    if char_length(v_user) < 2 or char_length(v_user) > 16 or position('|' in v_user) > 0 then
-        return jsonb_build_object('ok', false, 'error', '用户名需为 2-16 个字符且不能包含 |', 'code', 'invalid_user');
+    if char_length(v_user) < 3 or char_length(v_user) > 16 or position('|' in v_user) > 0 then
+        return jsonb_build_object('ok', false, 'error', '用户名需为 3-16 个字符且不能包含 |', 'code', 'invalid_user');
     end if;
     if p_secret is null or char_length(p_secret) < 32 then
         return jsonb_build_object('ok', false, 'error', '密码校验值无效', 'code', 'invalid_pass');
     end if;
     if exists (select 1 from public.lt_accounts where username = v_user) then
-        return jsonb_build_object('ok', false, 'error', '该用户名已在共享服务器存在', 'code', 'user_exists');
+        return jsonb_build_object('ok', false, 'error', '该账号已被注册，请直接登录或更换用户名', 'code', 'user_exists');
     end if;
 
     v_salt := encode(extensions.gen_random_bytes(16), 'hex');
