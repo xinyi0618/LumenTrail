@@ -212,11 +212,18 @@ namespace LumenTrail
         {
             Character = def ?? CharacterCatalog.Current;
 
-            // 局内提灯光晕跟随角色光色：阿跃蓝、阿闪红、阿翔绿、阿萤暖黄（保留原光晕透明度）。
+            // 局内提灯光晕跟随角色光色：阿跃蓝、阿闪红、阿翔绿；阿萤保留原先的暖金光晕，不改。
             if (aura != null)
             {
-                var lc = Character.lampLight;
-                aura.color = new Color(lc.r / 255f, lc.g / 255f, lc.b / 255f, aura.color.a);
+                if (Character.id == "aying")
+                {
+                    aura.color = new Color(1f, 0.85f, 0.48f, aura.color.a);
+                }
+                else
+                {
+                    var lc = Character.lampLight;
+                    aura.color = new Color(lc.r / 255f, lc.g / 255f, lc.b / 255f, aura.color.a);
+                }
             }
 
             var t = GameTuning.Current;
