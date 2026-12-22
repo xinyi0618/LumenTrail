@@ -1012,7 +1012,7 @@ namespace LumenTrail.EditorTools
         // ---------------------------------------------------------- 守塔首领
 
         /// <summary>
-        /// 每关灯塔前的守塔首领：地图主题造型、3 次踩踏击败；站在关卡数据给定的平整落脚面。
+        /// 每关灯塔前的守塔首领：地图主题造型、5 次踩踏击败；站在关卡数据给定的平整落脚面。
         /// 首领会随场景重建，不进入普通敌人的对象池（整关重开刷新，检查点复活不重置踩踏进度）。
         /// </summary>
         static void BuildBoss(Transform parent, LevelDef lv, int levelIndex)
@@ -1066,7 +1066,8 @@ namespace LumenTrail.EditorTools
             // 各首领巡逻中心范围（相对 OriginX 的关卡格坐标），已按碰撞体半宽避开地刺、门与灯塔。
             var patrolMin = new[] { 63.00f, 75.20f, 48.45f, 85.70f, 94.50f };
             var patrolMax = new[] { 66.00f, 78.60f, 49.95f, 87.40f, 96.45f };
-            var intervals = new[] { 2.90f, 2.45f, 3.00f, 2.55f, 2.90f };
+            // 更快出招节奏：一次施法结束后约 1.1~1.35 秒就开始下一次蓄力。
+            var intervals = new[] { 1.25f, 1.10f, 1.35f, 1.15f, 1.25f };
             boss.moveMinX = LevelCatalog.OriginX + patrolMin[Mathf.Clamp(levelIndex, 0, 4)];
             boss.moveMaxX = LevelCatalog.OriginX + patrolMax[Mathf.Clamp(levelIndex, 0, 4)];
             boss.attackInterval = intervals[Mathf.Clamp(levelIndex, 0, 4)];

@@ -139,7 +139,7 @@ namespace LumenTrail
             StompReceiver.LastStompTime = Time.time;
 
             var fx = ParticleFx.Instance;
-            // 守塔首领：每次踩踏只扣 1 点（共 3 点），不能用普通敌人的“一脚秒杀”
+            // 守塔首领：每次踩踏只扣 1 点（共 5 点），不能用普通敌人的“一脚秒杀”
             var boss = GetComponent<BossEnemy>();
             if (boss != null)
             {

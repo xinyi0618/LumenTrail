@@ -568,7 +568,7 @@ namespace LumenTrail
                 return;
             }
 
-            // 每关守塔首领：必须从上方踩满 3 下才能击败；没倒之前灯塔不接受点亮
+            // 每关守塔首领：必须从上方踩满 5 下才能击败；没倒之前灯塔不接受点亮
             var boss = LevelBoss;
             if (boss != null && !boss.IsDefeated)
             {

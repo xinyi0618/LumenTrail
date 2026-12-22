@@ -17,7 +17,7 @@ namespace LumenTrail
 
     public static class BossCatalog
     {
-        public const int HitsToDefeat = 3;
+        public const int HitsToDefeat = 5;
 
         static readonly BossInfo[] Infos =
         {
@@ -35,7 +35,7 @@ namespace LumenTrail
     }
 
     /// <summary>
-    /// 每关终点的守塔首领：从上方踩踏 3 下才会被打倒；侧面碰到会受伤。
+    /// 每关终点的守塔首领：从上方踩踏 5 下才会被打倒；侧面碰到会受伤。
     /// 不进入对象池，不随普通敌人复活；玩家在检查点复活时，已造成的踩踏进度保留。
     /// 未击败前 GameManager.ReachGoal 会拒绝通关。
     /// </summary>
@@ -51,8 +51,8 @@ namespace LumenTrail
         public float moveMinX;
         public float moveMaxX;
         public float attackInterval = 2.8f;
-        public int maxStomps = 3;
-        public int remainingStomps = 3;
+        public int maxStomps = 5;
+        public int remainingStomps = 5;
 
         public bool IsDefeated { get; private set; }
         public int RemainingStomps { get { return remainingStomps; } }
@@ -106,7 +106,7 @@ namespace LumenTrail
             }
             hitFxKey = BossCatalog.Get(themeIndex).hitFxKey;
             remainingStomps = maxStomps;
-            attackTimer = 1.7f + themeIndex * 0.14f;
+            attackTimer = 1.15f + themeIndex * 0.10f;
             BuildTag();
             UpdatePips();
         }
@@ -188,8 +188,11 @@ namespace LumenTrail
             }
 
             if (gm == null || gm.hero == null || gm.IsGameOver || gm.IsLevelComplete || casting) return;
-            var dist = Vector2.Distance(transform.position, gm.hero.transform.position);
-            if (dist < 13f)
+            // 锁定只看横向是否进入场地范围；玩家站在更高的台阶/平台上（纵向差几格甚至十几格）
+            // 仍然会出招并按其真实高度瞄准，不能再靠高低差安全站桩。
+            var dx = Mathf.Abs(gm.hero.transform.position.x - transform.position.x);
+            var dy = Mathf.Abs(gm.hero.transform.position.y - transform.position.y);
+            if (dx < 13f && dy < 30f)
             {
                 attackTimer -= Time.deltaTime;
                 if (attackTimer <= 0f)
@@ -270,12 +273,24 @@ namespace LumenTrail
             if (!AliveForAttack(gm) || IsDefeated) yield break;
             var dir = gm.hero.transform.position.x >= transform.position.x ? 1 : -1;
             var origin = (Vector2)transform.position + new Vector2(dir * 0.95f, 0.28f);
-            BossProjectile.SpawnSpore(origin + new Vector2(0f, 0.05f), new Vector2(dir * 3.0f, 6.0f));
-            BossProjectile.SpawnSpore(origin + new Vector2(0f, 0.24f), new Vector2(dir * 4.2f, 5.4f));
-            BossProjectile.SpawnSpore(origin + new Vector2(0f, -0.08f), new Vector2(dir * 3.5f, 4.6f));
+            // 三发孢子都按玩家当前所在高度（台阶/平台也算）求解抛物线；
+            // 不再固定低抛，所以站在高台上也会被锁定。
+            var hc = gm.hero.GetComponent<Collider2D>();
+            var target = (Vector2)(hc != null ? hc.bounds.center : gm.hero.transform.position);
+            const float g = 18f;
+            for (var i = 0; i < 3; i++)
+            {
+                var fan = i - 1;
+                var tx = target.x + fan * 0.58f;
+                var ty = target.y + Mathf.Abs(fan) * 0.12f;
+                var T = Mathf.Clamp(Mathf.Abs(tx - origin.x) / 4.4f, 0.58f, 1.15f) + i * 0.055f;
+                var vx = (tx - origin.x) / T;
+                var vy = (ty - origin.y + 0.5f * g * T * T) / T;
+                BossProjectile.SpawnSpore(origin + new Vector2(0f, 0.05f * fan), new Vector2(vx, vy));
+            }
         }
 
-        // ---- 风廊：横掠风刃（振翼蓄风 + 贴地/半空一记高速新月风刃）
+        // ---- 风廊：横掠风刃（振翼蓄风 + 在玩家所在高度放出高速新月风刃，台阶上也够得到）
         IEnumerator AttackWind()
         {
             var gm = GameManager.Instance;
@@ -290,9 +305,9 @@ namespace LumenTrail
                 new Vector2(0.35f, 0.35f), new Vector2(0.85f, 0.75f), 0.45f, new Color(0.72f, 1f, 0.98f, 0.85f), 0f, 0f, 1f);
             yield return new WaitForSeconds(0.55f);
             if (!AliveForAttack(gm) || IsDefeated) yield break;
-            float floorY = col != null ? col.bounds.min.y : transform.position.y - 0.8f;
-            var origin = new Vector2(transform.position.x + dir * 1.0f,
-                Mathf.Clamp(gm.hero.transform.position.y, floorY + 0.65f, floorY + 1.25f));
+            var hc = gm.hero.GetComponent<Collider2D>();
+            var targetY = hc != null ? hc.bounds.center.y : gm.hero.transform.position.y;
+            var origin = new Vector2(transform.position.x + dir * 1.0f, targetY);
             BossProjectile.SpawnWindBlade(origin, dir);
         }
 
@@ -331,7 +346,7 @@ namespace LumenTrail
                 BossProjectile.SpawnStarBolt(new Vector2(t.x, t.y + 8f), t.y);
         }
 
-        // ---- 裂缝：地脉晶簇（快速潜行 + 朝玩家脚下一路刺出的晶柱波）
+        // ---- 裂缝：地脉晶簇（快速潜行 + 在玩家脚下所在台阶/平台上一路刺出的晶柱波）
         IEnumerator AttackCrystal()
         {
             var gm = GameManager.Instance;
@@ -343,20 +358,24 @@ namespace LumenTrail
             yield return new WaitForSeconds(0.45f);
             if (!AliveForAttack(gm) || IsDefeated) yield break;
             var dir = gm.hero.transform.position.x >= transform.position.x ? 1 : -1;
-            var startX = transform.position.x + dir * 0.95f;
+            var hx = gm.hero.transform.position.x;
+            // 从玩家脚边前方两格起，依次扫过玩家所在位置；用足够高的射线起点，
+            // 这样玩家站在台阶/高台上时，晶柱也会从那一层地面刺出，而不是只在下层放空。
+            var startX = hx - dir * 2f * 1.10f;
+            var fromY = Mathf.Max(gm.hero.transform.position.y, transform.position.y) + 2f;
             var baseX = LevelCatalog.OriginX;
             var len = LevelCatalog.All()[Mathf.Clamp(themeIndex, 0, 4)].length;
-            for (var i = 0; i < 6; i++)
+            for (var i = 0; i < 7; i++)
             {
-                var x = startX + dir * i * 1.12f;
-                if (x < baseX + 1.2f || x > baseX + len - 1.5f) break;
+                var x = startX + dir * i * 1.10f;
+                if (x < baseX + 1.2f || x > baseX + len - 1.5f) continue;
                 float gy;
-                if (BossFx.TryGroundY(x, transform.position.y + 1.6f, 18f, out gy))
+                if (BossFx.TryGroundY(x, fromY, 32f, out gy))
                 {
                     BossProjectile.SpawnCrystalSpire(new Vector2(x, gy));
                     BossFx.Spawn("ring", new Vector3(x, gy + 0.05f), new Vector2(0.2f, 0.12f), new Vector2(0.85f, 0.45f), 0.25f, new Color(0.35f, 1f, 0.88f, 0.75f), 0f, 0f, 1f);
                 }
-                yield return new WaitForSeconds(0.10f);
+                yield return new WaitForSeconds(0.09f);
                 if (IsDefeated) yield break;
             }
         }
