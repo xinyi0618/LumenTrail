@@ -1413,8 +1413,13 @@ namespace LumenTrail
 
             toggle.targetGraphic = togBg;
             toggle.graphic = checkImg;
-            toggle.isOn = SaveStore.GetGlobalInt("LumenTrail.Fullscreen", 1) == 1;
-            toggle.onValueChanged.AddListener(v => Screen.fullScreen = v);
+            toggle.isOn = ScreenSettings.SavedFullscreen;
+            toggle.onValueChanged.AddListener(v =>
+            {
+                ScreenSettings.SetFullscreen(v);
+                ShowToast(v ? "已切换为全屏" : "已切换为窗口模式");
+                Sound.Play("ui");
+            });
 
             var svRt = UiKit.Rect(box, "Save");
             UiKit.Place(svRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-250f, 36f), new Vector2(220f, 54f));
@@ -1465,7 +1470,7 @@ namespace LumenTrail
             kbBtn.onClick.AddListener(OpenKeysPanel);
 
             // ---- 分辨率下拉框（Dropdown 控件）
-            BuildResolutionDropdown(box);
+            BuildResolutionDropdown(box, toggle);
 
             // ---- 新手教学引导开关（默认开；关闭后第一关不再显示教学气泡与箭头）
             var tutLabelRt = UiKit.Rect(box, "TutorialLabel");
@@ -1738,7 +1743,7 @@ namespace LumenTrail
         }
 
         /// <summary>分辨率选择下拉框（UGUI Dropdown）。</summary>
-        void BuildResolutionDropdown(RectTransform box)
+        void BuildResolutionDropdown(RectTransform box, Toggle fullscreenToggle)
         {
             var lbl = UiKit.Rect(box, "ResLabel");
             UiKit.Place(lbl, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -380f), new Vector2(300f, 32f));
@@ -1833,27 +1838,17 @@ namespace LumenTrail
             };
             dd.options = options;
 
-            var idx = SaveStore.GetGlobalInt("LumenTrail.ResIdx", 0);
+            var idx = ScreenSettings.SavedIndex;
             dd.value = Mathf.Clamp(idx, 0, options.Count - 1);
             dd.RefreshShownValue();
 
             dd.onValueChanged.AddListener(v =>
             {
-                SaveStore.SetGlobalInt("LumenTrail.ResIdx", v);
-
-                int w = 1920, h = 1080;
-                switch (v)
-                {
-                    case 1: w = 1600; h = 900; break;
-                    case 2: w = 1280; h = 720; break;
-                    case 3: w = 2560; h = 1440; break;
-                }
-
-                // 仅窗口模式生效，全屏时由系统决定
-                if (!Screen.fullScreen)
-                    Screen.SetResolution(w, h, false);
-
-                ShowToast("分辨率已设为 " + w + " × " + h);
+                var wasFull = fullscreenToggle != null && fullscreenToggle.isOn;
+                ScreenSettings.ChooseResolution(v);   // 保存并立即应用；选窗口分辨率会切到窗口模式
+                if (fullscreenToggle != null) fullscreenToggle.SetIsOnWithoutNotify(false);
+                ShowToast("分辨率已设为 " + ScreenSettings.Widths[v] + " × " + ScreenSettings.Heights[v] +
+                          (wasFull ? "（已切为窗口模式）" : ""));
                 Sound.Play("ui");
             });
 
