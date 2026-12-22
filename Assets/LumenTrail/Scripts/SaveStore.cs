@@ -79,6 +79,10 @@ namespace LumenTrail
             loaded = true;
             data = null;
             var path = FilePath;
+            // 程序名从 111 改为「跃光小径」后，Windows 的 persistentDataPath 也会换目录。
+            // 首次启动新版本且新目录还没有存档时，把旧目录的存档整体复制过来，进度/设置不丢（旧文件保留）。
+            if (string.IsNullOrEmpty(OverridePathForTests) && !File.Exists(path) && !File.Exists(path + BackupSuffix))
+                TryMigrateFromOldProductFolder(path);
 
             if (File.Exists(path))
             {
@@ -137,6 +141,27 @@ namespace LumenTrail
             }
 
             Normalize(data);
+        }
+
+        static void TryMigrateFromOldProductFolder(string newPath)
+        {
+            try
+            {
+                var productDir = Path.GetDirectoryName(Application.persistentDataPath);
+                if (string.IsNullOrEmpty(productDir)) return;
+                var oldPath = Path.Combine(productDir, "111", "LumenTrail", "save.json");
+                if (!File.Exists(oldPath) && !File.Exists(oldPath + BackupSuffix)) return;
+
+                var newDir = Path.GetDirectoryName(newPath);
+                if (!string.IsNullOrEmpty(newDir)) Directory.CreateDirectory(newDir);
+                if (File.Exists(oldPath)) File.Copy(oldPath, newPath, true);
+                if (File.Exists(oldPath + BackupSuffix)) File.Copy(oldPath + BackupSuffix, newPath + BackupSuffix, true);
+                Debug.Log("[SaveStore] 已将旧存档目录 111 迁移到 " + newPath);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[SaveStore] 旧存档目录 111 迁移失败：" + e.Message);
+            }
         }
 
         static void Normalize(SaveData d)

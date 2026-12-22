@@ -88,6 +88,7 @@ MonoBehaviour:
     hasKeyDoor: 0
     doorPos: {x: 0, y: 0}
     goal: {x: 68, y: 0}
+    bossPos: {x: 65, y: 0.5}
     camMinX: 10
     camMaxX: 60
     camMinY: 3
@@ -120,7 +121,7 @@ MonoBehaviour:
     - {x: 43, y: 2, z: 1.8}
     - {x: 55, y: 2, z: 2}
     - {x: 68, y: 2, z: 1.5}
-    - {x: 77, y: 1.5, z: 1.5}
+    - {x: 71, y: 1.5, z: 1.5}
     moths:
     - {x: 7, y: 9, z: 0}
     - {x: 16, y: 10, z: 0}
@@ -137,7 +138,7 @@ MonoBehaviour:
     - {x: 45, y: 3, z: 0}
     - {x: 56, y: 5, z: 0}
     - {x: 67, y: 2, z: 0}
-    - {x: 78, y: 4, z: 0}
+    - {x: 79, y: 4, z: 0}
     dust:
     - {x: 13.5, y: 8.2}
     - {x: 19, y: 5.2}
@@ -194,6 +195,7 @@ MonoBehaviour:
     hasKeyDoor: 1
     doorPos: {x: 74, y: 4}
     goal: {x: 81, y: 0}
+    bossPos: {x: 77, y: 4.5}
     camMinX: 10
     camMaxX: 72
     camMinY: 3
@@ -219,7 +221,7 @@ MonoBehaviour:
     - {x: 50, y: 12, z: 2}
     - {x: 53, y: 18, z: 2}
     - {x: 51, y: 21, z: 2}
-    - {x: 50, y: 24, z: 3}
+    - {x: 48, y: 24, z: 5}
     - {x: 64, y: 14, z: 3}
     - {x: 70, y: 20, z: 3}
     thinPlatforms:
@@ -300,6 +302,7 @@ MonoBehaviour:
     hasKeyDoor: 0
     doorPos: {x: 0, y: 0}
     goal: {x: 52, y: 25.2}
+    bossPos: {x: 49.3, y: 24.5}
     camMinX: 10
     camMaxX: 64
     camMinY: 3
@@ -329,7 +332,7 @@ MonoBehaviour:
     - {x: 48, y: 4, z: 1.8}
     - {x: 62, y: 2, z: 2}
     - {x: 76, y: 5, z: 1.5}
-    - {x: 88, y: 3, z: 1.2}
+    - {x: 83.5, y: 1, z: 1.2}
     moths:
     - {x: 8, y: 8, z: 0}
     - {x: 21, y: 10, z: 0}
@@ -385,6 +388,7 @@ MonoBehaviour:
     hasKeyDoor: 1
     doorPos: {x: 89, y: 3}
     goal: {x: 90, y: 0}
+    bossPos: {x: 87.5, y: 3.5}
     camMinX: 10
     camMaxX: 78
     camMinY: 3
@@ -422,7 +426,7 @@ MonoBehaviour:
     - {x: 65, y: 3, z: 1.5}
     - {x: 74, y: 7, z: 0.5}
     - {x: 85, y: 4, z: 1.5}
-    - {x: 95, y: 6, z: 1.2}
+    - {x: 92.5, y: 1, z: 1.2}
     moths:
     - {x: 8, y: 8, z: 0}
     - {x: 12, y: 11, z: 0}
@@ -451,7 +455,7 @@ MonoBehaviour:
     - {x: 76, y: 4, z: 0}
     - {x: 83, y: 4, z: 0}
     - {x: 88, y: 6, z: 0}
-    - {x: 96, y: 6, z: 0}
+    - {x: 80, y: 0, z: 0}
     dust:
     - {x: 12, y: 10.2}
     - {x: 21, y: 12.2}
@@ -506,6 +510,7 @@ MonoBehaviour:
     hasKeyDoor: 1
     doorPos: {x: 98, y: 5}
     goal: {x: 99, y: 0}
+    bossPos: {x: 95.5, y: 6.5}
     camMinX: 10
     camMaxX: 86
     camMinY: 3

@@ -43,6 +43,8 @@ namespace LumenTrail
         public bool hasKeyDoor;
         public Vector2 doorPos;
         public Vector2 goal;
+        [Tooltip("守塔首领位置：x=关卡格坐标，y=站立表面世界高度（俯视脚底）")]
+        public Vector2 bossPos;
         public float camMinX, camMaxX;
         public float camMinY = 3f, camMaxY = 12f;
 
@@ -307,6 +309,7 @@ namespace LumenTrail
             l.plates = new Vector2[0];
             l.hasKeyDoor = false;
             l.goal = new Vector2(68f, 0f);
+            l.bossPos = new Vector2(65f, 0.5f);
             l.camMinX = 10f; l.camMaxX = 60f;
             l.coopPlates = new Vector2[0];
             l.camMinY = 3f; l.camMaxY = 14f;
@@ -349,7 +352,7 @@ namespace LumenTrail
             {
                 new Vector3(13f, 2f, 1.6f), new Vector3(20f, 2f, 1.5f),
                 new Vector3(31f, 2f, 2f), new Vector3(43f, 2f, 1.8f),
-                new Vector3(55f, 2f, 2f), new Vector3(68f, 2f, 1.5f), new Vector3(77f, 1.5f, 1.5f)
+                new Vector3(55f, 2f, 2f), new Vector3(68f, 2f, 1.5f), new Vector3(71f, 1.5f, 1.5f)
             };
 
             l.moths = new[]
@@ -363,7 +366,7 @@ namespace LumenTrail
             {
                 new Vector3(11f, 0f, 0f), new Vector3(14f, 2f, 0f), new Vector3(25f, 4f, 0f),
                 new Vector3(32f, 1f, 0f), new Vector3(45f, 3f, 0f), new Vector3(56f, 5f, 0f),
-                new Vector3(67f, 2f, 0f), new Vector3(78f, 4f, 0f)
+                new Vector3(67f, 2f, 0f), new Vector3(79f, 4f, 0f)
             };
 
             l.dust = new[]
@@ -411,6 +414,8 @@ namespace LumenTrail
             l.keyPos = new Vector2(66f, 8.2f);
             l.doorPos = new Vector2(74f, 4f);
             l.goal = new Vector2(81f, 0f);
+            // 守塔首领站在通往灯塔的高台（76~79 格）；原甲虫/地刺让出战斗位
+            l.bossPos = new Vector2(77f, 4.5f);
             l.camMinX = 10f; l.camMaxX = 72f;
             // 双人协作：两块踏板，两人各站一块才能开启通往终点的门
             l.coopPlates = new[]
@@ -460,7 +465,8 @@ namespace LumenTrail
                 // 而阿跃二段跳最大只升 6.13，几乎跳不上去 —— 这就是「第三关最高点很难跳」。
                 // 加一级中间平台，两跳各升 3 格。
                 new Vector3Int(51, 21, 2),
-                new Vector3Int(50, 24, 3),
+                // 守塔首领竞技台：顶平台向左加宽 2 格（48~52），保留原三格上的灯芯/光屑
+                new Vector3Int(48, 24, 5),
                 new Vector3Int(64, 14, 3),
                 new Vector3Int(70, 20, 3)
             };
@@ -537,6 +543,7 @@ namespace LumenTrail
 
             // 灯塔在塔顶
             l.goal = new Vector2(52f, 25.2f);
+            l.bossPos = new Vector2(49.3f, 24.5f);
             l.camMinX = 10f; l.camMaxX = 64f;
             l.coopPlates = new Vector2[0];
             l.camMinY = 3f; l.camMaxY = 34f;
@@ -580,7 +587,7 @@ namespace LumenTrail
             {
                 new Vector3(14f, 4f, 0.9f), new Vector3(20f, 3f, 2f),
                 new Vector3(34f, 1f, 1.5f), new Vector3(48f, 4f, 1.8f),
-                new Vector3(62f, 2f, 2f), new Vector3(76f, 5f, 1.5f), new Vector3(88f, 3f, 1.2f)
+                new Vector3(62f, 2f, 2f), new Vector3(76f, 5f, 1.5f), new Vector3(83.5f, 1f, 1.2f)
             };
 
             l.moths = new[]
@@ -633,6 +640,8 @@ namespace LumenTrail
             l.keyPos = new Vector2(80f, 10.2f);
             l.doorPos = new Vector2(89f, 3f);
             l.goal = new Vector2(90f, 0f);
+            // 守塔首领站在门前高台（86~89 格），守住钥匙门与下方灯塔
+            l.bossPos = new Vector2(87.5f, 3.5f);
             l.camMinX = 10f; l.camMaxX = 78f;
             l.coopPlates = new Vector2[0];
             l.camMinY = 3f; l.camMaxY = 16f;
@@ -687,7 +696,7 @@ namespace LumenTrail
                 // (75,7) 原本巡逻 73.4~76.6，与 (76,6) 上升的载人台阶重叠，同样会被托上天；
                 // 收到 73.6~74.6，避开台阶左缘 75.05
                 new Vector3(74f, 7f, 0.5f),
-                new Vector3(85f, 4f, 1.5f), new Vector3(95f, 6f, 1.2f)
+                new Vector3(85f, 4f, 1.5f), new Vector3(92.5f, 1f, 1.2f)
             };
 
             l.moths = new[]
@@ -704,7 +713,7 @@ namespace LumenTrail
                 new Vector3(38f, 5f, 0f), new Vector3(41f, 2f, 0f), new Vector3(48f, 2f, 0f),
                 new Vector3(53f, 6f, 0f), new Vector3(58f, 3f, 0f), new Vector3(63f, 3f, 0f),
                 new Vector3(70f, 7f, 0f), new Vector3(76f, 4f, 0f), new Vector3(83f, 4f, 0f),
-                new Vector3(88f, 6f, 0f), new Vector3(96f, 6f, 0f)
+                new Vector3(88f, 6f, 0f), new Vector3(80f, 0f, 0f)
             };
 
             l.dust = new[]
@@ -749,6 +758,8 @@ namespace LumenTrail
             l.keyPos = new Vector2(94f, 11.2f);
             l.doorPos = new Vector2(98f, 5f);
             l.goal = new Vector2(99f, 0f);
+            // 守塔首领站在最终熔岩高台（94~97 格），守住通往下方灯塔的断崖
+            l.bossPos = new Vector2(95.5f, 6.5f);
             l.camMinX = 10f; l.camMaxX = 86f;
             l.coopPlates = new Vector2[0];
             l.camMinY = 3f; l.camMaxY = 22f;

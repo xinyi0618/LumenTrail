@@ -7,7 +7,7 @@ namespace LumenTrail
     /// 《跃光小径》程序化像素美术。
     /// 32px 高分辨率，暮色森林/灯塔主题调色板，全部贴图 Point 过滤。
     /// </summary>
-    public static class PixelArt
+    public static partial class PixelArt
     {
         public const int PPU = 32;
 
@@ -58,6 +58,7 @@ namespace LumenTrail
                     // 敌人
                     "beetle_0", "beetle_1", "beetle_2", "beetle_3",
                     "moth_0", "moth_1", "moth_2", "moth_3",
+                    "boss_moss", "boss_wind", "boss_star", "boss_rift", "boss_magma",
 
                     // 场景装饰
                     "cloud_0", "cloud_1", "tree_0", "tree_1", "bush",
@@ -217,6 +218,7 @@ namespace LumenTrail
                     case "dustcloud": w = h = 16; px = DustCloud(); break;
 
                     default:
+                        if (TryBossPixels(key, out w, out h, out px)) break;
                         Debug.LogWarning("[LumenTrail] 未定义贴图：" + key);
                         return null;
                 }

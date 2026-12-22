@@ -62,6 +62,7 @@ namespace LumenTrail.EditorTools
 
             BuildCollect(collect, lv, plannedSpikes);
             BuildEnemies(enemies, lv, idx);
+            BuildBoss(enemies, lv, idx);
             BuildHazards(hazards, lv, plannedSpikes);
             BuildMechanisms(mech, lv);
 
@@ -1006,6 +1007,65 @@ namespace LumenTrail.EditorTools
                 mAnim.applyRootMotion = false;
                 mAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
+        }
+
+        // ---------------------------------------------------------- 守塔首领
+
+        /// <summary>
+        /// 每关灯塔前的守塔首领：地图主题造型、3 次踩踏击败；站在关卡数据给定的平整落脚面。
+        /// 首领会随场景重建，不进入普通敌人的对象池（整关重开刷新，检查点复活不重置踩踏进度）。
+        /// </summary>
+        static void BuildBoss(Transform parent, LevelDef lv, int levelIndex)
+        {
+            var info = BossCatalog.Get(levelIndex);
+            var sprite = ArtBaker.Load(info.spriteKey);
+            if (sprite == null)
+            {
+                Debug.LogError("[Boss] 缺少首领贴图 " + info.spriteKey + "，第 " + (levelIndex + 1) + " 关无法生成守塔首领");
+                return;
+            }
+
+            var go = new GameObject("BossEnemy");
+            go.transform.SetParent(parent, false);
+            go.transform.localScale = Vector3.one;
+            var bottom = GetOpaqueBottomOffset(sprite);
+
+            var vis = new GameObject("Visual");
+            vis.transform.SetParent(go.transform, false);
+            vis.transform.localPosition = Vector3.zero;
+            var sr = vis.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 7;
+
+            go.transform.position = new Vector3(LevelCatalog.OriginX + lv.bossPos.x, lv.bossPos.y - bottom, 0f);
+
+            var rb = go.AddComponent<Rigidbody2D>();
+            rb.bodyType = RigidbodyType2D.Kinematic;
+            rb.gravityScale = 0f;
+            rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+
+            const float colW = 1.8f;
+            const float colH = 1.42f;
+            var col = go.AddComponent<BoxCollider2D>();
+            col.size = new Vector2(colW, colH);
+            // 碰撞体底边与贴图最低不透明像素对齐，顶边落在首领头顶（装饰性火焰/冠羽除外）
+            col.offset = new Vector2(0f, bottom + colH * 0.5f);
+
+            var ec = go.AddComponent<EnemyContact>();
+            ec.stompBounce = 17.5f;
+            ec.stompTolerance = 0.62f;
+            ec.damage = 1;
+            ec.knockX = 11f;
+            ec.knockY = 8f;
+
+            var boss = go.AddComponent<BossEnemy>();
+            boss.themeIndex = levelIndex;
+            boss.displayName = info.name;
+            boss.accent = info.accent;
+            boss.maxStomps = BossCatalog.HitsToDefeat;
+
+            Debug.Log("[Boss] 第 " + (levelIndex + 1) + " 关 " + info.name + " @x=" + lv.bossPos.x + " surface=" + lv.bossPos.y +
+                      " colliderBottom=" + (lv.bossPos.y) + " stomps=" + boss.maxStomps);
         }
 
         // ---------------------------------------------------------- 灏栧埡

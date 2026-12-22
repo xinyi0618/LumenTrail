@@ -44,6 +44,7 @@ namespace LumenTrail
         public float knockY = 7f;
 
         Collider2D col;
+        Collider2D touchingHero;
         float stompCooldown;
 
         void Awake()
@@ -54,10 +55,19 @@ namespace LumenTrail
         void Update()
         {
             if (stompCooldown > 0f) stompCooldown -= Time.deltaTime;
+            // 低频兜底：如果上一次踩踏还在冷却时角色就落在头顶并静止（刚体休眠后
+            // OnCollisionStay 不再回调），冷却结束后也要能继续触发下一次踩踏，
+            // 不能出现踩了一下后站在首领头顶却再也踩不动的软锁。
+            if (stompCooldown <= 0f && touchingHero != null)
+            {
+                var hero = touchingHero.GetComponent<HeroController>();
+                if (hero != null) Handle(touchingHero, null);
+            }
         }
 
-        void OnCollisionEnter2D(Collision2D c) { Handle(c.collider, c.contacts); }
-        void OnCollisionStay2D(Collision2D c) { Handle(c.collider, c.contacts); }
+        void OnCollisionEnter2D(Collision2D c) { touchingHero = c.collider; Handle(c.collider, c.contacts); }
+        void OnCollisionStay2D(Collision2D c) { touchingHero = c.collider; Handle(c.collider, c.contacts); }
+        void OnCollisionExit2D(Collision2D c) { if (touchingHero == c.collider) touchingHero = null; }
         void OnTriggerEnter2D(Collider2D c) { Handle(c, null); }
         void OnTriggerStay2D(Collider2D c) { Handle(c, null); }
 
@@ -129,6 +139,15 @@ namespace LumenTrail
             StompReceiver.LastStompTime = Time.time;
 
             var fx = ParticleFx.Instance;
+            // 守塔首领：每次踩踏只扣 1 点（共 3 点），不能用普通敌人的“一脚秒杀”
+            var boss = GetComponent<BossEnemy>();
+            if (boss != null)
+            {
+                TutorialGuide.NotifyEnemyStomped();
+                boss.TakeStomp(hero);
+                return;
+            }
+
             if (fx != null) fx.Hit(transform.position, 1);
 
             var beetle = GetComponent<BeetleEnemy>();

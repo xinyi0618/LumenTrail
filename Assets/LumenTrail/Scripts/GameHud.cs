@@ -998,6 +998,12 @@ namespace LumenTrail
                     goalText.text = "目标：" + CoopSeal.Instance.CurrentHint;
                     goalText.color = new Color(1f, 0.88f, 0.55f);
                 }
+                else if (gm.HasLivingBoss)
+                {
+                    var boss = gm.LevelBoss;
+                    goalText.text = "目标：踩倒守塔首领「" + boss.displayName + "」（还差 " + boss.RemainingStomps + " 次）";
+                    goalText.color = new Color(1f, 0.72f, 0.48f);
+                }
                 else
                 {
                     goalText.text = "已集齐，前往灯塔！";

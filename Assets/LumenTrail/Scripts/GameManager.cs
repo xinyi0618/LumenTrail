@@ -44,6 +44,18 @@ namespace LumenTrail
         public bool IsInvulnerable { get { return invulnForever || Time.time < invulnUntil || HasShield; } }
         public float Elapsed { get { return Time.time - startTime; } }
 
+        BossEnemy levelBoss;
+        /// <summary>本关守塔首领（场景里生成；旧场景没有时返回 null，不阻挡通关）。</summary>
+        public BossEnemy LevelBoss
+        {
+            get
+            {
+                if (levelBoss == null) levelBoss = FindObjectOfType<BossEnemy>();
+                return levelBoss;
+            }
+        }
+        public bool HasLivingBoss { get { var b = LevelBoss; return b != null && !b.IsDefeated; } }
+
         bool invulnForever;
 
         /// <summary>开发者模式：永久无敌。</summary>
@@ -146,6 +158,7 @@ namespace LumenTrail
 
         void Start()
         {
+            levelBoss = FindObjectOfType<BossEnemy>();
             BuildAudio();
             BuildRemoteHero();
 
@@ -421,6 +434,11 @@ namespace LumenTrail
 
         public void OnEnemyDefeated() { EnemiesKilled++; Account.AddInt("Stat.Enemies", 1); }
 
+        public void OnBossDefeated(BossEnemy boss)
+        {
+            Toast("守塔首领「" + (boss != null ? boss.displayName : "首领") + "」被踩倒了！通往灯塔的路已经放开");
+        }
+
         public void SetCheckpoint(Transform t) { if (t != null) checkpoint = t; }
 
         public void Toast(string msg)
@@ -546,6 +564,15 @@ namespace LumenTrail
             if (CoopSeal.Instance != null && !CoopSeal.Instance.unlocked)
             {
                 Toast("还没点亮合作印记：" + CoopSeal.Instance.CurrentHint);
+                Sound.Play("hurt");
+                return;
+            }
+
+            // 每关守塔首领：必须从上方踩满 3 下才能击败；没倒之前灯塔不接受点亮
+            var boss = LevelBoss;
+            if (boss != null && !boss.IsDefeated)
+            {
+                Toast("守塔首领「" + boss.displayName + "」还守着灯塔！从头顶再踩 " + boss.RemainingStomps + " 下");
                 Sound.Play("hurt");
                 return;
             }
