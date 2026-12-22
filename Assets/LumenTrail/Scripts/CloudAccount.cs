@@ -54,6 +54,28 @@ namespace LumenTrail
     }
 
     [Serializable]
+    class SupabaseAuthRequest
+    {
+        public string p_user;
+        public string p_secret;
+    }
+
+    [Serializable]
+    class SupabaseSyncRequest
+    {
+        public string p_user;
+        public string p_token;
+        public long p_base_revision;
+        public List<SaveEntry> p_data;
+    }
+
+    [Serializable]
+    class SupabaseLogoutRequest
+    {
+        public string p_token;
+    }
+
+    [Serializable]
     class CloudLogoutRequest
     {
         public string token;
@@ -74,8 +96,12 @@ namespace LumenTrail
     /// </summary>
     public static class CloudAccount
     {
-        public const string AddressKey = "LumenTrail.AccountServer";
+        // v2：旧版自托管测试可能把局域网地址/空字符串存在旧键中；Supabase 版改用新键，保证升级后默认走云端。
+        public const string AddressKey = "LumenTrail.AccountServer.v2";
         public const int DefaultPort = 47800;
+        // Publishable key is designed to be embedded in clients. Authorization is enforced by the SQL RPCs + RLS.
+        public const string SupabaseUrl = "https://ejuxwntekhnrybtxhkti.supabase.co";
+        public const string SupabasePublishableKey = "sb_publishable_fNRhd-xf9IFubFTXZvCdjw_UfLgbG8r";
 
         sealed class Session
         {
@@ -100,10 +126,16 @@ namespace LumenTrail
 
         public static string Address
         {
-            get { return SaveStore.GetGlobalString(AddressKey, ""); }
+            get
+            {
+                // 新存档默认使用已配置的 Supabase；在登录界面把地址清空并提交后，明确回到本机离线模式。
+                var saved = SaveStore.GetGlobalString(AddressKey, null);
+                return saved == null ? SupabaseUrl : saved;
+            }
         }
 
         public static bool IsServerMode { get { return !string.IsNullOrEmpty(Address); } }
+        public static bool IsSupabaseMode { get { return IsSupabaseAddress(Address); } }
         public static bool IsRemoteSessionActive { get { return session != null && SaveStore.CurrentUser == session.user; } }
         public static string ConnectedUser { get { return session != null ? session.user : ""; } }
         public static long Revision { get { return session != null ? session.revision : 0L; } }
@@ -117,14 +149,23 @@ namespace LumenTrail
         {
             raw = (raw ?? "").Trim();
             if (raw.Length == 0) return "";
-            if (!raw.StartsWith("http://") && !raw.StartsWith("https://")) raw = "http://" + raw;
+            var hasScheme = raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+            if (!hasScheme) raw = "http://" + raw;
             var scheme = raw.IndexOf("://", StringComparison.Ordinal);
             var hostStart = scheme + 3;
             var slash = raw.IndexOf('/', hostStart);
             var hostEnd = slash >= 0 ? slash : raw.Length;
             var hostPart = raw.Substring(0, hostEnd);
-            if (hostPart.IndexOf(':', hostStart) < 0) hostPart += ":" + DefaultPort;
+            var isHttps = raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+            // 自托管 TCP HTTP 服务默认 47800；HTTPS/Supabase 使用标准 443，不能擅自追加端口。
+            if (!isHttps && hostPart.IndexOf(':', hostStart) < 0) hostPart += ":" + DefaultPort;
             return (hostPart + (slash >= 0 ? raw.Substring(slash) : "")).TrimEnd('/');
+        }
+
+        public static bool IsSupabaseAddress(string address)
+        {
+            return !string.IsNullOrEmpty(address) &&
+                   string.Equals(NormalizeAddress(address), SupabaseUrl, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>登录界面提交时保存地址；留空=离线本机模式。返回规范化后的地址。</summary>
@@ -165,12 +206,19 @@ namespace LumenTrail
             var address = Address;
             if (string.IsNullOrEmpty(address))
                 return new RawReply { error = "未配置账号服务器地址" };
-            using (var req = new UnityWebRequest(address + path, "POST"))
+            var supabase = IsSupabaseMode;
+            using (var req = new UnityWebRequest(address.TrimEnd('/') + path, "POST"))
             {
                 req.timeout = timeoutSeconds;
                 req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "application/json; charset=utf-8");
+                if (supabase)
+                {
+                    // Supabase Data API: publishable key identifies the project; the SQL functions enforce authorization.
+                    req.SetRequestHeader("apikey", SupabasePublishableKey);
+                    req.SetRequestHeader("Authorization", "Bearer " + SupabasePublishableKey);
+                }
                 try
                 {
                     using (var cts = new CancellationTokenSource())
@@ -198,8 +246,19 @@ namespace LumenTrail
             var invalid = Validate(user, pass);
             if (invalid != null) return new CloudAuthResult { ok = false, error = invalid };
             if (!IsServerMode) return new CloudAuthResult { ok = false, error = "未填写账号服务器地址" };
-            var body = JsonUtility.ToJson(new CloudAuthRequest { user = user, secret = AuthDigest(user, pass) });
-            var raw = await PostAsync(endpoint, body, 5);
+            var register = endpoint.EndsWith("register", StringComparison.Ordinal);
+            RawReply raw;
+            if (IsSupabaseMode)
+            {
+                var rpc = register ? "lt_register" : "lt_login";
+                var rpcBody = JsonUtility.ToJson(new SupabaseAuthRequest { p_user = user, p_secret = AuthDigest(user, pass) });
+                raw = await PostAsync("/rest/v1/rpc/" + rpc, rpcBody, 12);
+            }
+            else
+            {
+                var body = JsonUtility.ToJson(new CloudAuthRequest { user = user, secret = AuthDigest(user, pass) });
+                raw = await PostAsync(endpoint, body, 5);
+            }
             if (!raw.transportOk) return new CloudAuthResult { ok = false, error = raw.error };
             CloudAuthReply reply;
             try { reply = JsonUtility.FromJson<CloudAuthReply>(raw.text); }
@@ -209,7 +268,7 @@ namespace LumenTrail
             // 首次注册共享账号：如果这台电脑本来就有同名同密码的本机离线账号，把它作为初始快照上传，
             // 这样从“本机离线模式”切到共享服务器不会丢掉已有进度；已有服务器数据的账号绝不覆盖。
             var seededLocalProgress = false;
-            if (endpoint == "/api/register" && seed != null && seed.Count > 0 &&
+            if (register && seed != null && seed.Count > 0 &&
                 (reply.account.data == null || reply.account.data.Count == 0))
             {
                 reply.account.data = seed;
@@ -274,7 +333,10 @@ namespace LumenTrail
         {
             try
             {
-                await PostAsync("/api/logout", JsonUtility.ToJson(new CloudLogoutRequest { token = old.token }), 2);
+                if (IsSupabaseMode)
+                    await PostAsync("/rest/v1/rpc/lt_logout", JsonUtility.ToJson(new SupabaseLogoutRequest { p_token = old.token }), 8);
+                else
+                    await PostAsync("/api/logout", JsonUtility.ToJson(new CloudLogoutRequest { token = old.token }), 2);
             }
             catch { }
         }
@@ -305,14 +367,29 @@ namespace LumenTrail
                     var rec = SaveStore.FindAccount(current.user);
                     if (rec == null) break;
                     var copy = CopyEntries(rec.data);
-                    var body = JsonUtility.ToJson(new CloudSyncRequest
+                    RawReply raw;
+                    if (IsSupabaseMode)
                     {
-                        user = current.user,
-                        token = current.token,
-                        baseRevision = current.revision,
-                        data = copy
-                    });
-                    var raw = await PostAsync("/api/sync", body, 6);
+                        var rpcBody = JsonUtility.ToJson(new SupabaseSyncRequest
+                        {
+                            p_user = current.user,
+                            p_token = current.token,
+                            p_base_revision = current.revision,
+                            p_data = copy
+                        });
+                        raw = await PostAsync("/rest/v1/rpc/lt_sync", rpcBody, 12);
+                    }
+                    else
+                    {
+                        var body = JsonUtility.ToJson(new CloudSyncRequest
+                        {
+                            user = current.user,
+                            token = current.token,
+                            baseRevision = current.revision,
+                            data = copy
+                        });
+                        raw = await PostAsync("/api/sync", body, 6);
+                    }
                     if (session != current) return;
                     if (!raw.transportOk)
                     {
