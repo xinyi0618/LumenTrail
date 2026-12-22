@@ -40,12 +40,12 @@ namespace LumenTrail
             error = null;
 
             if (string.IsNullOrWhiteSpace(user)) { error = "用户名不能为空"; return false; }
-            if (user.Length < 2) { error = "用户名至少 2 个字符"; return false; }
+            if (user.Length < 3) { error = "用户名至少 3 个字符"; return false; }
             if (user.Length > 16) { error = "用户名最多 16 个字符"; return false; }
             if (user.Contains("|")) { error = "用户名不能包含 |"; return false; }
             if (string.IsNullOrEmpty(pass) || pass.Length < 3) { error = "密码至少 3 位"; return false; }
 
-            if (Exists(user)) { error = "该用户名已存在"; return false; }
+            if (Exists(user)) { error = "该账号已被注册"; return false; }
 
             var created = (int)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
             if (SaveStore.CreateAccount(user, Hash(pass, user), created) == null) { error = "注册失败"; return false; }

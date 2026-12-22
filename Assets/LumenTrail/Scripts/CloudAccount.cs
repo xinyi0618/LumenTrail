@@ -87,6 +87,7 @@ namespace LumenTrail
         public bool ok;
         public string error = "";
         public string message = "";
+        public string code = "";
     }
 
     /// <summary>
@@ -180,12 +181,15 @@ namespace LumenTrail
             return normalized;
         }
 
-        static string Validate(string user, string pass)
+        static string Validate(string user, string pass, bool registering)
         {
             if (string.IsNullOrWhiteSpace(user)) return "用户名不能为空";
-            if (user.Length < 2) return "用户名至少 2 个字符";
-            if (user.Length > 16) return "用户名最多 16 个字符";
-            if (user.Contains("|")) return "用户名不能包含 |";
+            if (registering)
+            {
+                if (user.Length < 3) return "用户名至少 3 个字符";
+                if (user.Length > 16) return "用户名最多 16 个字符";
+                if (user.Contains("|")) return "用户名不能包含 |";
+            }
             if (string.IsNullOrEmpty(pass) || pass.Length < 3) return "密码至少 3 位";
             return null;
         }
@@ -243,10 +247,10 @@ namespace LumenTrail
 
         static async UniTask<CloudAuthResult> AuthenticateAsync(string endpoint, string user, string pass, List<SaveEntry> seed = null)
         {
-            var invalid = Validate(user, pass);
+            var register = endpoint.EndsWith("register", StringComparison.Ordinal);
+            var invalid = Validate(user, pass, register);
             if (invalid != null) return new CloudAuthResult { ok = false, error = invalid };
             if (!IsServerMode) return new CloudAuthResult { ok = false, error = "未填写账号服务器地址" };
-            var register = endpoint.EndsWith("register", StringComparison.Ordinal);
             RawReply raw;
             if (IsSupabaseMode)
             {
@@ -264,7 +268,8 @@ namespace LumenTrail
             try { reply = JsonUtility.FromJson<CloudAuthReply>(raw.text); }
             catch (Exception ex) { return new CloudAuthResult { ok = false, error = "服务器响应无法解析：" + ex.Message }; }
             if (reply == null || !reply.ok || reply.account == null || string.IsNullOrEmpty(reply.token))
-                return new CloudAuthResult { ok = false, error = reply != null && !string.IsNullOrEmpty(reply.error) ? reply.error : "账号服务器返回失败" };
+                return new CloudAuthResult { ok = false, code = reply != null && reply.code != null ? reply.code : "",
+                    error = reply != null && !string.IsNullOrEmpty(reply.error) ? reply.error : "账号服务器返回失败" };
             // 首次注册共享账号：如果这台电脑本来就有同名同密码的本机离线账号，把它作为初始快照上传，
             // 这样从“本机离线模式”切到共享服务器不会丢掉已有进度；已有服务器数据的账号绝不覆盖。
             var seededLocalProgress = false;
