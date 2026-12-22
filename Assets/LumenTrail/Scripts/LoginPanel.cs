@@ -336,7 +336,9 @@ namespace LumenTrail
                 else
                 {
                     // 地址已填写：只认共享服务器；服务器不可达时明确报错，绝不偷偷注册一个本机分叉账号。
-                    messageText.text = isRegisterMode ? "正在注册并同步到共享服务器…" : "正在从共享服务器读取账号与进度…";
+                    messageText.text = isRegisterMode
+                        ? (CloudAccount.IsSupabaseMode ? "正在注册并同步到 Supabase 云数据库…" : "正在注册并同步到共享服务器…")
+                        : (CloudAccount.IsSupabaseMode ? "正在从 Supabase 云数据库读取账号与进度…" : "正在从共享服务器读取账号与进度…");
                     var result = isRegisterMode
                         ? await CloudAccount.RegisterAsync(user, pass)
                         : await CloudAccount.LoginAsync(user, pass);
@@ -385,7 +387,8 @@ namespace LumenTrail
 
             if (CloudAccount.IsServerMode)
             {
-                userListText.text = "共享账号服务器：" + CloudAccount.Address + "　·　同一账号密码在不同电脑登录读取同一份云端存档";
+                userListText.text = (CloudAccount.IsSupabaseMode ? "Supabase 云数据库：" : "共享账号服务器：") + CloudAccount.Address +
+                    "　·　同一账号密码在不同电脑登录读取同一份云端存档";
             }
             else
             {

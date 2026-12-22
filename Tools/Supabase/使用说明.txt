@@ -1,0 +1,31 @@
+跃光小径 · Supabase 云账号 / 云存档
+============================================================
+
+一、游戏默认行为
+  本版本默认连接 Supabase 项目 jxj2：
+    https://ejuxwntekhnrybtxhkti.supabase.co
+
+  打开 LumenTrail.exe → 登录界面：
+    · 新玩家点「点此注册」，输入用户名 + 密码（自定，不是 Supabase 登录密码）即可。
+    · 换一台联网电脑，输入同一个用户名 + 密码点「登录」，读到同一账号、同一份进度。
+    · 不再需要运行本机账号服务器；原来的 LumenTrailAccountServer 文件夹仅作备用/离线演示。
+
+二、关闭云端 / 使用备用模式
+  登录界面「账号服务器（可选）」输入框：
+    · 清空后点登录/注册 → 回到本机离线账号（save.json）。
+    · 填自托管地址（如 192.168.1.20:47800）→ 走原来的 LumenTrailAccountServer。
+    · 恢复默认 Supabase：填 https://ejuxwntekhnrybtxhkti.supabase.co
+
+三、云端结构（SQL Editor 已执行 supabase_setup.sql）
+  public.lt_accounts  用户名、随机盐、密码哈希、创建时间、revision
+  public.lt_saves     每个账号的进度 JSONB（评级/时间/光屑/灯芯/解锁/图鉴统计等）
+  public.lt_sessions  登录令牌（退出/换电脑登录可重新签发）
+  RPC：lt_register / lt_login / lt_sync / lt_logout / lt_health
+
+四、安全与同步
+  · 三张表启用 RLS 并撤销 anon 直接读写；游戏只带 publishable key，只能调用白名单 RPC。
+  · 密码不会以明文发送或保存：客户端先派生摘要，服务器再用随机盐 + SHA-256 保存。
+  · 本机每次保存成功后由 UniTask 自动上传；服务器用 revision 乐观锁防止旧设备覆盖新进度。
+  · Supabase 不可达时本机存档仍然写入，客户端会提示/重试；只清空地址才切换到离线账号模式。
+  · publishable key 是设计给客户端的公开项目钥匙，不是 service_role；不要把 service_role 放进客户端。
+  · Supabase 免费项目长期不活跃会暂停；汇报前确认项目状态 Active。
