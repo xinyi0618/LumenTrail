@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace LumenTrail
@@ -14,6 +16,96 @@ namespace LumenTrail
         static float volume = 0.6f;
 
         const string AudioFolder = "Audio/";
+
+        /// <summary>一次并行预热的实时进度（全部 24 个音频，资源缺失时回退代码合成）。</summary>
+        public sealed class AudioPreloadProgress
+        {
+            public int Total;
+            public int CachedBefore;
+            public int Started;
+            public int Finished;
+            public int LoadedNew;
+            public int Missing;
+            public bool Completed;
+            public float ElapsedMs;
+        }
+
+        // 与 Resources/Audio 中真实的 sfx_*.wav / bgm_*.wav 一一对应，供过场时并行预热。
+        static readonly string[] PreloadSfxIds =
+        {
+            "jump", "doublejump", "walljump", "land", "step", "dash", "dust", "wick",
+            "hurt", "die", "stomp", "spring", "checkpoint", "goal", "key", "door", "ui",
+            "lucky_roll", "lucky_burst", "lucky_reveal", "lucky_hit"
+        };
+
+        /// <summary>UniTask：把全部音频的 Resources.LoadAsync 请求同时发出，再由 UniTask.WhenAll 收束。</summary>
+        public static async UniTask PreloadAllAsync(AudioPreloadProgress progress, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (progress == null) progress = new AudioPreloadProgress();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var jobs = new List<UniTask>(24);
+            for (var i = 0; i < PreloadSfxIds.Length; i++)
+                QueuePreload(PreloadSfxIds[i], AudioFolder + "sfx_" + PreloadSfxIds[i], progress, jobs, token);
+            for (var i = 0; i < 3; i++)
+            {
+                var name = BgmName(i);
+                QueuePreload(name, AudioFolder + name, progress, jobs, token);
+            }
+            if (jobs.Count > 0) await UniTask.WhenAll(jobs);
+            progress.ElapsedMs = (float)watch.Elapsed.TotalMilliseconds;
+            progress.Completed = true;
+        }
+
+        static void QueuePreload(string key, string path, AudioPreloadProgress progress, List<UniTask> jobs, CancellationToken token)
+        {
+            progress.Total++;
+            AudioClip cached;
+            if (Cache.TryGetValue(key, out cached) && cached != null)
+            {
+                progress.CachedBefore++;
+                progress.Finished++;
+                return;
+            }
+            progress.Started++;
+            jobs.Add(LoadOneAsync(key, path, progress, token));
+        }
+
+        static async UniTask LoadOneAsync(string key, string path, AudioPreloadProgress progress, CancellationToken token)
+        {
+            var req = Resources.LoadAsync<AudioClip>(path);
+            if (req == null)
+            {
+                progress.Missing++;
+                progress.Finished++;
+                return;
+            }
+            var obj = await req.ToUniTask(cancellationToken: token, cancelImmediately: true);
+            var clip = obj as AudioClip;
+            if (clip != null)
+            {
+                Cache[key] = clip;
+                progress.LoadedNew++;
+            }
+            else progress.Missing++;
+            progress.Finished++;
+        }
+
+        public static bool IsCached(string id)
+        {
+            AudioClip clip;
+            return Cache.TryGetValue(id, out clip) && clip != null;
+        }
+
+        public static int CachedCount
+        {
+            get
+            {
+                var n = 0;
+                foreach (var kv in Cache) if (kv.Value != null) n++;
+                return n;
+            }
+        }
 
         /// <summary>统计：有多少音效 / BGM 实际来自音频文件（测试与调试用）。</summary>
         public static int LoadedFromFiles;
@@ -173,15 +265,22 @@ namespace LumenTrail
         public static AudioClip LoadBgm(int variant)
         {
             var name = BgmName(variant);
+            AudioClip existing;
+            if (Cache.TryGetValue(name, out existing) && existing != null) return existing;
             var clip = Resources.Load<AudioClip>(AudioFolder + name);
             if (clip != null)
             {
+                Cache[name] = clip;
                 LoadedFromFiles++;
                 return clip;
             }
 
             clip = BuildBgm(variant, 12f);
-            if (clip != null) LoadedFromCode++;
+            if (clip != null)
+            {
+                Cache[name] = clip;
+                LoadedFromCode++;
+            }
             return clip;
         }
 

@@ -447,7 +447,7 @@ namespace LumenTrail
             var hint = UiKit.Rect(root, "Hint");
             UiKit.Place(hint, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1500f, 24f));
             UiKit.Label(hint, KeyBindings.PrimaryName(GameAction.MoveLeft) + " / " + KeyBindings.PrimaryName(GameAction.MoveRight) +
-                               " 选择     Tab 切换页签     Enter 开始     ESC 退出", 18, UiKit.TextDim);
+                               " 选择     Tab 切换页签     Enter 开始     ESC 退出     F11 UniTask 任务", 18, UiKit.TextDim);
 
             var keys = UiKit.Rect(root, "Keys");
             UiKit.Place(keys, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1600f, 22f));

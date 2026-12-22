@@ -23,6 +23,8 @@ namespace LumenTrail
         public bool showStats = true;
         [Tooltip("F12 独立性能 HUD（FPS / 帧时间 / 内存 / GC / 对象数）")]
         public bool showPerfHud;
+        [Tooltip("F11 独立 UniTask 异步任务面板（最近一次并行加载的耗时/音频预热/取消超时统计）")]
+        public bool showUniTaskHud;
 
         float fps;
         float avgFrameMs;
@@ -66,6 +68,13 @@ namespace LumenTrail
             {
                 showPerfHud = !showPerfHud;
                 Toast(showPerfHud ? "性能 HUD：开" : "性能 HUD：关");
+            }
+
+            // F11 独立 UniTask 异步任务面板（发布版也可用，答辩时按 F11 展示真实遥测）
+            if (Input.GetKeyDown(KeyCode.F11))
+            {
+                showUniTaskHud = !showUniTaskHud;
+                Toast(showUniTaskHud ? "UniTask 异步任务面板：开（F11 关闭）" : "UniTask 异步任务面板：关");
             }
 
             // F2 无敌
@@ -281,7 +290,7 @@ namespace LumenTrail
 
         void OnGUI()
         {
-            if (!enabled && !showPerfHud && statusTimer <= 0f) return;
+            if (!enabled && !showPerfHud && !showUniTaskHud && statusTimer <= 0f) return;
 
             Styles();
 
@@ -387,6 +396,37 @@ namespace LumenTrail
                     "托管 " + memMonoMb.ToString("0.0") + " MB   GC " + gcCount + " 次   对象 " + objectCount, styleItem);
                 GUI.Label(new Rect(x + 12f, py + 100f, pw - 24f, 20f),
                     Screen.width + " × " + Screen.height + "   开发版 " + (Debug.isDebugBuild ? "是" : "否"), styleHint);
+            }
+
+            // ---- F11 UniTask 异步任务面板（真实遥测，由 SceneFlowRunner 的并行加载流水线写入）
+            if (showUniTaskHud)
+            {
+                const float uw = 480f, uh = 266f;
+                var ux = Screen.width - uw - 24f;
+                var uy = Screen.height - uh - 24f - ((showPerfHud && !enabled) ? 150f : 0f);
+                GUI.Box(new Rect(ux, uy, uw, uh), "", stylePanel);
+                GUI.Label(new Rect(ux + 12f, uy + 6f, uw - 24f, 24f), "UniTask 异步任务面板   (F11 关闭)", styleTitle);
+                GUI.Label(new Rect(ux + 12f, uy + 32f, uw - 24f, 20f), UniTaskLoadTelemetry.EngineLabel + " · MIT · OpenUPM 安装", styleHint);
+                var last = UniTaskLoadTelemetry.Last;
+                if (last == null)
+                {
+                    GUI.Label(new Rect(ux + 12f, uy + 62f, uw - 24f, 22f), "尚无加载记录：点击开始游戏，过场页会实时显示并行流水线。", styleItem);
+                }
+                else
+                {
+                    var result = last.completed ? (last.audioTimedOut ? "完成（音频预热超时，已回退）" : "完成") : (last.cancelled ? "已取消" : "失败");
+                    GUI.Label(new Rect(ux + 12f, uy + 56f, uw - 24f, 22f), "最近场景  " + last.sceneName + "   ·   " + result, styleItemOn);
+                    GUI.Label(new Rect(ux + 12f, uy + 78f, uw - 24f, 22f), "总耗时 " + last.totalMs.ToString("0") + " ms ｜ 场景 " + last.sceneMs.ToString("0") + " ms ｜ 音频 " + last.audioMs.ToString("0") + " ms", styleItem);
+                    GUI.Label(new Rect(ux + 12f, uy + 100f, uw - 24f, 22f), "并行音频  " + last.AudioReady + " / " + last.audioTotal + "   新载 " + last.audioLoadedNew + " · 缓存命中 " + last.audioCachedBefore + " · 缺失 " + last.audioMissing, styleItem);
+                    GUI.Label(new Rect(ux + 12f, uy + 122f, uw - 24f, 22f), "UniTask.WhenAll：24 路音频预热 + 0.18s 过场节拍并行收束", styleHint);
+                    GUI.Label(new Rect(ux + 12f, uy + 142f, uw - 24f, 22f), "UniTask.Yield：逐帧刷新进度   ·   Delay：UnscaledDeltaTime 0.18s", styleHint);
+                    GUI.Label(new Rect(ux + 12f, uy + 162f, uw - 24f, 22f), "CancellationTokenSource.CancelAfter：音频预热 3s 超时回退", styleHint);
+                    if (!string.IsNullOrEmpty(last.error)) GUI.Label(new Rect(ux + 12f, uy + 182f, uw - 24f, 22f), "错误：" + last.error, styleHint);
+                    else if (!string.IsNullOrEmpty(last.audioError)) GUI.Label(new Rect(ux + 12f, uy + 182f, uw - 24f, 22f), "音频错误：" + last.audioError, styleHint);
+                }
+                GUI.Label(new Rect(ux + 12f, uy + 202f, uw - 24f, 20f), "累计  完成 " + UniTaskLoadTelemetry.Completed + " · 取消 " + UniTaskLoadTelemetry.Cancelled + " · 超时回退 " + UniTaskLoadTelemetry.AudioTimedOut + " · 失败 " + UniTaskLoadTelemetry.Failed, styleHint);
+                GUI.Label(new Rect(ux + 12f, uy + 222f, uw - 24f, 20f), "过场页同步显示此流水线；进入关卡后可按 F11 随时复查最近一次记录。", styleHint);
+                GUI.Label(new Rect(ux + 12f, uy + 242f, uw - 24f, 20f), "音频缓存 " + Sound.CachedCount + " / 24  ·  源码：SceneFlow.cs / Sound.cs / UniTaskLoadTelemetry.cs", styleHint);
             }
 
             // 操作提示
