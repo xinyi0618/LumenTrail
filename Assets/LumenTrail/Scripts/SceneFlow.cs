@@ -1,4 +1,5 @@
-using System.Collections;
+using System;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -8,10 +9,12 @@ namespace LumenTrail
     /// <summary>
     /// 统一场景切换入口：用 SceneManager.LoadSceneAsync 异步加载 + 全屏进度条。
     /// 所有 UI 按钮 / 重开 / 回主菜单的 LoadScene 都走这里。
+    /// 2.5.12 起用 Cysharp UniTask 驱动异步加载、无缩放延时和销毁取消令牌（不再用协程）。
     /// </summary>
     public static class SceneFlow
     {
         static bool busy;
+        static bool announced;
 
         public static bool IsLoading { get { return busy; } }
 
@@ -20,9 +23,14 @@ namespace LumenTrail
             if (string.IsNullOrEmpty(sceneName)) return;
             if (busy) return;   // 加载期间忽略重复点击
             busy = true;
+            if (!announced)
+            {
+                announced = true;
+                Debug.Log("[SceneFlow] UniTask 异步场景加载已启用（com.cysharp.unitask 2.5.12）");
+            }
 
             var go = new GameObject("SceneFlow");
-            Object.DontDestroyOnLoad(go);
+            UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<SceneFlowRunner>().Begin(sceneName);
         }
 
@@ -41,7 +49,7 @@ namespace LumenTrail
         public void Begin(string sceneName)
         {
             BuildOverlay();
-            StartCoroutine(Run(sceneName));
+            RunAsync(sceneName).Forget();
         }
 
         void BuildOverlay()
@@ -90,40 +98,54 @@ namespace LumenTrail
             UiKit.Label(hint, "提灯人，马上就到下一段路", 18, UiKit.TextDim, TextAnchor.MiddleCenter);
         }
 
-        IEnumerator Run(string sceneName)
+        async UniTaskVoid RunAsync(string sceneName)
         {
-            if (!Application.CanStreamedLevelBeLoaded(sceneName))
+            var token = this.GetCancellationTokenOnDestroy();
+            try
             {
-                Debug.LogWarning("[SceneFlow] 场景不在 Build Settings: " + sceneName);
+                if (!Application.CanStreamedLevelBeLoaded(sceneName))
+                {
+                    Debug.LogWarning("[SceneFlow] 场景不在 Build Settings: " + sceneName);
+                    return;
+                }
+
+                var op = SceneManager.LoadSceneAsync(sceneName);
+                if (op == null)
+                {
+                    Debug.LogWarning("[SceneFlow] 无法开始异步加载: " + sceneName);
+                    return;
+                }
+
+                op.allowSceneActivation = false;
+
+                while (op.progress < 0.9f)
+                {
+                    SetProgress(Mathf.Clamp01(op.progress / 0.9f));
+                    await UniTask.Yield(PlayerLoopTiming.Update, token);
+                }
+
+                SetProgress(1f);
+                // DelayType.UnscaledDeltaTime：暂停/慢动作不影响过场进度条停留。
+                await UniTask.Delay(TimeSpan.FromSeconds(0.18f), DelayType.UnscaledDeltaTime, PlayerLoopTiming.Update, token);
+
+                op.allowSceneActivation = true;
+                while (!op.isDone) await UniTask.Yield(PlayerLoopTiming.Update, token);
+            }
+            catch (OperationCanceledException)
+            {
+                // 加载器在加载途中被销毁：令牌自动取消，后续不再触达已销毁的进度条。
+                Debug.Log("[SceneFlow] 异步加载随加载器销毁而取消");
+            }
+            catch (Exception ex)
+            {
+                // 异常不留在 UniTaskVoid：记录堆栈并一定释放 busy，避免后续点击永远无响应。
+                Debug.LogException(ex);
+            }
+            finally
+            {
                 SceneFlow.Release();
-                Destroy(gameObject);
-                yield break;
+                if (this != null) Destroy(gameObject);
             }
-
-            var op = SceneManager.LoadSceneAsync(sceneName);
-            if (op == null)
-            {
-                SceneFlow.Release();
-                Destroy(gameObject);
-                yield break;
-            }
-
-            op.allowSceneActivation = false;
-
-            while (op.progress < 0.9f)
-            {
-                SetProgress(Mathf.Clamp01(op.progress / 0.9f));
-                yield return null;
-            }
-
-            SetProgress(1f);
-            yield return new WaitForSecondsRealtime(0.18f);
-
-            op.allowSceneActivation = true;
-            while (!op.isDone) yield return null;
-
-            SceneFlow.Release();
-            Destroy(gameObject);
         }
 
         void SetProgress(float p)
