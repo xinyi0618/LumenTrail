@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using Cysharp.Threading.Tasks;
 
 namespace LumenTrail
 {
@@ -15,16 +16,18 @@ namespace LumenTrail
         RectTransform root;
         InputField userField;
         InputField passField;
+        InputField serverField;
         Text messageText;
         Text userListText;
         Button submitButton;
         Text submitLabel;
 
         bool isRegisterMode;
+        bool authPending;
 
         // 面板与控件尺寸（设计分辨率 1920x1080）
         const float PanelW = 760f;
-        const float PanelH = 460f;
+        const float PanelH = 600f;
         const float FieldW = 600f;
         const float FieldH = 56f;
 
@@ -98,13 +101,13 @@ namespace LumenTrail
             var subRt = UiKit.Rect(root, "Sub");
             UiKit.Place(subRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 226f), new Vector2(900f, 32f));
-            UiKit.Label(subRt, "LUMEN TRAIL  ·  账号进度独立保存", 22,
+            UiKit.Label(subRt, "LUMEN TRAIL  ·  本机离线或共享账号服务器（同账号跨电脑同步）", 22,
                 new Color(0.72f, 0.80f, 0.95f), TextAnchor.MiddleCenter);
 
             // ---- 面板（居中，固定尺寸，圆角 + 外发光 + 描边）
             var panel = UiKit.Rect(root, "Panel");
             UiKit.Place(panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -20f), new Vector2(PanelW, PanelH));
+                new Vector2(0f, -110f), new Vector2(PanelW, PanelH));
 
             // 外层柔和氛围光（径向，不会出现矩形边）
             var glowRt = UiKit.Rect(panel, "Glow");
@@ -159,7 +162,19 @@ namespace LumenTrail
             passField = MakeField(panel, innerLeft, y, "输入密码（至少 3 位）");
             passField.contentType = InputField.ContentType.Password;
 
-            y -= (FieldH + 18f);
+            // ---- 可选共享账号服务器：留空保持原来的本机离线账号模式
+            y -= (FieldH + 22f);
+            var sLabel = UiKit.Rect(panel, "SLabel");
+            UiKit.Place(sLabel, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(innerLeft, y), new Vector2(600f, 28f));
+            UiKit.Label(sLabel, "账号服务器（可选 · 同一服务器上的账号跨电脑共享进度）", 19, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            y -= 30f;
+            serverField = MakeField(panel, innerLeft, y, "留空=本机离线；例如 192.168.1.20:47800");
+            serverField.characterLimit = 64;
+            serverField.text = CloudAccount.Address;
+
+            y -= (FieldH + 16f);
 
             // 消息提示
             var msgRt = UiKit.Rect(panel, "Msg");
@@ -282,45 +297,80 @@ namespace LumenTrail
 
         void DoLogin()
         {
+            if (authPending) return;
+            DoLoginAsync().Forget();
+        }
+
+        async UniTaskVoid DoLoginAsync()
+        {
             var user = userField != null ? userField.text.Trim() : "";
             var pass = passField != null ? passField.text : "";
+            authPending = true;
+            if (submitButton != null) submitButton.interactable = false;
+            messageText.color = UiKit.TextDim;
 
-            string err;
-            bool ok;
-
-            if (isRegisterMode)
+            try
             {
-                ok = Account.Register(user, pass, out err);
-                if (ok)
+                var server = CloudAccount.SaveAddress(serverField != null ? serverField.text : "");
+                string err = null;
+                bool ok;
+                string successMessage = "";
+                if (string.IsNullOrEmpty(server))
                 {
-                    Account.Login(user, pass, out err);
-                    messageText.text = "注册成功，已登录";
-                    messageText.color = UiKit.Green;
+                    // 地址留空：完全保留原有的本机账号逻辑，离线也能用。
+                    if (isRegisterMode)
+                    {
+                        ok = Account.Register(user, pass, out err);
+                        if (ok)
+                        {
+                            Account.Login(user, pass, out err);
+                            successMessage = "注册成功，已登录（本机离线账号）";
+                        }
+                    }
+                    else
+                    {
+                        ok = Account.Login(user, pass, out err);
+                        if (ok) successMessage = "登录成功（本机离线账号）";
+                    }
                 }
-            }
-            else
-            {
-                ok = Account.Login(user, pass, out err);
-                if (ok)
+                else
                 {
-                    messageText.text = "登录成功";
-                    messageText.color = UiKit.Green;
+                    // 地址已填写：只认共享服务器；服务器不可达时明确报错，绝不偷偷注册一个本机分叉账号。
+                    messageText.text = isRegisterMode ? "正在注册并同步到共享服务器…" : "正在从共享服务器读取账号与进度…";
+                    var result = isRegisterMode
+                        ? await CloudAccount.RegisterAsync(user, pass)
+                        : await CloudAccount.LoginAsync(user, pass);
+                    ok = result.ok;
+                    err = result.error;
+                    if (ok) successMessage = result.message;
                 }
-            }
 
-            if (!ok)
+                if (!ok)
+                {
+                    messageText.text = err ?? "操作失败";
+                    messageText.color = UiKit.Red;
+                    Sound.Play("hurt");
+                    return;
+                }
+
+                messageText.text = successMessage;
+                messageText.color = UiKit.Green;
+                Sound.Play("checkpoint");
+                RefreshUserList();
+
+                CancelInvoke();
+                Invoke(nameof(ClosePanel), 0.5f);
+            }
+            catch (System.Exception ex)
             {
-                messageText.text = err ?? "操作失败";
+                messageText.text = "账号操作失败：" + ex.Message;
                 messageText.color = UiKit.Red;
-                Sound.Play("hurt");
-                return;
             }
-
-            Sound.Play("checkpoint");
-            RefreshUserList();
-
-            CancelInvoke();
-            Invoke(nameof(ClosePanel), 0.5f);
+            finally
+            {
+                authPending = false;
+                if (submitButton != null) submitButton.interactable = true;
+            }
         }
 
         void ClosePanel()
@@ -333,10 +383,17 @@ namespace LumenTrail
         {
             if (userListText == null) return;
 
-            var users = Account.AllUsers();
-            userListText.text = users.Length == 0
-                ? "尚无账号，请先注册"
-                : "已注册：" + string.Join("、", users);
+            if (CloudAccount.IsServerMode)
+            {
+                userListText.text = "共享账号服务器：" + CloudAccount.Address + "　·　同一账号密码在不同电脑登录读取同一份云端存档";
+            }
+            else
+            {
+                var users = Account.AllUsers();
+                userListText.text = users.Length == 0
+                    ? "尚无共享/本机账号：地址留空=本机模式；填写服务器地址=跨电脑共享账号"
+                    : "本机离线账号：" + string.Join("、", users);
+            }
         }
 
         void Update()
