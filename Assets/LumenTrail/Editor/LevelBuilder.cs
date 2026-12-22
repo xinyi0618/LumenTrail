@@ -73,12 +73,13 @@ namespace LumenTrail.EditorTools
 
             // 妫€鏌ョ偣
             var respawns = new List<Transform>();
+            var cpXs = CheckpointXs(lv);
             for (var i = 0; i < lv.checkpoints.Length; i++)
             {
-                var cp = lv.checkpoints[i];
-                var gh = Height(lv, cp.x);
-                var basePos = Cell(cp.x, gh);
-                var rs = Marker(marks, "Respawn_" + i, Cell(cp.x, gh + 1.6f));
+                var cx = cpXs[i];
+                var gh = Height(lv, cx);
+                var basePos = Cell(cx, gh);
+                var rs = Marker(marks, "Respawn_" + i, Cell(cx, gh + 1.6f));
                 respawns.Add(rs);
                 BuildCheckpoint(cps, basePos, i + 1, i == 0, rs);
             }
@@ -87,9 +88,12 @@ namespace LumenTrail.EditorTools
             // 缁堢偣鐏锛氱洿鎺ヤ娇鐢ㄥ叧鍗℃暟鎹噷鐨?goal 鍧愭爣锛堜笉濂楃敤鍦板舰楂樺害锛?            // 鍚﹀垯濉旈《涔嬬被鐨勭┖涓洰鏍囦細琚敊璇媺鍥炲湴闈級
             // 终点灯塔：按该格真实可站立的最高表面（地形或实心/薄平台顶面）摆放，
             // 避免依赖过期的 goal.y 让灯塔半埋进地里（L1/L2/L4/L5）或浮空（L3 塔顶）。
-            var goalSurface = SupportTop(lv, lv.goal.x);
-            var goalPos = new Vector3(OriginX + lv.goal.x, goalSurface, 0f);
-            var goalMarker = Marker(marks, "GoalPoint", new Vector3(OriginX + lv.goal.x, goalSurface + 1.6f, 0f));
+            // 灯塔底座宽约 1.2：落点必须整格平整，否则一半悬在崖边
+            var goalX = SnapFlatTop(lv, lv.goal.x, 0.6f, 3f);
+            if (float.IsNaN(goalX)) goalX = lv.goal.x;
+            var goalSurface = SupportTop(lv, goalX);
+            var goalPos = new Vector3(OriginX + goalX, goalSurface, 0f);
+            var goalMarker = Marker(marks, "GoalPoint", new Vector3(OriginX + goalX, goalSurface + 1.6f, 0f));
             BuildBeacon(cps, goalPos, goalMarker);
 
             // 鐜╁
@@ -121,13 +125,13 @@ namespace LumenTrail.EditorTools
         }
 
         /// <summary>该格地表（地形顶面）的世界 y 坐标。tile 高 1 格、中心在整数高度，所以顶面 = h + 0.5。</summary>
-        static float TerrainTop(LevelDef lv, float gx)
+        public static float TerrainTop(LevelDef lv, float gx)
         {
             return Height(lv, gx) + 0.5f;
         }
 
         /// <summary>该格处可站立的最高顶面：地形 + 上方实心/薄平台。</summary>
-        static float SupportTop(LevelDef lv, float gx)
+        public static float SupportTop(LevelDef lv, float gx)
         {
             var top = TerrainTop(lv, gx);
 
@@ -146,6 +150,130 @@ namespace LumenTrail.EditorTools
             }
 
             return top;
+        }
+
+        // ---------------------------------------------------------- 落地安全（防止物件跨台阶 / 悬空 / 被墙裁掉）
+
+        /// <summary>物件底座覆盖的所有列是否都是同一个地形顶面（不跨台阶）。</summary>
+        public static bool FlatSupport(LevelDef lv, float gx, float halfWidth, out float surface)
+        {
+            surface = TerrainTop(lv, gx);
+            // 底座覆盖到的所有列（按格子边界判定；两侧各缩 0.1，容忍肉眼不可见的极小越界）
+            var c0 = Mathf.CeilToInt(gx - halfWidth + 0.10f - 0.5f);
+            var c1 = Mathf.FloorToInt(gx + halfWidth - 0.10f + 0.5f);
+            for (var c = c0; c <= c1; c++)
+            {
+                if (c < 0 || c >= lv.length) return false;
+                if (Mathf.Abs(TerrainTop(lv, c) - surface) > 0.01f) return false;
+            }
+            return true;
+        }
+
+        /// <summary>同上，但按「地形 + 上方平台」的最高可站立面判断（给可能落在平台上的物件用）。</summary>
+        public static bool FlatSupportTop(LevelDef lv, float gx, float halfWidth, out float surface)
+        {
+            surface = SupportTop(lv, gx);
+            var c0 = Mathf.CeilToInt(gx - halfWidth + 0.10f - 0.5f);
+            var c1 = Mathf.FloorToInt(gx + halfWidth - 0.10f + 0.5f);
+            for (var c = c0; c <= c1; c++)
+            {
+                if (c < 0 || c >= lv.length) return false;
+                if (Mathf.Abs(SupportTop(lv, c) - surface) > 0.01f) return false;
+            }
+            return true;
+        }
+
+        /// <summary>落点是否会和某只甲虫的出生点重叠（甲虫碰撞体宽 0.82）。</summary>
+        public static bool BeetleOverlap(LevelDef lv, float gx, float halfWidth)
+        {
+            if (lv.beetles == null) return false;
+            foreach (var b in lv.beetles)
+                if (Mathf.Abs(b.x - gx) < halfWidth + 0.41f + 0.05f) return true;
+            return false;
+        }
+
+        /// <summary>就近找一块底座不会跨台阶的位置；找不到返回 NaN。reject 可额外否决某些位置。</summary>
+        public static float SnapFlat(LevelDef lv, float gx, float halfWidth, float maxShift, System.Func<float, bool> reject = null)
+        {
+            float s;
+            if (FlatSupport(lv, gx, halfWidth, out s) && (reject == null || !reject(gx))) return gx;
+            for (var d = 0.5f; d <= maxShift + 0.001f; d += 0.5f)
+            {
+                if (gx - d >= 0.5f && FlatSupport(lv, gx - d, halfWidth, out s) && (reject == null || !reject(gx - d))) return gx - d;
+                if (gx + d <= lv.length - 1.5f && FlatSupport(lv, gx + d, halfWidth, out s) && (reject == null || !reject(gx + d))) return gx + d;
+            }
+            return float.NaN;
+        }
+
+        public static float SnapFlatTop(LevelDef lv, float gx, float halfWidth, float maxShift, System.Func<float, bool> reject = null)
+        {
+            float s;
+            if (FlatSupportTop(lv, gx, halfWidth, out s) && (reject == null || !reject(gx))) return gx;
+            for (var d = 0.5f; d <= maxShift + 0.001f; d += 0.5f)
+            {
+                if (gx - d >= 0.5f && FlatSupportTop(lv, gx - d, halfWidth, out s) && (reject == null || !reject(gx - d))) return gx - d;
+                if (gx + d <= lv.length - 1.5f && FlatSupportTop(lv, gx + d, halfWidth, out s) && (reject == null || !reject(gx + d))) return gx + d;
+            }
+            return float.NaN;
+        }
+
+        /// <summary>某高度范围内是否有平台板面横穿（树冠 / 灌木不能被平台板面切开）。</summary>
+        static bool PlatformCrosses(LevelDef lv, float gx, float halfWidth, float y0, float y1)
+        {
+            if (lv.platforms != null)
+                foreach (var p in lv.platforms)
+                    if (gx + halfWidth > p.x - 0.5f && gx - halfWidth < p.x + p.z - 0.5f &&
+                        p.y + 0.5f > y0 && p.y - 0.5f < y1) return true;
+            if (lv.thinPlatforms != null)
+                foreach (var p in lv.thinPlatforms)
+                    if (gx + halfWidth > p.x - 0.5f && gx - halfWidth < p.x + p.z - 0.5f &&
+                        p.y + 0.5f > y0 && p.y - 0.5f < y1) return true;
+            return false;
+        }
+
+        /// <summary>树 / 灌木落点：底座平整 + 两侧不能更高（树在地面之后渲染，会被墙裁掉一半）+ 上方不能有平台穿过。</summary>
+        static float FindDecorSpot(LevelDef lv, float gx, float halfWidth, float height, float maxShift)
+        {
+            for (var s = 0f; s <= maxShift + 0.001f; s += 0.5f)
+            {
+                for (var sign = -1; sign <= 1; sign += 2)
+                {
+                    if (s == 0f && sign == 1) continue;
+                    var x = gx + s * sign;
+                    if (x < 0.5f || x > lv.length - 1.5f) continue;
+                    float surface;
+                    if (!FlatSupport(lv, x, halfWidth, out surface)) continue;
+                    var ci = Mathf.RoundToInt(x);
+                    if (lv.heights[Mathf.Clamp(ci - 1, 0, lv.length - 1)] > lv.heights[ci]) continue;
+                    if (lv.heights[Mathf.Clamp(ci + 1, 0, lv.length - 1)] > lv.heights[ci]) continue;
+                    if (PlatformCrosses(lv, x, halfWidth + 0.45f, surface, surface + height)) continue;
+                    return x;
+                }
+            }
+            return float.NaN;
+        }
+
+        /// <summary>弹簧的实际落点（已就近吸附到平整地面），供地刺避让与生成共用。</summary>
+        public static float[] SpringXs(LevelDef lv)
+        {
+            if (lv.springs == null) return new float[0];
+            var arr = new float[lv.springs.Length];
+            for (var i = 0; i < arr.Length; i++)
+                arr[i] = SnapFlat(lv, lv.springs[i].x, 0.5f, 3f, x => BeetleOverlap(lv, x, 0.5f));
+            return arr;
+        }
+
+        /// <summary>检查点的实际落点（灯笼底座不跨台阶）。</summary>
+        public static float[] CheckpointXs(LevelDef lv)
+        {
+            if (lv.checkpoints == null) return new float[0];
+            var arr = new float[lv.checkpoints.Length];
+            for (var i = 0; i < arr.Length; i++)
+            {
+                var x = SnapFlat(lv, lv.checkpoints[i].x, 0.3f, 2f);
+                arr[i] = float.IsNaN(x) ? lv.checkpoints[i].x : x;
+            }
+            return arr;
         }
 
         /// <summary>
@@ -313,7 +441,7 @@ namespace LumenTrail.EditorTools
             var rect = sprite.rect;
 
             var ppu = sprite.pixelsPerUnit <= 0.01f ? 32f : sprite.pixelsPerUnit;
-            var halfHeight = sprite.bounds.extents.y;
+            var pivotY = sprite.pivot.y;   // 轴心（像素，相对精灵矩形左下角）；不能假设一定在正中
 
             try
             {
@@ -332,8 +460,8 @@ namespace LumenTrail.EditorTools
                     {
                         if (px[y * w + x].a > 0.1f)
                         {
-                            // 璇ヨ涓績瀵瑰簲鐨勪笘鐣屽亸绉?
-            var offset = (y + 0.5f) / ppu - halfHeight;
+                            // 该行中心相对轴心的世界偏移
+                            var offset = (y + 0.5f - pivotY) / ppu;
                             BottomCache[key] = offset;
                             return offset;
                         }
@@ -342,8 +470,65 @@ namespace LumenTrail.EditorTools
             }
             catch { }
 
-            BottomCache[key] = -halfHeight;
-            return -halfHeight;
+            // 读不到像素时退回整张贴图底边（相对轴心）
+            var fb = -pivotY / ppu;
+            BottomCache[key] = fb;
+            return fb;
+        }
+
+        /// <summary>某个精灵「最低不透明像素」相对精灵轴心的 y 偏移（世界单位，未缩放）。</summary>
+        public static float OpaqueBottom(string spriteKey)
+        {
+            return GetOpaqueBottomOffset(ArtBaker.Load(spriteKey));
+        }
+
+        static readonly System.Collections.Generic.Dictionary<string, float> BaseHalfCache =
+            new System.Collections.Generic.Dictionary<string, float>();
+
+        /// <summary>
+        /// 精灵底座（最低不透明行及其上一行）不透明像素的横向半宽（世界单位，未缩放，取轴心两侧较大者）。
+        /// 用来判断物件放在这里会不会跨到相邻的台阶上。
+        /// </summary>
+        static float GetOpaqueBaseHalfWidth(Sprite sprite)
+        {
+            if (sprite == null) return 0.5f;
+            var key = sprite.name;
+            float cached;
+            if (BaseHalfCache.TryGetValue(key, out cached)) return cached;
+
+            var tex = sprite.texture;
+            var rect = sprite.rect;
+            var ppu = sprite.pixelsPerUnit <= 0.01f ? 32f : sprite.pixelsPerUnit;
+            var pivotX = sprite.pivot.x;
+            var half = 0.5f;
+
+            try
+            {
+                var w = Mathf.RoundToInt(rect.width);
+                var h = Mathf.RoundToInt(rect.height);
+                var px = tex.GetPixels(Mathf.RoundToInt(rect.x), Mathf.RoundToInt(rect.y), w, h);
+
+                var firstRow = -1;
+                for (var y = 0; y < h && firstRow < 0; y++)
+                    for (var x = 0; x < w; x++)
+                        if (px[y * w + x].a > 0.1f) { firstRow = y; break; }
+
+                if (firstRow >= 0)
+                {
+                    var minC = w;
+                    var maxC = -1;
+                    for (var y = firstRow; y < Mathf.Min(h, firstRow + 2); y++)
+                        for (var x = 0; x < w; x++)
+                            if (px[y * w + x].a > 0.1f) { if (x < minC) minC = x; if (x > maxC) maxC = x; }
+                    var left = (minC + 0.5f - pivotX) / ppu;
+                    var right = (maxC + 0.5f - pivotX) / ppu;
+                    half = Mathf.Max(Mathf.Abs(left), Mathf.Abs(right));
+                }
+            }
+            catch { }
+
+            BaseHalfCache[key] = half;
+            return half;
         }
 
         // ---------------------------------------------------------- 瑁呴グ
@@ -367,61 +552,58 @@ namespace LumenTrail.EditorTools
                 sr.color = new Color(1f, 1f, 1f, 0.55f);
             }
 
-            // 鏍戜笌鐏屾湪锛氱簿纭创鍦?
+            // 树与灌木：精确贴地（按精灵真实不透明底边），并且底座必须落在平整地面上、
+            // 两侧不能有更高的墙（树在地面之后渲染，会被墙裁掉一半）、上方不能有平台穿过。
             for (var x = 0; x < lv.length; x++)
             {
                 var r = rnd.Next(100);
                 if (r > 16) continue;
 
-                var h = lv.heights[x];
-                var surfaceY = h + 0.5f;   // 璇ユ牸鍦伴潰椤堕儴
-            var isTree = rnd.Next(100) > 35;
+                var isTree = rnd.Next(100) > 35;
                 var key = isTree
                     ? (rnd.Next(2) == 0 ? "tree_0" : "tree_1")
                     : "bush";
                 var scale = isTree ? (0.9f + (float)rnd.NextDouble() * 0.25f) : 1f;
+                var jitter = (float)rnd.NextDouble() * 0.5f - 0.25f;
 
-                var worldX = OriginX + x + ((float)rnd.NextDouble() * 0.5f - 0.25f);
+                var half = GetOpaqueBaseHalfWidth(ArtBaker.Load(key)) * scale + 0.02f;
+                var gx = FindDecorSpot(lv, x + jitter, half, isTree ? 2.5f * scale : 0.7f, 3f);
+                if (float.IsNaN(gx)) continue;   // 这附近没有干净的位置就不放，避免半悬空 / 被墙裁切
 
-                DecoOnGround(parent, isTree ? "Tree" : "Bush", key, worldX, surfaceY, -1, scale);
+                DecoOnGround(parent, isTree ? "Tree" : "Bush", key, OriginX + gx, TerrainTop(lv, gx), -1, scale);
             }
 
-            // 鑽変笡涓庤槕鑿?
+            // 草 / 花 / 蘑菇：统一按各自精灵的真实不透明底边贴地
+            // （原来一律 +0.25，花和蘑菇比草高，会整朵陷进土里 0.11）
             for (var x = 0; x < lv.length; x++)
             {
                 var r = rnd.Next(100);
                 if (r > 42) continue;
 
-                var h = lv.heights[x];
-                var go = new GameObject("Grass");
-                go.transform.SetParent(parent, false);
-                go.transform.position = Cell(x, h + 0.5f)
-                    + new Vector3((float)rnd.NextDouble() * 0.5f - 0.25f, 0.25f, 0f);
+                var roll = rnd.Next(10);
+                var key = roll > 7 ? "mushroom" : (roll > 6 ? "glowflower" : "grass");
+                var jitter = (float)rnd.NextDouble() * 0.5f - 0.25f;
 
-                var sr = go.AddComponent<SpriteRenderer>();
-                sr.sprite = ArtBaker.Load(rnd.Next(10) > 7 ? "mushroom" : (rnd.Next(10) > 6 ? "glowflower" : "grass"));
-                sr.sortingOrder = 3;
+                var half = GetOpaqueBaseHalfWidth(ArtBaker.Load(key)) + 0.02f;
+                var gx = SnapFlat(lv, x + jitter, half, 2f);
+                if (float.IsNaN(gx)) continue;
+
+                DecoOnGround(parent, "Grass", key, OriginX + gx, TerrainTop(lv, gx), 3);
             }
 
-            // 鐭冲ご
+            // 石头
             for (var x = 2; x < lv.length; x += 9)
             {
-                var h = lv.heights[x];
-                var go = new GameObject("Rock");
-                go.transform.SetParent(parent, false);
-                go.transform.position = Cell(x, h + 0.5f) + Vector3.up * 0.2f;
-                var sr = go.AddComponent<SpriteRenderer>();
-                sr.sprite = ArtBaker.Load(rnd.Next(2) == 0 ? "rock_0" : "rock_1");
-                sr.sortingOrder = 3;
+                var rockKey = rnd.Next(2) == 0 ? "rock_0" : "rock_1";
+                var gx = SnapFlat(lv, x, GetOpaqueBaseHalfWidth(ArtBaker.Load(rockKey)) + 0.02f, 3f);
+                if (float.IsNaN(gx)) continue;
+                DecoOnGround(parent, "Rock", rockKey, OriginX + gx, TerrainTop(lv, gx), 3);
             }
 
-            // 璺墝
-            var sign = new GameObject("Sign");
-            sign.transform.SetParent(parent, false);
-            sign.transform.position = Cell(3f, lv.heights[3] + 0.5f) + Vector3.up * 0.9f;
-            var ssr = sign.AddComponent<SpriteRenderer>();
-            ssr.sprite = ArtBaker.Load("sign");
-            ssr.sortingOrder = 3;
+            // 路牌：立在出生点附近平整的地面上（原来固定 +0.9，整块牌子悬空 0.42）
+            var signX = SnapFlat(lv, 3f, GetOpaqueBaseHalfWidth(ArtBaker.Load("sign")) + 0.02f, 3f);
+            if (!float.IsNaN(signX))
+                DecoOnGround(parent, "Sign", "sign", OriginX + signX, TerrainTop(lv, signX), 3);
         }
 
         // ---------------------------------------------------------- 鏀堕泦
@@ -861,23 +1043,21 @@ namespace LumenTrail.EditorTools
         static List<Vector2> PlanSpikes(LevelDef lv)
         {
             var cpWorld = new List<Vector2>();
-            if (lv.checkpoints != null)
-            {
-                foreach (var cp in lv.checkpoints)
-                    cpWorld.Add(new Vector2(OriginX + cp.x, TerrainTop(lv, cp.x)));
-            }
+            var cpXs = CheckpointXs(lv);
+            for (var i = 0; i < cpXs.Length; i++)
+                cpWorld.Add(new Vector2(OriginX + cpXs[i], TerrainTop(lv, cpXs[i])));
 
             var springWorld = new List<Vector2>();
-            if (lv.springs != null)
-            {
-                foreach (var sp in lv.springs)
-                    springWorld.Add(new Vector2(OriginX + sp.x, TerrainTop(lv, sp.x)));
-            }
+            var springXs = SpringXs(lv);
+            for (var i = 0; i < springXs.Length; i++)
+                if (!float.IsNaN(springXs[i]))
+                    springWorld.Add(new Vector2(OriginX + springXs[i], TerrainTop(lv, springXs[i])));
 
             var placed = new List<Vector2>();
             var skipped = 0;
             var relocated = 0;
-            var relocateSteps = new[] { 3.5f, -3.5f, 5f, -5f, 6.5f, -6.5f, 8f, -8f };
+            // 就近 relocation：先小步后大步，尽量保住地刺数量（不改变关卡难度设计）
+            var relocateSteps = new[] { 1f, -1f, 2f, -2f, 3f, -3f, 3.5f, -3.5f, 5f, -5f, 6.5f, -6.5f, 8f, -8f };
 
             foreach (var s in lv.spikes)
             {
@@ -886,6 +1066,8 @@ namespace LumenTrail.EditorTools
                 // 现在一律贴着该格真实的地表顶面摆放（spike 精灵底部的不透明像素 ≈ 0）。
                 var gx = s.x;
                 var foot = new Vector2(OriginX + gx, TerrainTop(lv, gx));
+                float flatSurface;
+                var flat = FlatSupport(lv, gx, 0.5f, out flatSurface);
 
                 // 1) 检查点保护：冲突直接跳过
                 if (ConflictWithAny(foot, cpWorld, true))
@@ -895,8 +1077,8 @@ namespace LumenTrail.EditorTools
                     continue;
                 }
 
-                // 2) 弹簧正上方：尝试挪到附近一块干净的地面上（重新按新位置的地形高度贴地）
-                if (ConflictWithAny(foot, springWorld, false) || NearPlaced(foot, placed))
+                // 2) 底座跨台阶（半悬空 / 半埋进墙）或压到弹簧 / 其他地刺：挪到附近一块平整干净的地面上
+                if (!flat || ConflictWithAny(foot, springWorld, false) || NearPlaced(foot, placed))
                 {
                     var moved = false;
                     foreach (var dx in relocateSteps)
@@ -904,7 +1086,9 @@ namespace LumenTrail.EditorTools
                         var nx = gx + dx;
                         if (nx < 0f || nx > lv.length - 1f) continue;
 
-                        var nf = new Vector2(OriginX + nx, TerrainTop(lv, nx));
+                        float ns;
+                        if (!FlatSupport(lv, nx, 0.5f, out ns)) continue;   // 底座必须整格平整
+                        var nf = new Vector2(OriginX + nx, ns);
                         if (ConflictWithAny(nf, cpWorld, true)) continue;
                         if (ConflictWithAny(nf, springWorld, false)) continue;
                         if (NearPlaced(nf, placed)) continue;
@@ -919,7 +1103,7 @@ namespace LumenTrail.EditorTools
                     if (!moved)
                     {
                         skipped++;
-                        Debug.Log("[SafeZone] 跳过地刺 (" + s.x + "," + s.y + ")（弹簧/其他地刺占位，附近找不到干净位置）");
+                        Debug.Log("[SafeZone] 跳过地刺 (" + s.x + "," + s.y + ")（跨台阶/弹簧/其他地刺占位，附近找不到平整干净位置）");
                         continue;
                     }
 
@@ -1004,14 +1188,19 @@ namespace LumenTrail.EditorTools
         static void BuildMechanisms(Transform parent, LevelDef lv)
         {
             // 寮圭哀
-            if (lv.springs != null)
+            var springXs = SpringXs(lv);
+            for (var si = 0; si < springXs.Length; si++)
             {
-                foreach (var s in lv.springs)
+                if (float.IsNaN(springXs[si]))
+                {
+                    Debug.LogWarning("[SafeZone] 弹簧 " + lv.springs[si] + " 附近没有平整地面，已跳过");
+                    continue;
+                }
                 {
                     var go = new GameObject("Spring");
                     go.transform.SetParent(parent, false);
-                    // 贴合：弹簧精灵（32×20）不透明底边贴住地形顶面
-                    go.transform.position = StandCenter("spring_2", OriginX + s.x, TerrainTop(lv, s.x));
+                    // 贴合：弹簧精灵（32×20）不透明底边贴住地形顶面；落点已吸附到整格平整的地面
+                    go.transform.position = StandCenter("spring_2", OriginX + springXs[si], TerrainTop(lv, springXs[si]));
 
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = ArtBaker.Load("spring_2");
@@ -1028,8 +1217,16 @@ namespace LumenTrail.EditorTools
             // 鏈ㄧ
             if (lv.crates != null)
             {
-                foreach (var c in lv.crates)
+                for (var ci = 0; ci < lv.crates.Length; ci++)
                 {
+                    var c = lv.crates[ci];
+                    // 箱子宽 1.1：底座不能跨台阶（否则一半悬在崖边），也不能压在甲虫出生点上
+                    var cx = SnapFlat(lv, c.x, 0.55f, 3f, x => BeetleOverlap(lv, x, 0.55f));
+                    if (float.IsNaN(cx))
+                    {
+                        Debug.LogWarning("[SafeZone] 木箱 " + c + " 附近没有平整地面，已跳过");
+                        continue;
+                    }
                     var go = new GameObject("Crate");
                     go.transform.SetParent(parent, false);
 
@@ -1043,8 +1240,8 @@ namespace LumenTrail.EditorTools
 
                     go.transform.localScale = new Vector3(CrateW, CrateH, 1f);
                     // 贴合：箱子底边落在地表顶面（之前少算了地表 +0.5，整只箱子陷进地里半格）
-                    var crateSurface = SupportTop(lv, c.x);
-                    go.transform.position = new Vector3(OriginX + c.x, crateSurface + CrateH * 0.5f, 0f);
+                    var crateSurface = TerrainTop(lv, cx);
+                    go.transform.position = new Vector3(OriginX + cx, crateSurface + CrateH * 0.5f, 0f);
 
                     var rb = go.AddComponent<Rigidbody2D>();
                     rb.gravityScale = 4f;
@@ -1163,13 +1360,21 @@ namespace LumenTrail.EditorTools
             var spawnedPlates = new List<PressurePlate>();
             if (lv.plates != null)
             {
-                foreach (var pl in lv.plates)
+                for (var pi = 0; pi < lv.plates.Length; pi++)
                 {
-                    // 贴合：压力板落在该格地表上（旧数据 pl.y 是过期的绝对高度，会让整块板浮在空中）
-                    var surface = TerrainTop(lv, pl.x);
+                    var pl = lv.plates[pi];
+                    // 贴合：压力板落在该格地表上（旧数据 pl.y 是过期的绝对高度，会让整块板浮在空中）；
+                    // 可见板宽 1.3、触发区宽 1.6，底座不能跨台阶
+                    var px = SnapFlat(lv, pl.x, 0.8f, 3f, x => BeetleOverlap(lv, x, 0.8f));
+                    if (float.IsNaN(px))
+                    {
+                        Debug.LogWarning("[SafeZone] 压力板 " + pl + " 附近没有平整地面，已跳过");
+                        continue;
+                    }
+                    var surface = TerrainTop(lv, px);
                     var go = new GameObject("PressurePlate");
                     go.transform.SetParent(parent, false);
-                    go.transform.position = new Vector3(OriginX + pl.x, surface, 0f);
+                    go.transform.position = new Vector3(OriginX + px, surface, 0f);
 
                     // 贴图缩放到 1.3×0.55 做成薄板，只作用于视觉子物体，避免把触发器也一起缩放
                     var vis = new GameObject("Visual");
@@ -1219,7 +1424,9 @@ namespace LumenTrail.EditorTools
                 var dgo = new GameObject("KeyDoor");
                 dgo.transform.SetParent(parent, false);
                 // 贴合：门精灵 1×1.5，底边贴住该格地表（原来直接放 doorPos.y，L2/L5 悬空、L4 只剩一截露头）
-                dgo.transform.position = StandCenter("door_closed", OriginX + lv.doorPos.x, TerrainTop(lv, lv.doorPos.x));
+                var doorX = SnapFlat(lv, lv.doorPos.x, 0.5f, 3f, x => BeetleOverlap(lv, x, 0.5f));
+                if (float.IsNaN(doorX)) doorX = lv.doorPos.x;
+                dgo.transform.position = StandCenter("door_closed", OriginX + doorX, TerrainTop(lv, doorX));
 
                 var dsr = dgo.AddComponent<SpriteRenderer>();
                 dsr.sprite = ArtBaker.Load("door_closed");

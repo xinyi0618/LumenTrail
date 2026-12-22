@@ -36,9 +36,32 @@ namespace LumenTrail.EditorTools
                 n++;
             }
 
+            EnsureReadable();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             if (n > 0) Debug.Log("[LumenTrail] 像素资源已烘焙：" + n + " 张");
+        }
+
+        /// <summary>
+        /// 关卡生成器要按「精灵真实不透明底边」把物件贴到地面上，必须能读到像素。
+        /// 旧资源是 isReadable=0（读像素会抛异常并退回整张贴图底边，底部带透明边的物件因此悬空），
+        /// 这里统一打开可读并重新导入。
+        /// </summary>
+        public static void EnsureReadable()
+        {
+            var guids = AssetDatabase.FindAssets("t:Texture2D", new[] { ResFolder });
+            var changed = 0;
+            foreach (var g in guids)
+            {
+                var path = AssetDatabase.GUIDToAssetPath(g);
+                if (!path.EndsWith(".png", System.StringComparison.OrdinalIgnoreCase)) continue;
+                var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (imp == null || imp.isReadable) continue;
+                imp.isReadable = true;
+                imp.SaveAndReimport();
+                changed++;
+            }
+            if (changed > 0) Debug.Log("[LumenTrail] 已开启像素资源可读：" + changed + " 张");
         }
 
         static void Configure(string path)
@@ -51,6 +74,7 @@ namespace LumenTrail.EditorTools
             imp.spritePixelsPerUnit = PixelArt.PPU;
             imp.filterMode = FilterMode.Point;
             imp.textureCompression = TextureImporterCompression.Uncompressed;
+            imp.isReadable = true;   // 生成器需要读像素求真实不透明底边
             imp.mipmapEnabled = false;
             imp.alphaIsTransparency = true;
             imp.wrapMode = TextureWrapMode.Clamp;

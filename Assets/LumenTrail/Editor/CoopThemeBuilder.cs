@@ -62,11 +62,11 @@ namespace LumenTrail.EditorTools
                     break;
 
                 case CoopKind.PlateDoor:
-                    BuildDoor(obj, objGo.transform, def, existingDoor);
+                    BuildDoor(obj, objGo.transform, def, existingDoor, levelIndex);
                     break;
 
                 case CoopKind.Lift:
-                    BuildLift(obj, objGo.transform, def);
+                    BuildLift(obj, objGo.transform, def, levelIndex);
                     break;
 
                 case CoopKind.SyncPortal:
@@ -79,7 +79,7 @@ namespace LumenTrail.EditorTools
             }
 
             // ---------------------------------------------------------- 踏板
-            BuildSwitches(rootT, def, obj);
+            BuildSwitches(rootT, def, obj, levelIndex);
 
             Debug.Log("[Coop] 第 " + (levelIndex + 1) + " 关 " + def.kind + " 生成完成");
         }
@@ -105,12 +105,18 @@ namespace LumenTrail.EditorTools
             obj.bridge = bridge;
         }
 
-        static void BuildDoor(CoopObjective obj, Transform parent, CoopDef def, GameObject existingDoor)
+        static void BuildDoor(CoopObjective obj, Transform parent, CoopDef def, GameObject existingDoor, int levelIndex)
         {
             var go = new GameObject("CoopDoor");
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = Vector3.zero;
-            go.transform.localScale = new Vector3(1f, 1.5f, 1f);
+            // 门贴图本身就是 1×1.5；再乘 1.5 会变成 2.25 高、比碰撞体高出一截，底边也会埋进地里
+            go.transform.localScale = Vector3.one;
+
+            // 门高 1.5：底边必须站在地表上（原来直接用 targetPos.y，下半截会埋进地里）
+            var lv = LevelCatalog.All()[levelIndex];
+            var dx = LevelBuilder.SnapFlat(lv, def.targetPos.x, 0.5f, 3f);
+            if (float.IsNaN(dx)) dx = def.targetPos.x;
+            go.transform.position = new Vector3(LevelCatalog.OriginX + dx, LevelBuilder.TerrainTop(lv, dx) + 0.75f, 0f);
 
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = ArtBaker.Load("door_closed");
@@ -124,12 +130,19 @@ namespace LumenTrail.EditorTools
             obj.pauseSeconds = 0f;
         }
 
-        static void BuildLift(CoopObjective obj, Transform parent, CoopDef def)
+        static void BuildLift(CoopObjective obj, Transform parent, CoopDef def, int levelIndex)
         {
+            var lv = LevelCatalog.All()[levelIndex];
+            var halfW = Mathf.Max(0.5f, def.targetSize.x * 0.5f);
+            var lx = LevelBuilder.SnapFlat(lv, def.targetPos.x, halfW, 3f);
+            if (float.IsNaN(lx)) lx = def.targetPos.x;
+
             var go = new GameObject("CoopLift");
             go.transform.SetParent(parent, false);
+            // 可见木板（moving_platform_m 只有格顶 9px 有内容）底边贴住地面；
+            // 碰撞体也对齐到同一块木板，避免角色站上去时脚陷进板面
             go.transform.position = new Vector3(
-                LevelCatalog.OriginX + def.targetPos.x, def.targetPos.y, 0f);
+                LevelCatalog.OriginX + lx, LevelBuilder.TerrainTop(lv, lx) - LevelBuilder.OpaqueBottom("moving_platform_m"), 0f);
             go.transform.localScale = new Vector3(1f, 1f, 1f);
 
             var vis = new GameObject("Visual");
@@ -145,7 +158,8 @@ namespace LumenTrail.EditorTools
             rb.interpolation = RigidbodyInterpolation2D.Interpolate;
 
             var col = go.AddComponent<BoxCollider2D>();
-            col.size = new Vector2(def.targetSize.x, 0.45f);
+            col.size = new Vector2(def.targetSize.x, 0.28125f);
+            col.offset = new Vector2(0f, 0.359375f);
 
             var lift = go.AddComponent<CoopLift>();
             lift.upperY = def.liftTopY;
@@ -184,26 +198,34 @@ namespace LumenTrail.EditorTools
 
         // ============================================================ 踏板
 
-        static void BuildSwitches(Transform parent, CoopDef def, CoopObjective obj)
+        static void BuildSwitches(Transform parent, CoopDef def, CoopObjective obj, int levelIndex)
         {
             var group = new GameObject("CoopSwitches");
             group.transform.SetParent(parent, false);
+            var lv = LevelCatalog.All()[levelIndex];
 
             for (var i = 0; i < def.switchPos.Length; i++)
             {
                 var p = def.switchPos[i];
+                // 可见板宽 1.5：底座不能跨台阶，落点吸附到平整地面
+                var sx = LevelBuilder.SnapFlat(lv, p.x, 0.75f, 3f);
+                if (float.IsNaN(sx)) sx = p.x;
 
                 var go = new GameObject("CoopSwitch_" + i);
                 go.transform.SetParent(group.transform, false);
                 go.transform.position = new Vector3(
-                    LevelCatalog.OriginX + p.x, p.y, 0f);
+                    LevelCatalog.OriginX + sx, LevelBuilder.TerrainTop(lv, sx), 0f);
+                go.transform.localScale = new Vector3(1.5f, 1f, 1f);
 
-                // 视觉：一块发光的小板
-                var sr = go.AddComponent<SpriteRenderer>();
+                // 视觉：一块发光的小板。贴图只有顶部 9px 有内容，
+                // 所以把板面下移「不透明底边偏移」，让可见板面刚好贴住地面（原来整块板悬空 0.22）
+                var vis = new GameObject("Visual");
+                vis.transform.SetParent(go.transform, false);
+                vis.transform.localPosition = new Vector3(0f, -LevelBuilder.OpaqueBottom("platform_thin_m"), 0f);
+                var sr = vis.AddComponent<SpriteRenderer>();
                 sr.sprite = ArtBaker.Load("platform_thin_m");
                 sr.sortingOrder = 5;
                 sr.color = new Color(1f, 0.84f, 0.45f, 1f);
-                go.transform.localScale = new Vector3(1.5f, 1f, 1f);
 
                 var col = go.AddComponent<BoxCollider2D>();
                 col.isTrigger = true;
