@@ -193,7 +193,7 @@ namespace LumenTrail
             }
         }
 
-        static async UniTask<CloudAuthResult> AuthenticateAsync(string endpoint, string user, string pass)
+        static async UniTask<CloudAuthResult> AuthenticateAsync(string endpoint, string user, string pass, List<SaveEntry> seed = null)
         {
             var invalid = Validate(user, pass);
             if (invalid != null) return new CloudAuthResult { ok = false, error = invalid };
@@ -206,12 +206,30 @@ namespace LumenTrail
             catch (Exception ex) { return new CloudAuthResult { ok = false, error = "服务器响应无法解析：" + ex.Message }; }
             if (reply == null || !reply.ok || reply.account == null || string.IsNullOrEmpty(reply.token))
                 return new CloudAuthResult { ok = false, error = reply != null && !string.IsNullOrEmpty(reply.error) ? reply.error : "账号服务器返回失败" };
-            return ImportServerAccount(reply, pass);
+            // 首次注册共享账号：如果这台电脑本来就有同名同密码的本机离线账号，把它作为初始快照上传，
+            // 这样从“本机离线模式”切到共享服务器不会丢掉已有进度；已有服务器数据的账号绝不覆盖。
+            var seededLocalProgress = false;
+            if (endpoint == "/api/register" && seed != null && seed.Count > 0 &&
+                (reply.account.data == null || reply.account.data.Count == 0))
+            {
+                reply.account.data = seed;
+                seededLocalProgress = true;
+            }
+            var imported = ImportServerAccount(reply, pass);
+            if (imported.ok && seededLocalProgress)
+            {
+                imported.message = "注册成功，已将本机原有进度上传到共享服务器";
+                NotifyLocalSave();
+            }
+            return imported;
         }
 
         public static UniTask<CloudAuthResult> RegisterAsync(string user, string pass)
         {
-            return AuthenticateAsync("/api/register", user, pass);
+            // 只有本机已有同名且密码匹配的账号才作为迁移种子；全新电脑/密码不符时 seed=null，仍以服务器为准。
+            var local = SaveStore.FindAccount(user);
+            var seed = local != null && local.passHash == Account.Hash(pass, user) ? CopyEntries(local.data) : null;
+            return AuthenticateAsync("/api/register", user, pass, seed);
         }
 
         public static UniTask<CloudAuthResult> LoginAsync(string user, string pass)
