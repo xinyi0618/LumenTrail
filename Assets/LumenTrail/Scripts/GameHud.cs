@@ -64,10 +64,19 @@ namespace LumenTrail
         // 操作提示
         Text controlsText;
 
+        // 每关一套 HUD 主题（和背景 / 地形 / 开场字幕同一套配色）
+        int themeIndex;
+        Color themeAccent;
+        Color themeSoft;
+
         void Awake()
         {
             Instance = this;
+            themeIndex = GameManager.Instance != null ? GameManager.Instance.levelIndex : 0;
+            themeAccent = LevelVisuals.Accent(themeIndex);
+            themeSoft = LevelVisuals.AccentSoft(themeIndex);
             Build();
+            ApplyLevelHudTheme();
         }
 
         void OnDestroy() { if (Instance == this) Instance = null; }
@@ -87,6 +96,96 @@ namespace LumenTrail
             BuildControls();
             BuildPause();
             BuildEnd();
+        }
+
+        Image HudImage(string path)
+        {
+            var t = root.Find(path);
+            return t != null ? t.GetComponent<Image>() : null;
+        }
+
+        Text HudText(string path)
+        {
+            var t = root.Find(path);
+            return t != null ? t.GetComponent<Text>() : null;
+        }
+
+        static Color Alpha(Color c, float a) { c.a = a; return c; }
+
+        /// <summary>
+        /// 把同一套关卡主题色铺到 HUD 各处：
+        /// 苔径薄荷绿 / 风廊赤霞橙 / 高塔星蓝紫 / 裂缝极光青 / 熔心熔火橙。
+        /// 只改 Image / Text 颜色，不改布局、字号、交互。
+        /// </summary>
+        void ApplyLevelHudTheme()
+        {
+            var accent = themeAccent;
+            var soft = themeSoft;
+            var panel = LevelVisuals.PanelBg(themeIndex);
+            var deep = LevelVisuals.PanelDeep(themeIndex);
+            var slot = new Color(accent.r * 0.16f, accent.g * 0.16f, accent.b * 0.16f, 1f);
+            var ink = Color.Lerp(Color.white, soft, 0.55f);
+            ink.a = 1f;
+
+            // ---- 左上状态栏
+            var im = HudImage("StatusBar"); if (im != null) im.color = panel;
+            im = HudImage("StatusBar/Glow"); if (im != null) im.color = Alpha(accent, 0.14f);
+            im = HudImage("StatusBar/Stroke"); if (im != null) im.color = Alpha(accent, 0.44f);
+            im = HudImage("StatusBar/TopLine"); if (im != null) im.color = Alpha(soft, 0.30f);
+            var tx = HudText("StatusBar/DustText"); if (tx != null) tx.color = soft;
+            tx = HudText("StatusBar/DashLabel"); if (tx != null) tx.color = soft;
+            im = HudImage("StatusBar/DashBg"); if (im != null) im.color = slot;
+            im = HudImage("StatusBar/DashBg/Stroke"); if (im != null) im.color = Alpha(accent, 0.36f);
+            im = HudImage("StatusBar/DashBg/Fill"); if (im != null) im.color = accent;
+
+            // ---- 右上关卡 / 计时 / 进度
+            im = HudImage("TopRight"); if (im != null) im.color = panel;
+            im = HudImage("TopRight/Glow"); if (im != null) im.color = Alpha(accent, 0.13f);
+            im = HudImage("TopRight/Stroke"); if (im != null) im.color = Alpha(accent, 0.38f);
+            im = HudImage("TopRight/TopLine"); if (im != null) im.color = Alpha(soft, 0.32f);
+            tx = HudText("TopRight/Level"); if (tx != null) tx.color = accent;
+            tx = HudText("TopRight/Time"); if (tx != null) tx.color = ink;
+            tx = HudText("TopRight/ProgLabel"); if (tx != null) tx.color = soft;
+            im = HudImage("TopRight/ProgBg"); if (im != null) im.color = slot;
+            im = HudImage("TopRight/ProgBg/Stroke"); if (im != null) im.color = Alpha(accent, 0.38f);
+            im = HudImage("TopRight/ProgBg/Fill"); if (im != null) im.color = accent;
+
+            im = HudImage("GoalBg"); if (im != null) im.color = Alpha(panel, 0.74f);
+            tx = HudText("GoalBg/GoalText"); if (tx != null) tx.color = soft;
+
+            // ---- 中央提示 / 开场字幕
+            im = HudImage("ToastBg"); if (im != null) im.color = Alpha(panel, 0.82f);
+            im = HudImage("Intro/Glow"); if (im != null) im.color = Alpha(accent, 0.20f);
+            tx = HudText("Intro/Title"); if (tx != null) tx.color = accent;
+            tx = HudText("Intro/Sub"); if (tx != null) tx.color = soft;
+            var titleOutline = root.Find("Intro/Title").GetComponent<Outline>();
+            if (titleOutline != null)
+                titleOutline.effectColor = new Color(accent.r * 0.22f, accent.g * 0.22f, accent.b * 0.22f, 0.92f);
+
+            // ---- 底部操作提示
+            im = HudImage("ControlsBg"); if (im != null) im.color = Alpha(panel, 0.86f);
+            im = HudImage("ControlsBg/Stroke"); if (im != null) im.color = Alpha(accent, 0.28f);
+            tx = HudText("Controls"); if (tx != null) tx.color = soft;
+
+            // ---- 暂停 / 结算面板
+            im = HudImage("Pause/Box"); if (im != null) im.color = deep;
+            im = HudImage("Pause/Box/Glow"); if (im != null) im.color = Alpha(accent, 0.17f);
+            im = HudImage("Pause/Box/Stroke"); if (im != null) im.color = Alpha(accent, 0.52f);
+            tx = HudText("Pause/Box/T"); if (tx != null) tx.color = accent;
+            im = HudImage("Pause/Box/Divider"); if (im != null) im.color = Alpha(accent, 0.28f);
+            tx = HudText("Pause/Box/Hint"); if (tx != null) tx.color = Alpha(soft, 0.78f);
+
+            im = HudImage("End/Box"); if (im != null) im.color = deep;
+            im = HudImage("End/Box/Glow"); if (im != null) im.color = Alpha(accent, 0.17f);
+            im = HudImage("End/Box/Stroke"); if (im != null) im.color = Alpha(accent, 0.56f);
+            tx = HudText("End/Box/Title"); if (tx != null) tx.color = accent;
+            tx = HudText("End/Box/Grade"); if (tx != null) tx.color = accent;
+            tx = HudText("End/Box/Hint"); if (tx != null) tx.color = soft;
+            tx = HudText("End/Box/Stats"); if (tx != null) tx.color = ink;
+            im = HudImage("End/Box/GradeGlow"); if (im != null) im.color = Alpha(accent, 0.20f);
+            var gradeOutline = root.Find("End/Box/Grade").GetComponent<Outline>();
+            if (gradeOutline != null)
+                gradeOutline.effectColor = new Color(accent.r * 0.22f, accent.g * 0.22f, accent.b * 0.22f, 0.92f);
         }
 
         void BuildTopLeft()
@@ -927,9 +1026,9 @@ namespace LumenTrail
                     {
                         var g = gm.Grade();
                         endTitle.text = "灯 塔 点 亮";
-                        endTitle.color = UiKit.Gold;
+                        endTitle.color = themeAccent;
                         endGrade.text = g;
-                        endGrade.color = g == "S" ? UiKit.Gold : (g == "A" ? UiKit.Green : UiKit.Blue);
+                        endGrade.color = g == "S" ? themeAccent : (g == "A" ? UiKit.Green : UiKit.Blue);
                         endStats.text = "用时  " + gm.Elapsed.ToString("0.0") + " 秒\n" +
                                         "光屑  " + gm.Dust + " / " + gm.DustTotal + "　　灯芯  " + gm.Wicks + " / " + gm.totalWicks + "\n" +
                                         "击败敌人  " + gm.EnemiesKilled;
@@ -950,7 +1049,7 @@ namespace LumenTrail
                     }
 
                     if (gm.IsLevelComplete && gradeGlowImg != null)
-                        gradeGlowImg.color = new Color(1f, 0.85f, 0.4f, 0.20f);
+                        gradeGlowImg.color = new Color(themeAccent.r, themeAccent.g, themeAccent.b, 0.20f);
                 }
             }
         }
@@ -961,7 +1060,7 @@ namespace LumenTrail
         {
             if (toastText == null) return;
             toastText.text = msg;
-            toastText.color = new Color(1f, 0.92f, 0.55f, 1f);
+            toastText.color = new Color(themeSoft.r, themeSoft.g, themeSoft.b, 1f);
             toastTimer = 2f;
         }
 
@@ -970,6 +1069,7 @@ namespace LumenTrail
             if (introGroup == null) return;
             introGroup.gameObject.SetActive(true);
             introTitle.text = levelName;
+            introSub.text = LevelVisuals.IntroLine(themeIndex);
             introGroup.alpha = 1f;
             introTimer = 1.6f;
         }

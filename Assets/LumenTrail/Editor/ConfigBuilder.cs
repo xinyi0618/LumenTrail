@@ -51,5 +51,19 @@ namespace LumenTrail.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
         }
+
+        /// <summary>把 LevelCatalog.Defaults() 的最新关卡数据同步回可编辑的 LevelDatabase.asset（重建场景前调用）。</summary>
+        [MenuItem("Tools/LumenTrail/关卡数据同步（Defaults → LevelDatabase）")]
+        public static void RefreshLevelDatabase()
+        {
+            Ensure();
+            var levelPath = Dir + "/LevelDatabase.asset";
+            var db = AssetDatabase.LoadAssetAtPath<LevelDatabase>(levelPath);
+            if (db == null) return;
+            db.levels = LevelCatalog.Defaults();
+            EditorUtility.SetDirty(db);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Config] LevelDatabase 已同步最新关卡默认值（" + db.levels.Length + " 关）");
+        }
     }
 }

@@ -328,7 +328,9 @@ namespace LumenTrail
             };
 
             l.heights = H(84,
-                new[] { 8, 11, 2 }, new[] { 18, 21, 4 }, new[] { 30, 33, 1 },
+                // 风廊开场：一段被风磨出的起伏小丘（拾级上行再顺坡下行），不再是平地+方台
+                new[] { 0, 1, 1 }, new[] { 2, 3, 2 }, new[] { 4, 5, 3 }, new[] { 6, 7, 2 }, new[] { 8, 9, 1 },
+                new[] { 18, 21, 4 }, new[] { 30, 33, 1 },
                 new[] { 42, 45, 3 }, new[] { 54, 57, 5 }, new[] { 66, 69, 2 }, new[] { 76, 79, 4 });
 
             l.platforms = new[]
@@ -345,21 +347,21 @@ namespace LumenTrail
 
             l.beetles = new[]
             {
-                new Vector3(9f, 2f, 1.5f), new Vector3(20f, 2f, 1.5f),
+                new Vector3(13f, 2f, 1.6f), new Vector3(20f, 2f, 1.5f),
                 new Vector3(31f, 2f, 2f), new Vector3(43f, 2f, 1.8f),
                 new Vector3(55f, 2f, 2f), new Vector3(68f, 2f, 1.5f), new Vector3(77f, 1.5f, 1.5f)
             };
 
             l.moths = new[]
             {
-                new Vector3(15f, 9f, 0f), new Vector3(27f, 11f, 0f),
+                new Vector3(7f, 9f, 0f), new Vector3(16f, 10f, 0f), new Vector3(25f, 11f, 0f),
                 new Vector3(38f, 10f, 0f), new Vector3(50f, 11f, 0f),
                 new Vector3(62f, 12f, 0f), new Vector3(74f, 10f, 0f)
             };
 
             l.spikes = new[]
             {
-                new Vector3(6f, 0f, 0f), new Vector3(14f, 2f, 0f), new Vector3(25f, 4f, 0f),
+                new Vector3(11f, 0f, 0f), new Vector3(14f, 2f, 0f), new Vector3(25f, 4f, 0f),
                 new Vector3(32f, 1f, 0f), new Vector3(45f, 3f, 0f), new Vector3(56f, 5f, 0f),
                 new Vector3(67f, 2f, 0f), new Vector3(78f, 4f, 0f)
             };
@@ -435,7 +437,9 @@ namespace LumenTrail
             };
 
             l.heights = H(76,
-                new[] { 6, 9, 2 }, new[] { 16, 19, 4 }, new[] { 30, 33, 1 },
+                // 高塔开场：层层收窄的塔基台阶（1→2→3→4 级），从地面直接拔高
+                new[] { 1, 2, 1 }, new[] { 3, 4, 2 }, new[] { 5, 6, 3 }, new[] { 7, 9, 4 }, new[] { 10, 11, 2 },
+                new[] { 16, 19, 4 }, new[] { 30, 33, 1 },
                 new[] { 44, 47, 5 }, new[] { 58, 61, 3 }, new[] { 68, 71, 6 });
 
             l.platforms = new[]
@@ -469,7 +473,7 @@ namespace LumenTrail
 
             l.beetles = new[]
             {
-                new Vector3(7f, 2f, 1.5f), new Vector3(17f, 4f, 1.5f),
+                new Vector3(4f, 2f, 1f), new Vector3(17f, 4f, 1.5f),
                 new Vector3(31f, 1f, 1.8f), new Vector3(45f, 5f, 2f),
                 new Vector3(59f, 3f, 1.5f), new Vector3(69f, 6f, 1.2f),
                 new Vector3(24f, 12f, 1.5f), new Vector3(38f, 16f, 1.8f)
@@ -477,14 +481,14 @@ namespace LumenTrail
 
             l.moths = new[]
             {
-                new Vector3(14f, 15f, 0f), new Vector3(26f, 19f, 0f),
+                new Vector3(8f, 11f, 0f), new Vector3(14f, 15f, 0f), new Vector3(26f, 19f, 0f),
                 new Vector3(39f, 18f, 0f), new Vector3(52f, 20f, 0f),
                 new Vector3(66f, 16f, 0f)
             };
 
             l.spikes = new[]
             {
-                new Vector3(5f, 0f, 0f), new Vector3(20f, 4f, 0f), new Vector3(34f, 0f, 0f),
+                new Vector3(12f, 0f, 0f), new Vector3(20f, 4f, 0f), new Vector3(34f, 0f, 0f),
                 new Vector3(48f, 5f, 0f), new Vector3(62f, 3f, 0f)
             };
 
@@ -554,7 +558,9 @@ namespace LumenTrail
             };
 
             l.heights = H(92,
-                new[] { 4, 7, 2 }, new[] { 18, 21, 3 }, new[] { 32, 35, 1 },
+                // 裂缝开场：高低错落的碎岩尖柱（平地起脊：2-1-3-2-4-3）锯齿形断面
+                new[] { 4, 5, 2 }, new[] { 6, 8, 1 }, new[] { 9, 10, 3 },
+                new[] { 12, 13, 2 }, new[] { 14, 15, 4 }, new[] { 18, 21, 3 }, new[] { 32, 35, 1 },
                 new[] { 46, 49, 4 }, new[] { 60, 63, 2 }, new[] { 74, 77, 5 },
                 new[] { 86, 89, 3 });
 
@@ -572,14 +578,14 @@ namespace LumenTrail
 
             l.beetles = new[]
             {
-                new Vector3(6f, 2f, 1.5f), new Vector3(20f, 3f, 2f),
+                new Vector3(14f, 4f, 0.9f), new Vector3(20f, 3f, 2f),
                 new Vector3(34f, 1f, 1.5f), new Vector3(48f, 4f, 1.8f),
                 new Vector3(62f, 2f, 2f), new Vector3(76f, 5f, 1.5f), new Vector3(88f, 3f, 1.2f)
             };
 
             l.moths = new[]
             {
-                new Vector3(14f, 9f, 0f), new Vector3(28f, 10f, 0f),
+                new Vector3(8f, 8f, 0f), new Vector3(21f, 10f, 0f), new Vector3(28f, 10f, 0f),
                 new Vector3(42f, 11f, 0f), new Vector3(56f, 10f, 0f),
                 new Vector3(70f, 12f, 0f), new Vector3(84f, 11f, 0f)
             };
@@ -648,7 +654,9 @@ namespace LumenTrail
             };
 
             l.heights = H(100,
-                new[] { 5, 8, 2 }, new[] { 14, 17, 4 }, new[] { 24, 27, 1 },
+                // 熔心开场：从高台边缘下望，断续的焦岩台阶通向熔心（3-2-1-0-3-4 断崖地形）
+                new[] { 0, 2, 3 }, new[] { 4, 5, 2 }, new[] { 6, 7, 1 }, new[] { 11, 12, 3 }, new[] { 14, 17, 4 },
+                new[] { 24, 27, 1 },
                 new[] { 34, 37, 5 }, new[] { 44, 47, 2 }, new[] { 54, 57, 6 },
                 new[] { 64, 67, 3 }, new[] { 74, 77, 7 }, new[] { 84, 87, 4 },
                 new[] { 94, 97, 6 });
@@ -670,7 +678,7 @@ namespace LumenTrail
 
             l.beetles = new[]
             {
-                new Vector3(6f, 2f, 1.2f), new Vector3(15f, 4f, 1.5f), new Vector3(25f, 1f, 1.5f),
+                new Vector3(4f, 2f, 1f), new Vector3(7f, 1f, 0.9f), new Vector3(15f, 4f, 1.5f), new Vector3(25f, 1f, 1.5f),
                 // (35,5) 原本巡逻 33.1~36.9，与 (36,5) 上升的载人台阶重叠，会被托上天；
                 // 收到 34.4~35.0，避开台阶左缘 35.05
                 new Vector3(34.5f, 5f, 0.3f),
@@ -684,14 +692,14 @@ namespace LumenTrail
 
             l.moths = new[]
             {
-                new Vector3(12f, 11f, 0f), new Vector3(22f, 13f, 0f), new Vector3(32f, 10f, 0f),
+                new Vector3(8f, 8f, 0f), new Vector3(12f, 11f, 0f), new Vector3(22f, 13f, 0f), new Vector3(32f, 10f, 0f),
                 new Vector3(42f, 14f, 0f), new Vector3(52f, 11f, 0f), new Vector3(62f, 15f, 0f),
                 new Vector3(72f, 12f, 0f), new Vector3(82f, 16f, 0f), new Vector3(92f, 13f, 0f)
             };
 
             l.spikes = new[]
             {
-                new Vector3(3f, 0f, 0f), new Vector3(10f, 2f, 0f), new Vector3(15f, 4f, 0f),
+                new Vector3(9f, 0f, 0f), new Vector3(10f, 2f, 0f), new Vector3(15f, 4f, 0f),
                 new Vector3(21f, 4f, 0f), new Vector3(26f, 1f, 0f), new Vector3(31f, 2f, 0f),
                 new Vector3(38f, 5f, 0f), new Vector3(41f, 2f, 0f), new Vector3(48f, 2f, 0f),
                 new Vector3(53f, 6f, 0f), new Vector3(58f, 3f, 0f), new Vector3(63f, 3f, 0f),

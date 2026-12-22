@@ -10,6 +10,9 @@ namespace LumenTrail
     [DefaultExecutionOrder(1000)]   // 晚于 CinemachineBrain 的 LateUpdate，用当帧的新相机位置算视差
     public class ParallaxBackground : MonoBehaviour
     {
+        [Tooltip("关卡下标（0..4）：决定远近两层云的染色")]
+        public int levelIndex;
+
         class Layer
         {
             public Transform[] items;
@@ -28,9 +31,9 @@ namespace LumenTrail
             if (cam == null || !cam.orthographic) { enabled = false; return; }
 
             // 远层：大而淡的云，几乎不动
-            layers.Add(MakeLayer("ParallaxFar", new[] { "cloud_0", "cloud_1" }, 5, 10.5f, 0.035f, new Color(0.60f, 0.68f, 0.95f, 0.16f), 3.1f, -30, 5.2f));
+            layers.Add(MakeLayer("ParallaxFar", new[] { "cloud_0", "cloud_1" }, 5, 10.5f, 0.035f, LevelVisuals.CloudFar(levelIndex), 3.1f, -30, 5.2f));
             // 近层：小而亮一点，移动稍快
-            layers.Add(MakeLayer("ParallaxNear", new[] { "cloud_1", "cloud_0" }, 4, 12.5f, 0.085f, new Color(0.62f, 0.70f, 0.92f, 0.22f), 1.9f, -26, 2.6f));
+            layers.Add(MakeLayer("ParallaxNear", new[] { "cloud_1", "cloud_0" }, 4, 12.5f, 0.085f, LevelVisuals.CloudNear(levelIndex), 1.9f, -26, 2.6f));
         }
 
         Layer MakeLayer(string name, string[] sprites, int count, float spacing, float factor, Color color, float scale, int order, float yBase)

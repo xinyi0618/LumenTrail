@@ -10,6 +10,9 @@ namespace LumenTrail
     [RequireComponent(typeof(Camera))]
     public class StarfieldBackdrop : MonoBehaviour
     {
+        [Tooltip("关卡下标（0..4）：选择该关的天空渐变/星云/星点配色")]
+        public int levelIndex;
+
         Camera cam;
         Transform quad;
         Material mat;
@@ -17,8 +20,18 @@ namespace LumenTrail
         void Start()
         {
             cam = GetComponent<Camera>();
-            mat = LumenFx.Backdrop;
-            if (cam == null || mat == null) { enabled = false; return; }
+            var baseMat = LumenFx.Backdrop;
+            if (cam == null || baseMat == null) { enabled = false; return; }
+
+            // 每关用独立材质实例，星云/星点颜色与密度随关卡切换，不污染其它场景共享的 Mat_Starfield。
+            mat = new Material(baseMat);
+            mat.name = "RuntimeBackdrop_L" + (levelIndex + 1);
+            mat.SetColor("_TopColor", LevelVisuals.SkyTop(levelIndex));
+            mat.SetColor("_BottomColor", LevelVisuals.SkyBottom(levelIndex));
+            mat.SetColor("_NebulaColor", LevelVisuals.SkyNebula(levelIndex));
+            mat.SetFloat("_NebulaAmount", LevelVisuals.NebulaAmount(levelIndex));
+            mat.SetFloat("_StarAmount", LevelVisuals.StarAmount(levelIndex));
+            mat.SetFloat("_Twinkle", LevelVisuals.TwinkleSpeed(levelIndex));
 
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             go.name = "StarfieldBackdrop";
@@ -39,6 +52,11 @@ namespace LumenTrail
 
             quad = go.transform;
             Fit();
+        }
+
+        void OnDestroy()
+        {
+            if (mat != null) Destroy(mat);
         }
 
         void LateUpdate()

@@ -53,6 +53,8 @@ namespace LumenTrail.EditorTools
             BuildTerrain(terrain, lv);
             BuildPlatforms(terrain, oneWay, lv);
             BuildDecor(deco, lv);
+            // 关卡主题：地形/平台/装饰的整体染色（各关植被与岩土色季相不同）
+            ApplyLevelPalette(terrain, oneWay, deco, idx);
 
             // 地刺位置必须先算出来：收集品/道具的摆放要避开它们，
             // 否则会出现「捡东西必然掉血」的陷阱（第二关原来的幸运方块就在地刺正上方）。
@@ -93,7 +95,7 @@ namespace LumenTrail.EditorTools
             // 鐜╁
             var start = Cell(0f, Height(lv, 0f) + 1.8f);
             var hero = BuildHero(root, start);
-            BuildCamera(root, start, lv, hero.transform);
+            BuildCamera(root, start, lv, hero.transform, idx);
             BuildSystems(root, hero, respawns[0], idx, lv, collect);
 
             var path = "Assets/Scenes/LumenTrail_Level0" + (idx + 1) + ".unity";
@@ -1342,7 +1344,30 @@ namespace LumenTrail.EditorTools
             return hc;
         }
 
-        static void BuildCamera(Transform parent, Vector3 start, LevelDef lv, Transform hero)
+        static void ApplyLevelPalette(Transform terrain, Transform oneWay, Transform deco, int idx)
+        {
+            var tint = LevelVisuals.TerrainTint(idx);
+            foreach (var sr in terrain.GetComponentsInChildren<SpriteRenderer>(true))
+                if (sr != null) sr.color = new Color(sr.color.r * tint.r, sr.color.g * tint.g, sr.color.b * tint.b, sr.color.a);
+            foreach (var sr in oneWay.GetComponentsInChildren<SpriteRenderer>(true))
+                if (sr != null) sr.color = new Color(sr.color.r * tint.r, sr.color.g * tint.g, sr.color.b * tint.b, sr.color.a);
+            foreach (var sr in deco.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (sr == null) continue;
+                if (sr.gameObject.name == "Cloud")
+                {
+                    var c = LevelVisuals.CloudFar(idx);
+                    c.a = sr.color.a;
+                    sr.color = c;
+                }
+                else
+                {
+                    sr.color = new Color(sr.color.r * tint.r, sr.color.g * tint.g, sr.color.b * tint.b, sr.color.a);
+                }
+            }
+        }
+
+        static void BuildCamera(Transform parent, Vector3 start, LevelDef lv, Transform hero, int idx)
         {
             var go = new GameObject("Main Camera");
             go.tag = "MainCamera";
@@ -1353,13 +1378,15 @@ namespace LumenTrail.EditorTools
             cam.orthographic = true;
             cam.orthographicSize = 7.5f;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.10f, 0.13f, 0.26f);
+            cam.backgroundColor = LevelVisuals.CameraBg(idx);
             cam.nearClipPlane = -30f;
             cam.farClipPlane = 30f;
 
             go.AddComponent<AudioListener>();
-            go.AddComponent<StarfieldBackdrop>();
-            go.AddComponent<ParallaxBackground>();
+            var backdrop = go.AddComponent<StarfieldBackdrop>();
+            backdrop.levelIndex = idx;
+            var parallax = go.AddComponent<ParallaxBackground>();
+            parallax.levelIndex = idx;
 
             // ---- Cinemachine：Main Camera 只留一个 Brain，实际镜头由 Virtual Camera 驱动
             var brain = go.AddComponent<CinemachineBrain>();

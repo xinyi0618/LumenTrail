@@ -665,9 +665,14 @@ namespace LumenTrail
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = new Vector2(w, h);
 
-            // 所有卡片外观完全一致：同样的底色、同样的描边
-            var bg = UiKit.Image(rt, !open ? UiKit.PanelLo : UiKit.Panel);
-            AddCardBorder(rt, new Color(0.30f, 0.42f, 0.62f, 0.85f), 2f, w, h);
+            // 每关一套识别色：底色、描边、徽章、提示与星点都跟着关卡主题走
+            var accent = LevelVisuals.Accent(idx);
+            var soft = LevelVisuals.AccentSoft(idx);
+            var tone = open ? accent : new Color(accent.r * 0.40f, accent.g * 0.40f, accent.b * 0.40f, 0.55f);
+            var bgColor = open ? LevelVisuals.PanelBg(idx) : UiKit.PanelLo;
+            if (open) bgColor.a = 0.97f;
+            var bg = UiKit.Image(rt, bgColor);
+            AddCardBorder(rt, open ? new Color(accent.r, accent.g, accent.b, 0.55f) : new Color(0.30f, 0.42f, 0.62f, 0.55f), 2f, w, h);
 
             // 选中态只用「金色装饰框 + 更亮底色」区分，不改变卡片结构
             if (sel)
@@ -677,10 +682,10 @@ namespace LumenTrail
                 var stImg = selTint.gameObject.AddComponent<Image>();
                 stImg.sprite = UiSkins.RoundedSolid;
                 stImg.type = Image.Type.Sliced;
-                stImg.color = new Color(0.16f, 0.24f, 0.42f, 0.55f);
+                stImg.color = new Color(accent.r * 0.32f, accent.g * 0.32f, accent.b * 0.32f, 0.55f);
                 stImg.raycastTarget = false;
 
-                UiDeco.AddCardFrame(rt, new Color(1f, 0.85f, 0.42f, 0.95f));
+                UiDeco.AddCardFrame(rt, new Color(accent.r, accent.g, accent.b, 0.95f));
             }
 
             // 悬停高亮层（事件接口驱动透明度）
@@ -689,10 +694,10 @@ namespace LumenTrail
             var glowImg = glowRt.gameObject.AddComponent<Image>();
             glowImg.sprite = UiSkins.RoundedGlow;
             glowImg.type = Image.Type.Sliced;
-            glowImg.color = new Color(1f, 0.9f, 0.5f, 0f);
+            glowImg.color = new Color(accent.r, accent.g, accent.b, 0f);
             glowImg.raycastTarget = false;
 
-            // 编号徽章：统一使用圆环素材，颜色不随选中变化
+            // 编号徽章：圆环按关卡主题着色
             var badge = UiKit.Rect(rt, "Badge");
             UiKit.Place(badge, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -14f), new Vector2(46f, 46f));
 
@@ -701,7 +706,7 @@ namespace LumenTrail
             if (ringSp != null)
             {
                 badgeImg.sprite = ringSp;
-                badgeImg.color = new Color(1f, 0.86f, 0.45f, 0.9f);
+                badgeImg.color = new Color(accent.r, accent.g, accent.b, open ? 0.9f : 0.45f);
             }
             else
             {
@@ -712,11 +717,16 @@ namespace LumenTrail
 
             var bt = UiKit.Rect(badge, "N");
             UiKit.Stretch(bt);
-            UiKit.Label(bt, (idx + 1).ToString(), 20, UiKit.GoldSoft, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.Label(bt, (idx + 1).ToString(), 20, open ? soft : UiKit.TextDim, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            // 右上角主题小签（四字）：一眼区分五关风景
+            var moodRt = UiKit.Rect(rt, "Mood");
+            UiKit.Place(moodRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -18f), new Vector2(130f, 24f));
+            UiKit.Label(moodRt, LevelVisuals.MoodBadge(idx), 14, open ? soft : new Color(0.45f, 0.48f, 0.56f), TextAnchor.MiddleRight, FontStyle.Bold);
 
             var titleRt = UiKit.Rect(rt, "Title");
             UiKit.Place(titleRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(w - 20f, 30f));
-            UiKit.Label(titleRt, def.displayName, 23, UiKit.TextMain, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.Label(titleRt, def.displayName, 23, open ? soft : UiKit.TextMain, TextAnchor.MiddleCenter, FontStyle.Bold);
 
             // 副标题：上移到标题正下方，只保留一行高度
             var subRt = UiKit.Rect(rt, "Sub");
@@ -736,7 +746,7 @@ namespace LumenTrail
             // 机制提示：放在立绘下方，与评级之间
             var hintRt = UiKit.Rect(rt, "Hint");
             UiKit.Place(hintRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(w - 20f, 34f));
-            var ht = UiKit.Label(hintRt, def.hint, 12, UiKit.Gold);
+            var ht = UiKit.Label(hintRt, def.hint, 12, open ? accent : UiKit.Gold);
             ht.horizontalOverflow = HorizontalWrapMode.Wrap;
 
             var g = LevelCatalog.Grade(idx);
@@ -754,7 +764,7 @@ namespace LumenTrail
                 new Color(0.6f, 0.68f, 0.8f));
 
             // 卡片右下角点缀星芒（参考图每张卡片都有）
-            UiDeco.AddCardSparkle(rt, new Color(1f, 0.87f, 0.5f, 0.55f));
+            UiDeco.AddCardSparkle(rt, new Color(tone.r, tone.g, tone.b, 0.55f));
 
             if (!open)
             {
