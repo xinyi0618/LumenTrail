@@ -21,6 +21,8 @@ namespace LumenTrail
         Text userListText;
         Button submitButton;
         Text submitLabel;
+        RectTransform noticeRoot;
+        Text noticeMessage;
 
         bool isRegisterMode;
         bool authPending;
@@ -148,7 +150,7 @@ namespace LumenTrail
             UiKit.Label(uLabel, "用户名", 21, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             y -= 34f;
-            userField = MakeField(panel, innerLeft, y, "输入用户名（2-16 字符）");
+            userField = MakeField(panel, innerLeft, y, "输入用户名（3-16 字符）");
 
             y -= (FieldH + 26f);
 
@@ -220,6 +222,91 @@ namespace LumenTrail
                 gameObject.SetActive(false);
                 if (OnLoggedIn != null) OnLoggedIn();
             });
+
+            BuildNoticeModal();
+        }
+
+        /// <summary>注册重名时覆盖在登录面板之上的模态提示框，而不是只改输入框下面的小字。</summary>
+        void BuildNoticeModal()
+        {
+            noticeRoot = UiKit.Rect(root, "AccountExistsNotice");
+            UiKit.Stretch(noticeRoot);
+            var dim = noticeRoot.gameObject.AddComponent<Image>();
+            dim.color = new Color(0.015f, 0.025f, 0.06f, 0.86f);
+            dim.raycastTarget = true;
+
+            var box = UiKit.Rect(noticeRoot, "Box");
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(740f, 360f));
+            var bgRt = UiKit.Rect(box, "Bg");
+            UiKit.Stretch(bgRt);
+            var bg = bgRt.gameObject.AddComponent<Image>();
+            bg.sprite = UiSkins.RoundedPanel;
+            bg.type = Image.Type.Sliced;
+            bg.color = new Color(0.09f, 0.12f, 0.21f, 1f);
+            bg.raycastTarget = false;
+            var strokeRt = UiKit.Rect(box, "Stroke");
+            UiKit.Stretch(strokeRt);
+            var stroke = strokeRt.gameObject.AddComponent<Image>();
+            stroke.sprite = UiSkins.RoundedOutline;
+            stroke.type = Image.Type.Sliced;
+            stroke.color = new Color(1f, 0.67f, 0.35f, 0.8f);
+            stroke.raycastTarget = false;
+
+            var titleRt = UiKit.Rect(box, "Title");
+            UiKit.Place(titleRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 94f), new Vector2(660f, 52f));
+            UiKit.Label(titleRt, "该账号已被注册", 36, UiKit.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            var msgRt = UiKit.Rect(box, "Message");
+            UiKit.Place(msgRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(660f, 72f));
+            noticeMessage = UiKit.Label(msgRt, "", 23, UiKit.TextMain, TextAnchor.MiddleCenter);
+            noticeMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
+            noticeMessage.verticalOverflow = VerticalWrapMode.Overflow;
+
+            var hintRt = UiKit.Rect(box, "Hint");
+            UiKit.Place(hintRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(660f, 30f));
+            UiKit.Label(hintRt, "可以点「去登录」使用这个账号，或点「更换用户名」重新注册。", 18, UiKit.TextDim, TextAnchor.MiddleCenter);
+
+            var loginRt = UiKit.Rect(box, "GoLogin");
+            UiKit.Place(loginRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-145f, -92f), new Vector2(260f, 58f));
+            var loginBtn = UiKit.Button(loginRt, "去 登 录", 23, UiKit.Green, new Color(0.05f, 0.12f, 0.07f));
+            loginBtn.onClick.AddListener(() =>
+            {
+                HideAccountNotice();
+                SetMode(false);
+                if (passField != null) { passField.text = ""; passField.ActivateInputField(); }
+                messageText.text = "该账号已注册，请输入密码登录";
+                messageText.color = UiKit.TextDim;
+                Sound.Play("ui");
+            });
+
+            var renameRt = UiKit.Rect(box, "Rename");
+            UiKit.Place(renameRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(145f, -92f), new Vector2(260f, 58f));
+            var renameBtn = UiKit.Button(renameRt, "更换用户名", 23, UiKit.PanelHi, UiKit.TextDim);
+            renameBtn.onClick.AddListener(() =>
+            {
+                HideAccountNotice();
+                SetMode(true);
+                if (userField != null) { userField.text = ""; userField.ActivateInputField(); }
+                messageText.text = "请输入新的用户名（至少 3 个字符）";
+                messageText.color = UiKit.TextDim;
+                Sound.Play("ui");
+            });
+
+            noticeRoot.gameObject.SetActive(false);
+        }
+
+        void ShowAccountExistsNotice(string user)
+        {
+            if (noticeRoot == null) BuildNoticeModal();
+            noticeRoot.gameObject.SetActive(true);
+            noticeRoot.SetAsLastSibling();
+            if (noticeMessage != null)
+                noticeMessage.text = "用户名「" + user + "」已经被人注册了，不能重复注册同一个账号。";
+        }
+
+        void HideAccountNotice()
+        {
+            if (noticeRoot != null) noticeRoot.gameObject.SetActive(false);
         }
 
         /// <summary>在面板内创建一个居中于面板宽度的输入框。</summary>
@@ -279,20 +366,24 @@ namespace LumenTrail
 
         void ToggleMode()
         {
-            isRegisterMode = !isRegisterMode;
+            SetMode(!isRegisterMode);
+            Sound.Play("ui");
+        }
+
+        void SetMode(bool register)
+        {
+            isRegisterMode = register;
 
             if (submitLabel != null)
-                submitLabel.text = isRegisterMode ? "注 册" : "登 录";
+                submitLabel.text = register ? "注 册" : "登 录";
 
             if (messageText != null)
             {
-                messageText.text = isRegisterMode
-                    ? "输入用户名和密码，点击注册即自动登录"
+                messageText.text = register
+                    ? "输入至少 3 个字符的用户名和密码，点击注册即自动登录"
                     : "";
-                messageText.color = isRegisterMode ? UiKit.TextDim : UiKit.Red;
+                messageText.color = register ? UiKit.TextDim : UiKit.Red;
             }
-
-            Sound.Play("ui");
         }
 
         void DoLogin()
@@ -315,6 +406,7 @@ namespace LumenTrail
                 string err = null;
                 bool ok;
                 string successMessage = "";
+                bool alreadyRegistered = false;
                 if (string.IsNullOrEmpty(server))
                 {
                     // 地址留空：完全保留原有的本机账号逻辑，离线也能用。
@@ -326,6 +418,8 @@ namespace LumenTrail
                             Account.Login(user, pass, out err);
                             successMessage = "注册成功，已登录（本机离线账号）";
                         }
+                        else if (err != null && (err.Contains("已存在") || err.Contains("已被注册") || err.Contains("已注册")))
+                            alreadyRegistered = true;
                     }
                     else
                     {
@@ -344,11 +438,22 @@ namespace LumenTrail
                         : await CloudAccount.LoginAsync(user, pass);
                     ok = result.ok;
                     err = result.error;
+                    alreadyRegistered = isRegisterMode && (result.code == "user_exists" ||
+                        (err != null && (err.Contains("已存在") || err.Contains("已被注册") || err.Contains("已注册"))));
                     if (ok) successMessage = result.message;
                 }
 
                 if (!ok)
                 {
+                    if (isRegisterMode && alreadyRegistered)
+                    {
+                        // 不要让她在弹窗后面还看到“正在注册…”的旧加载文案。
+                        messageText.text = "该账号已被注册，请直接登录或更换用户名";
+                        messageText.color = UiKit.Red;
+                        ShowAccountExistsNotice(user);
+                        Sound.Play("hurt");
+                        return;
+                    }
                     messageText.text = err ?? "操作失败";
                     messageText.color = UiKit.Red;
                     Sound.Play("hurt");
