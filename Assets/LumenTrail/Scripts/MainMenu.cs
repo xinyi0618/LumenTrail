@@ -863,7 +863,9 @@ namespace LumenTrail
             // 光晕
             var glow = UiKit.Rect(rt, "Glow");
             UiKit.Place(glow, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(w - 60f, 140f));
-            var gc = def.lampGlow;
+            // 角色卡底色跟随衣服主色；阿跃默认的暖黄灯色在这里改用他的蓝色外衣色，
+            // 其余三名角色仍用各自原有的灯色（与衣服配色一致，不改）。
+            var gc = def.id == "ayue" ? def.cloak : def.lampGlow;
             UiKit.Image(glow, new Color(gc.r / 255f, gc.g / 255f, gc.b / 255f, unlocked ? 0.10f : 0.02f)).raycastTarget = false;
 
             // 立绘（未解锁则压暗）
