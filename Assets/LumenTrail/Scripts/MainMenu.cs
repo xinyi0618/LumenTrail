@@ -358,6 +358,74 @@ namespace LumenTrail
                 var idx = i;
                 var b = UiKit.Button(rt, labels[i], 20, UiKit.Panel, UiKit.TextDim);
                 b.onClick.AddListener(() => { ApplyTab((Tab)idx); Sound.Play("ui"); });
+
+                // ---- 页签专属反馈（“流光”而不是角色卡那种金框）
+                // 蓝色柔光 → 选中时淡入并轻微呼吸；悬停/点击时短暂增强
+                var aura = UiDeco.AddGlow(rt, "deco_glow_blue", new Vector2(0.5f, 0.5f), new Vector2(0f, 2f),
+                    new Vector2(260f, 118f), new Color(0.42f, 0.80f, 1f, 0f));
+                aura.transform.SetAsFirstSibling();
+
+                // 青色光带：选中后由 24px 长到 86px，像点亮一条短灯路
+                var uRt = UiKit.Rect(rt, "TabGlow");
+                uRt.anchorMin = uRt.anchorMax = new Vector2(0.5f, 0f);
+                uRt.pivot = new Vector2(0.5f, 0f);
+                uRt.anchoredPosition = new Vector2(0f, 4f);
+                uRt.sizeDelta = new Vector2(24f, 4f);
+                var uImg = uRt.gameObject.AddComponent<Image>();
+                uImg.sprite = UiSkins.RoundedSolid;
+                uImg.type = Image.Type.Sliced;
+                uImg.color = new Color(0.62f, 0.91f, 1f, 0f);
+                uImg.raycastTarget = false;
+                uImg.enabled = false;
+
+                // 金色光点：选中时沿青色光带来回滑动
+                var beadRt = UiKit.Rect(rt, "TabBead");
+                beadRt.anchorMin = beadRt.anchorMax = new Vector2(0.5f, 0f);
+                beadRt.pivot = new Vector2(0.5f, 0.5f);
+                beadRt.anchoredPosition = new Vector2(0f, 6f);
+                beadRt.sizeDelta = new Vector2(11f, 11f);
+                var beadImg = beadRt.gameObject.AddComponent<Image>();
+                beadImg.sprite = UiSkins.CircleSolid;
+                beadImg.color = new Color(1f, 0.89f, 0.56f, 0f);
+                beadImg.raycastTarget = false;
+                beadImg.enabled = false;
+
+                // 点击瞬间：一圈细光环向外扩散后消失
+                var rippleRt = UiKit.Rect(rt, "TabRipple");
+                rippleRt.anchorMin = rippleRt.anchorMax = rippleRt.pivot = new Vector2(0.5f, 0.5f);
+                rippleRt.anchoredPosition = Vector2.zero;
+                rippleRt.sizeDelta = new Vector2(150f, 52f);
+                var rippleImg = rippleRt.gameObject.AddComponent<Image>();
+                rippleImg.sprite = UiSkins.RoundedOutline;
+                rippleImg.type = Image.Type.Sliced;
+                // 点击光环用暖金色（只存在约 0.35 秒），和常驻的青色光带区分；不是角色卡那种静态金框
+                rippleImg.color = new Color(1f, 0.89f, 0.55f, 0f);
+                rippleImg.raycastTarget = false;
+                rippleImg.enabled = false;
+
+                // 点击瞬间：四粒青/金色小光屑从页签底边向上散开
+                var motes = new Image[4];
+                for (var mi = 0; mi < motes.Length; mi++)
+                {
+                    var mRt = UiKit.Rect(rt, "TabMote" + mi);
+                    mRt.anchorMin = mRt.anchorMax = new Vector2(0.5f, 0f);
+                    mRt.pivot = new Vector2(0.5f, 0.5f);
+                    mRt.anchoredPosition = Vector2.zero;
+                    mRt.sizeDelta = mi % 2 == 0 ? new Vector2(12f, 12f) : new Vector2(8.5f, 8.5f);
+                    var mImg = mRt.gameObject.AddComponent<Image>();
+                    mImg.sprite = UiSkins.CircleSolid;
+                    mImg.color = mi % 2 == 0 ? new Color(0.66f, 0.93f, 1f, 0f) : new Color(1f, 0.88f, 0.54f, 0f);
+                    mImg.raycastTarget = false;
+                    mImg.enabled = false;
+                    motes[mi] = mImg;
+                }
+
+                var fx = rt.gameObject.AddComponent<TabFeedback>();
+                fx.aura = aura;
+                fx.underline = uImg;
+                fx.bead = beadImg;
+                fx.ripple = rippleImg;
+                fx.motes = motes;
                 btns[i] = b;
             }
 
@@ -457,37 +525,13 @@ namespace LumenTrail
             var txt = b.GetComponentInChildren<Text>();
             if (txt != null)
             {
-                txt.color = on ? Color.white : UiKit.TextDim;
+                txt.color = on ? new Color(1f, 0.965f, 0.86f) : UiKit.TextDim;
                 txt.fontStyle = on ? FontStyle.Bold : FontStyle.Normal;
             }
 
-            // 选中时在页签下加一条高亮线
-            var rt = b.GetComponent<RectTransform>();
-            if (rt == null) return;
-
-            var existing = rt.Find("TabGlow");
-            if (on)
-            {
-                if (existing == null)
-                {
-                    var g = UiKit.Rect(rt, "TabGlow");
-                    g.anchorMin = new Vector2(0.12f, 0f);
-                    g.anchorMax = new Vector2(0.88f, 0f);
-                    g.pivot = new Vector2(0.5f, 0f);
-                    g.anchoredPosition = new Vector2(0f, 3f);
-                    g.sizeDelta = new Vector2(0f, 3f);
-
-                    var gi = g.gameObject.AddComponent<Image>();
-                    gi.sprite = UiSkins.RoundedSolid;
-                    gi.type = Image.Type.Sliced;
-                    gi.color = new Color(0.65f, 0.90f, 1f, 0.95f);
-                    gi.raycastTarget = false;
-                }
-            }
-            else if (existing != null)
-            {
-                Destroy(existing.gameObject);
-            }
+            // 选中/点击：流光光带、滑动光点、扩散光环和光屑由 TabFeedback 统一驱动
+            var fb = b.GetComponent<TabFeedback>();
+            if (fb != null) fb.SetSelected(on);
         }
 
         GameObject Spawn(RectTransform rt)
