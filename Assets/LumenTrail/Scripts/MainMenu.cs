@@ -7,14 +7,14 @@ using UnityEngine.SceneManagement;
 namespace LumenTrail
 {
     /// <summary>
-    /// 主菜单（UGUI）：关卡选择、角色选择、局域网联机、设置、制作人员。
+    /// 主菜单（UGUI）：关卡选择、角色选择、局域网联机、图鉴成就、设置、制作人员。
     /// Canvas 按 1920x1080 设计，自动适配 16:9。
     /// </summary>
     public class MainMenu : MonoBehaviour
     {
         public const string SceneName = "MainMenu";
 
-    public enum Tab { Levels, Characters, Lan, Settings, Codex, Credits }
+    public enum Tab { Levels, Characters, Lan, Codex, Settings, Credits }
 
         Canvas canvas;
         Tab tab = Tab.Levels;
@@ -342,7 +342,7 @@ namespace LumenTrail
             var bar = UiKit.Rect(root, "TabBar");
             UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -228f), new Vector2(1020f, 56f));
 
-            var labels = new[] { "关卡选择", "角色选择", "局域网联机", "设置", "图鉴成就", "制作人员" };
+            var labels = new[] { "关卡选择", "角色选择", "局域网联机", "图鉴成就", "设置", "制作人员" };
             var w = 150f;
             var gap = 10f;
             var startX = -(labels.Length * w + (labels.Length - 1) * gap) * 0.5f + w * 0.5f;
@@ -364,8 +364,8 @@ namespace LumenTrail
             tabLevels = btns[0];
             tabChars = btns[1];
             tabLan = btns[2];
-            tabSettings = btns[3];
-            tabCodex = btns[4];
+            tabCodex = btns[3];
+            tabSettings = btns[4];
             tabCredits = btns[5];
         }
 
