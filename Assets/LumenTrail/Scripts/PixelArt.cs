@@ -59,6 +59,8 @@ namespace LumenTrail
                     "beetle_0", "beetle_1", "beetle_2", "beetle_3",
                     "moth_0", "moth_1", "moth_2", "moth_3",
                     "boss_moss", "boss_wind", "boss_star", "boss_rift", "boss_magma",
+                    // 守塔首领的专属攻击特效（五关各一种，互不重复）
+                    "bossfx_spore", "bossfx_wind", "bossfx_star", "bossfx_crystal", "bossfx_magma",
 
                     // 场景装饰
                     "cloud_0", "cloud_1", "tree_0", "tree_1", "bush",

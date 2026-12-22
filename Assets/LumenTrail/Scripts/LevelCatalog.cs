@@ -569,7 +569,8 @@ namespace LumenTrail
                 new[] { 4, 5, 2 }, new[] { 6, 8, 1 }, new[] { 9, 10, 3 },
                 new[] { 12, 13, 2 }, new[] { 14, 15, 4 }, new[] { 18, 21, 3 }, new[] { 32, 35, 1 },
                 new[] { 46, 49, 4 }, new[] { 60, 63, 2 }, new[] { 74, 77, 5 },
-                new[] { 86, 89, 3 });
+                // 蛛后的战斗高台向左扩 2 格（84~89）；原入口地刺移到84，留出左右巡行空间
+                new[] { 84, 89, 3 });
 
             l.platforms = new[]
             {
@@ -601,7 +602,7 @@ namespace LumenTrail
             {
                 new Vector3(3f, 0f, 0f), new Vector3(16f, 2f, 0f), new Vector3(30f, 3f, 0f),
                 new Vector3(44f, 1f, 0f), new Vector3(58f, 4f, 0f), new Vector3(72f, 2f, 0f),
-                new Vector3(86f, 5f, 0f)
+                new Vector3(84f, 4f, 0f)
             };
 
             l.dust = new[]

@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,6 +11,7 @@ namespace LumenTrail
         public string spriteKey;
         public string name;
         public string subtitle;
+        public string hitFxKey;
         public Color accent;
     }
 
@@ -18,11 +21,11 @@ namespace LumenTrail
 
         static readonly BossInfo[] Infos =
         {
-            new BossInfo { spriteKey = "boss_moss",  name = "苔冠王虫", subtitle = "苔径 · 守塔首领", accent = new Color(0.56f, 1.00f, 0.70f, 1f) },
-            new BossInfo { spriteKey = "boss_wind",  name = "逐风枭王", subtitle = "风廊 · 守塔首领", accent = new Color(1.00f, 0.68f, 0.42f, 1f) },
-            new BossInfo { spriteKey = "boss_star",  name = "星辉石像", subtitle = "高塔 · 守塔首领", accent = new Color(0.76f, 0.82f, 1.00f, 1f) },
-            new BossInfo { spriteKey = "boss_rift",  name = "裂晶蛛后", subtitle = "裂缝 · 守塔首领", accent = new Color(0.38f, 1.00f, 0.90f, 1f) },
-            new BossInfo { spriteKey = "boss_magma", name = "岩浆怪王", subtitle = "熔心 · 守塔首领", accent = new Color(1.00f, 0.54f, 0.26f, 1f) }
+            new BossInfo { spriteKey = "boss_moss",  name = "苔冠王虫", subtitle = "苔径 · 守塔首领", hitFxKey = "bossfx_spore",   accent = new Color(0.56f, 1.00f, 0.70f, 1f) },
+            new BossInfo { spriteKey = "boss_wind",  name = "逐风枭王", subtitle = "风廊 · 守塔首领", hitFxKey = "bossfx_wind",    accent = new Color(1.00f, 0.68f, 0.42f, 1f) },
+            new BossInfo { spriteKey = "boss_star",  name = "星辉石像", subtitle = "高塔 · 守塔首领", hitFxKey = "bossfx_star",    accent = new Color(0.76f, 0.82f, 1.00f, 1f) },
+            new BossInfo { spriteKey = "boss_rift",  name = "裂晶蛛后", subtitle = "裂缝 · 守塔首领", hitFxKey = "bossfx_crystal", accent = new Color(0.38f, 1.00f, 0.90f, 1f) },
+            new BossInfo { spriteKey = "boss_magma", name = "岩浆怪王", subtitle = "熔心 · 守塔首领", hitFxKey = "bossfx_magma",   accent = new Color(1.00f, 0.54f, 0.26f, 1f) }
         };
 
         public static BossInfo Get(int levelIndex)
@@ -45,6 +48,9 @@ namespace LumenTrail
         public Color accent = Color.white;
 
         [Header("战斗")]
+        public float moveMinX;
+        public float moveMaxX;
+        public float attackInterval = 2.8f;
         public int maxStomps = 3;
         public int remainingStomps = 3;
 
@@ -64,11 +70,18 @@ namespace LumenTrail
         float phase;
         bool announced;
         Color baseVisualColor = Color.white;
+        Rigidbody2D body;
+        float homeY;
+        float moveClock;
+        float attackTimer = 1.6f;
+        bool casting;
+        string hitFxKey = "sparkle";
 
         void Awake()
         {
             sr = GetComponentInChildren<SpriteRenderer>(true);
             col = GetComponent<BoxCollider2D>();
+            body = GetComponent<Rigidbody2D>();
             visual = transform.Find("Visual");
             if (visual == null) visual = transform;
             visualBasePos = visual.localPosition;
@@ -79,13 +92,21 @@ namespace LumenTrail
         void Start()
         {
             if (maxStomps <= 0) maxStomps = BossCatalog.HitsToDefeat;
+            homeY = transform.position.y;
+            if (moveMaxX - moveMinX < 0.3f)
+            {
+                moveMinX = transform.position.x - 0.4f;
+                moveMaxX = transform.position.x + 0.4f;
+            }
             if (string.IsNullOrEmpty(displayName))
             {
                 var info = BossCatalog.Get(themeIndex);
                 displayName = info.name;
                 accent = info.accent;
             }
+            hitFxKey = BossCatalog.Get(themeIndex).hitFxKey;
             remainingStomps = maxStomps;
+            attackTimer = 1.7f + themeIndex * 0.14f;
             BuildTag();
             UpdatePips();
         }
@@ -139,20 +160,25 @@ namespace LumenTrail
         {
             if (IsDefeated) return;
 
-            if (!announced && GameManager.Instance != null && GameManager.Instance.hero != null)
+            var gm = GameManager.Instance;
+            if (!announced && gm != null && gm.hero != null)
             {
-                var d = Vector2.Distance(transform.position, GameManager.Instance.hero.transform.position);
+                var d = Vector2.Distance(transform.position, gm.hero.transform.position);
                 if (d < 8.5f)
                 {
                     announced = true;
-                    GameManager.Instance.Toast("守塔首领「" + displayName + "」：从头顶踩 " + maxStomps + " 下才能击败！");
+                    gm.Toast("守塔首领「" + displayName + "」：从头顶踩 " + maxStomps + " 下才能击败！");
                 }
             }
 
             if (flashTimer > 0f) flashTimer -= Time.deltaTime;
             if (squash > 0f) squash = Mathf.Max(0f, squash - Time.deltaTime * 6f);
 
-            if (sr != null) sr.color = flashTimer > 0f ? new Color(1f, 0.55f, 0.45f, 1f) : baseVisualColor;
+            if (sr != null)
+            {
+                sr.color = flashTimer > 0f ? new Color(1f, 0.55f, 0.45f, 1f) : baseVisualColor;
+                if (gm != null && gm.hero != null) sr.flipX = gm.hero.transform.position.x < transform.position.x;
+            }
             if (visual != null && visual != transform)
             {
                 // 纯表现：呼吸起伏 + 被踩后的压扁恢复（碰撞体不动，避免影响踩踏判定）
@@ -160,12 +186,225 @@ namespace LumenTrail
                 visual.localPosition = visualBasePos + new Vector3(0f, bob - squash * 0.10f, 0f);
                 visual.localScale = new Vector3(1f + squash * 0.07f, 1f - squash * 0.11f, 1f);
             }
+
+            if (gm == null || gm.hero == null || gm.IsGameOver || gm.IsLevelComplete || casting) return;
+            var dist = Vector2.Distance(transform.position, gm.hero.transform.position);
+            if (dist < 13f)
+            {
+                attackTimer -= Time.deltaTime;
+                if (attackTimer <= 0f)
+                {
+                    attackTimer = 999f;
+                    StartCoroutine(AttackRoutine());
+                }
+            }
+            else attackTimer = Mathf.Max(attackTimer, 1.3f);
+        }
+
+        void FixedUpdate()
+        {
+            if (IsDefeated || body == null || casting) return;
+            var gm = GameManager.Instance;
+            if (gm != null && (gm.IsGameOver || gm.IsLevelComplete)) return;
+
+            moveClock += Time.fixedDeltaTime;
+            if (themeIndex == 1)
+            {
+                // 风廊：枭王在灯塔高台上空来回滑翔，并上下浮动（不是站桩）。
+                var nx = Mathf.Lerp(moveMinX, moveMaxX, Mathf.PingPong(moveClock * 0.48f + 0.08f, 1f));
+                var ny = homeY + 0.38f + Mathf.Sin(moveClock * 2.3f + phase) * 0.20f;
+                body.MovePosition(new Vector2(nx, ny));
+            }
+            else
+            {
+                var norm = 0.27f;
+                switch (themeIndex)
+                {
+                    case 2: norm = 0.30f; break;
+                    case 3: norm = 0.44f; break;
+                    case 4: norm = 0.24f; break;
+                }
+                var nx = Mathf.Lerp(moveMinX, moveMaxX, Mathf.PingPong(moveClock * norm + 0.13f, 1f));
+                body.MovePosition(new Vector2(nx, homeY));
+            }
+        }
+
+        static bool AliveForAttack(GameManager gm)
+        {
+            return gm != null && gm.hero != null && !gm.IsGameOver && !gm.IsLevelComplete;
+        }
+
+        IEnumerator AttackRoutine()
+        {
+            if (IsDefeated) yield break;
+            casting = true;
+            attackTimer = 999f;
+            switch (themeIndex)
+            {
+                case 0: yield return AttackMoss(); break;
+                case 1: yield return AttackWind(); break;
+                case 2: yield return AttackStar(); break;
+                case 3: yield return AttackCrystal(); break;
+                default: yield return AttackMagma(); break;
+            }
+            casting = false;
+            if (!IsDefeated) attackTimer = attackInterval;
+        }
+
+        // ---- 苔径：孢子团弹（蓄力 + 三发会落地弹跳的孢子球）
+        IEnumerator AttackMoss()
+        {
+            var gm = GameManager.Instance;
+            if (!AliveForAttack(gm)) yield break;
+            squash = 1f;
+            Sound.Play("spring");
+            BossFx.Spawn("ring", transform.position + new Vector3(0f, 0.25f, 0f), new Vector2(0.6f, 0.35f), new Vector2(1.9f, 1.1f), 0.48f, new Color(0.62f, 1f, 0.64f, 0.72f), 0f, 0f, 1f);
+            for (var i = 0; i < 6; i++)
+            {
+                var sx = (i % 2 == 0 ? -1f : 1f) * (0.45f + (i % 3) * 0.14f);
+                BossFx.Spawn("particle", transform.position + new Vector3(sx, 0.3f + i * 0.1f, 0f),
+                    new Vector2(0.38f, 0.38f), new Vector2(0.06f, 0.06f), 0.5f,
+                    new Color(0.62f, 1f, 0.64f, 0.8f), 0.45f, 0f, 1f);
+            }
+            yield return new WaitForSeconds(0.55f);
+            if (!AliveForAttack(gm) || IsDefeated) yield break;
+            var dir = gm.hero.transform.position.x >= transform.position.x ? 1 : -1;
+            var origin = (Vector2)transform.position + new Vector2(dir * 0.95f, 0.28f);
+            BossProjectile.SpawnSpore(origin + new Vector2(0f, 0.05f), new Vector2(dir * 3.0f, 6.0f));
+            BossProjectile.SpawnSpore(origin + new Vector2(0f, 0.24f), new Vector2(dir * 4.2f, 5.4f));
+            BossProjectile.SpawnSpore(origin + new Vector2(0f, -0.08f), new Vector2(dir * 3.5f, 4.6f));
+        }
+
+        // ---- 风廊：横掠风刃（振翼蓄风 + 贴地/半空一记高速新月风刃）
+        IEnumerator AttackWind()
+        {
+            var gm = GameManager.Instance;
+            if (!AliveForAttack(gm)) yield break;
+            squash = 1f;
+            Sound.Play("dash");
+            BossFx.Spawn("ring", transform.position, new Vector2(0.5f, 0.4f), new Vector2(2.4f, 1.7f), 0.5f, new Color(0.55f, 1f, 0.98f, 0.65f), 0f, 0f, 1f);
+            var dir = gm.hero.transform.position.x >= transform.position.x ? 1 : -1;
+            BossFx.Spawn("bossfx_wind", transform.position + new Vector3(-dir * 0.85f, 0.05f, 0f),
+                new Vector2(0.35f, 0.35f), new Vector2(0.85f, 0.75f), 0.45f, new Color(1f, 0.8f, 0.55f, 0.8f), 0f, 0f, 1f);
+            BossFx.Spawn("bossfx_wind", transform.position + new Vector3(dir * 0.85f, -0.05f, 0f),
+                new Vector2(0.35f, 0.35f), new Vector2(0.85f, 0.75f), 0.45f, new Color(0.72f, 1f, 0.98f, 0.85f), 0f, 0f, 1f);
+            yield return new WaitForSeconds(0.55f);
+            if (!AliveForAttack(gm) || IsDefeated) yield break;
+            float floorY = col != null ? col.bounds.min.y : transform.position.y - 0.8f;
+            var origin = new Vector2(transform.position.x + dir * 1.0f,
+                Mathf.Clamp(gm.hero.transform.position.y, floorY + 0.65f, floorY + 1.25f));
+            BossProjectile.SpawnWindBlade(origin, dir);
+        }
+
+        // ---- 高塔：星辉坠雨（三道地面星纹预警后，垂直落下星箭）
+        IEnumerator AttackStar()
+        {
+            var gm = GameManager.Instance;
+            if (!AliveForAttack(gm)) yield break;
+            squash = 1f;
+            Sound.Play("lucky_reveal");
+            BossFx.Spawn("ring", transform.position + new Vector3(0f, 0.5f, 0f), new Vector2(0.6f, 0.5f), new Vector2(2.6f, 2.0f), 0.55f, new Color(0.74f, 0.66f, 1f, 0.7f), 0f, 0f, 1f);
+            for (var i = 0; i < 4; i++)
+                BossFx.Spawn("sparkle", transform.position + new Vector3(-0.45f + i * 0.3f, 0.6f + (i % 2) * 0.25f, 0f),
+                    new Vector2(0.5f, 0.5f), new Vector2(1.2f, 1.2f), 0.6f, new Color(0.82f, 0.8f, 1f, 0.8f), 0.6f, 90f, 1f);
+
+            var targets = new List<Vector2>();
+            var hx = gm.hero.transform.position.x;
+            var baseX = LevelCatalog.OriginX;
+            var len = LevelCatalog.All()[Mathf.Clamp(themeIndex, 0, 4)].length;
+            var offsets = new[] { -1.8f, 0f, 1.8f };
+            for (var i = 0; i < offsets.Length; i++)
+            {
+                var tx = Mathf.Clamp(hx + offsets[i], baseX + 1.2f, baseX + len - 1.5f);
+                var dup = false;
+                foreach (var t in targets) if (Mathf.Abs(t.x - tx) < 0.7f) { dup = true; break; }
+                if (dup) continue;
+                float gy;
+                if (!BossFx.TryGroundY(tx, gm.hero.transform.position.y + 1.5f, 32f, out gy)) continue;
+                targets.Add(new Vector2(tx, gy));
+                BossFx.Spawn("ring", new Vector3(tx, gy + 0.07f), new Vector2(0.35f, 0.2f), new Vector2(1.25f, 0.72f), 0.85f, new Color(1f, 0.82f, 0.48f, 0.8f), 0f, 0f, 1f);
+                BossFx.Spawn("sparkle", new Vector3(tx, gy + 0.28f), new Vector2(0.7f, 0.7f), new Vector2(1.9f, 1.9f), 0.85f, new Color(0.82f, 0.82f, 1f, 0.8f), 0.35f, 120f, 1f);
+            }
+            yield return new WaitForSeconds(0.85f);
+            if (!AliveForAttack(gm) || IsDefeated) yield break;
+            foreach (var t in targets)
+                BossProjectile.SpawnStarBolt(new Vector2(t.x, t.y + 8f), t.y);
+        }
+
+        // ---- 裂缝：地脉晶簇（快速潜行 + 朝玩家脚下一路刺出的晶柱波）
+        IEnumerator AttackCrystal()
+        {
+            var gm = GameManager.Instance;
+            if (!AliveForAttack(gm)) yield break;
+            squash = 1f;
+            Sound.Play("lucky_hit");
+            BossFx.Spawn("ring", transform.position + new Vector3(0f, 0.3f, 0f), new Vector2(0.45f, 0.3f), new Vector2(2.1f, 1.2f), 0.45f, new Color(0.38f, 1f, 0.88f, 0.7f), 0f, 0f, 1f);
+            BossFx.Spawn("bossfx_crystal", transform.position + new Vector3(0f, 0.15f, 0f), new Vector2(0.25f, 0.25f), new Vector2(0.6f, 0.6f), 0.42f, new Color(0.55f, 1f, 0.93f, 0.8f), 0.3f, 180f, 1f);
+            yield return new WaitForSeconds(0.45f);
+            if (!AliveForAttack(gm) || IsDefeated) yield break;
+            var dir = gm.hero.transform.position.x >= transform.position.x ? 1 : -1;
+            var startX = transform.position.x + dir * 0.95f;
+            var baseX = LevelCatalog.OriginX;
+            var len = LevelCatalog.All()[Mathf.Clamp(themeIndex, 0, 4)].length;
+            for (var i = 0; i < 6; i++)
+            {
+                var x = startX + dir * i * 1.12f;
+                if (x < baseX + 1.2f || x > baseX + len - 1.5f) break;
+                float gy;
+                if (BossFx.TryGroundY(x, transform.position.y + 1.6f, 18f, out gy))
+                {
+                    BossProjectile.SpawnCrystalSpire(new Vector2(x, gy));
+                    BossFx.Spawn("ring", new Vector3(x, gy + 0.05f), new Vector2(0.2f, 0.12f), new Vector2(0.85f, 0.45f), 0.25f, new Color(0.35f, 1f, 0.88f, 0.75f), 0f, 0f, 1f);
+                }
+                yield return new WaitForSeconds(0.10f);
+                if (IsDefeated) yield break;
+            }
+        }
+
+        // ---- 熔心：熔岩爆弹（高举蓄火 + 三发抛物线岩浆弹，落地留短时熔池）
+        IEnumerator AttackMagma()
+        {
+            var gm = GameManager.Instance;
+            if (!AliveForAttack(gm)) yield break;
+            squash = 1f;
+            Sound.Play("lucky_roll");
+            BossFx.Spawn("ring", transform.position + new Vector3(0f, 0.2f, 0f), new Vector2(0.5f, 0.35f), new Vector2(2.2f, 1.3f), 0.55f, new Color(1f, 0.5f, 0.2f, 0.75f), 0f, 0f, 1f);
+            BossFx.Spawn("bossfx_magma", transform.position + new Vector3(0f, 0.45f, 0f), new Vector2(0.3f, 0.3f), new Vector2(1.0f, 1.0f), 0.5f, new Color(1f, 0.85f, 0.5f, 0.85f), 0.45f, 140f, 1f);
+            yield return new WaitForSeconds(0.6f);
+            if (!AliveForAttack(gm) || IsDefeated) yield break;
+
+            var hx = gm.hero.transform.position.x;
+            var baseX = LevelCatalog.OriginX;
+            var len = LevelCatalog.All()[Mathf.Clamp(themeIndex, 0, 4)].length;
+            var offsets = new[] { -1.55f, 0f, 1.55f };
+            var origin = (Vector2)transform.position + new Vector2(0f, 0.32f);
+            const float g = 20f;
+            for (var i = 0; i < offsets.Length; i++)
+            {
+                var tx = Mathf.Clamp(hx + offsets[i], baseX + 1.2f, baseX + len - 1.5f);
+                float gy;
+                if (BossFx.TryGroundY(tx, Mathf.Max(transform.position.y, gm.hero.transform.position.y) + 2f, 26f, out gy))
+                {
+                    var T = 0.9f + i * 0.14f;
+                    var vel = new Vector2((tx - origin.x) / T, (gy + 0.26f - origin.y + 0.5f * g * T * T) / T);
+                    BossProjectile.SpawnMagmaBomb(origin + new Vector2(0f, 0.12f), vel, gy);
+                    BossFx.Spawn("ring", origin, new Vector2(0.2f, 0.2f), new Vector2(0.9f, 0.9f), 0.25f, new Color(1f, 0.55f, 0.22f, 0.8f), 0f, 0f, 1f);
+                }
+                yield return new WaitForSeconds(0.12f);
+                if (IsDefeated) yield break;
+            }
         }
 
         /// <summary>由 EnemyContact 的踩踏判定调用：每次有效踩踏扣除 1 点；第 3 次击败并解除灯塔封锁。</summary>
         public void TakeStomp(HeroController hero)
         {
             if (IsDefeated) return;
+
+            // 每次踩踏都打断当前蓄力/施法，首领短暂停顿，给玩家调整落点的操作窗口。
+            var wasCasting = casting;
+            StopAllCoroutines();
+            casting = false;
+            attackTimer = wasCasting ? 1.55f : Mathf.Max(attackTimer, 1.25f);
 
             remainingStomps = Mathf.Max(0, remainingStomps - 1);
             flashTimer = 0.24f;
@@ -178,6 +417,8 @@ namespace LumenTrail
                 fx.Hit(transform.position + Vector3.up * 0.45f, 1);
                 fx.Ring(transform.position + Vector3.up * 0.35f);
             }
+            BossFx.Spawn(hitFxKey, transform.position + Vector3.up * 0.35f, new Vector2(0.45f, 0.45f), new Vector2(1.35f, 1.35f), 0.38f,
+                new Color(accent.r, accent.g, accent.b, 0.9f), 0.22f, themeIndex == 1 ? 0f : 55f, 1f);
 
             var gm = GameManager.Instance;
             if (remainingStomps > 0)
@@ -192,6 +433,9 @@ namespace LumenTrail
 
         void Die()
         {
+            StopAllCoroutines();
+            casting = false;
+            attackTimer = 999f;
             IsDefeated = true;
             remainingStomps = 0;
             if (col != null) col.enabled = false;
@@ -200,12 +444,22 @@ namespace LumenTrail
             if (visual != null) visual.gameObject.SetActive(false);
             if (tagRoot != null) tagRoot.SetActive(false);
 
+            // 所有在途弹幕、预警圈、熔池一并清掉，胜利后不会被余波补刀。
+            BossProjectile.DestroyAll();
+            BossProjectile.DestroyAllFx();
+
             var fx = ParticleFx.Instance;
             if (fx != null)
             {
                 fx.Hit(transform.position + Vector3.up * 0.4f, 1);
                 fx.Collect(transform.position + Vector3.up * 0.4f, accent);
                 fx.Ring(transform.position + Vector3.up * 0.3f);
+            }
+            for (var i = 0; i < 5; i++)
+            {
+                var off = Quaternion.Euler(0f, 0f, i * 72f) * new Vector3(0f, 0.55f, 0f);
+                BossFx.Spawn(hitFxKey, transform.position + off, new Vector2(0.45f, 0.45f), new Vector2(1.55f, 1.55f), 0.68f,
+                    new Color(accent.r, accent.g, accent.b, 0.95f), 0.75f, i % 2 == 0 ? 110f : -110f, 1f);
             }
             Sound.Play("lucky_burst");
 

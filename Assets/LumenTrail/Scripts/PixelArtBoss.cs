@@ -62,6 +62,11 @@ namespace LumenTrail
                 case "boss_star":  px = BossStar();  return true;
                 case "boss_rift":  px = BossRift();  return true;
                 case "boss_magma": px = BossMagma(); return true;
+                case "bossfx_spore":   w = 20; h = 20; px = BossFxSpore();   return true;
+                case "bossfx_wind":    w = 36; h = 16; px = BossFxWind();    return true;
+                case "bossfx_star":    w = 16; h = 28; px = BossFxStar();    return true;
+                case "bossfx_crystal": w = 16; h = 28; px = BossFxCrystal(); return true;
+                case "bossfx_magma":   w = 22; h = 22; px = BossFxMagma();   return true;
                 default: return false;
             }
         }
@@ -451,6 +456,149 @@ namespace LumenTrail
             Circle(px, w, h, 12, 48, 1, orange);
 
             Outline(px, w, h, new Color32(0x11, 0x05, 0x06, 0xFF));
+            return px;
+        }
+
+        // ==================================================== 首领专属攻击特效
+
+        // 苔径：苔藓孢子球（毛茸茸的绿球 + 金色孢子核）
+        static Color32[] BossFxSpore()
+        {
+            const int w = 20, h = 20;
+            var px = Fill(w, h, new Color32(0, 0, 0, 0));
+            var rim = new Color32(0x38, 0x7A, 0x44, 0xFF);
+            var body = new Color32(0x74, 0xC8, 0x63, 0xFF);
+            var hi = new Color32(0xC8, 0xF0, 0x8A, 0xFF);
+            var core = new Color32(0xFF, 0xE2, 0x6A, 0xFF);
+            BEllipse(px, w, h, 10, 10, 9, 9, rim);
+            BEllipse(px, w, h, 10, 10, 7, 7, body);
+            BEllipse(px, w, h, 8, 13, 4, 3, hi);
+            BEllipse(px, w, h, 10, 10, 3, 3, core);
+            Circle(px, w, h, 6, 9, 1, core);
+            Circle(px, w, h, 15, 7, 1, core);
+            Circle(px, w, h, 13, 15, 1, hi);
+            // 周围飞散的细小孢子
+            px[2 * w + 2] = hi; px[17 * w + 3] = hi; px[4 * w + 17] = core; px[15 * w + 17] = body;
+            return px;
+        }
+
+        // 风廊：横向风刃（细长的新月弧，珊瑚橙刃 + 冰青高光）
+        static Color32[] BossFxWind()
+        {
+            const int w = 36, h = 16;
+            var px = Fill(w, h, new Color32(0, 0, 0, 0));
+            var outer = new Color32(0xFF, 0x7A, 0x55, 0xFF);
+            var mid = new Color32(0xFF, 0xB5, 0x78, 0xFF);
+            var ice = new Color32(0xA8, 0xFF, 0xF4, 0xFF);
+            var white = new Color32(0xFF, 0xFC, 0xE8, 0xFF);
+
+            // 外弧（大月牙，左端薄右端尖）
+            for (var x = 1; x < w - 1; x++)
+            {
+                var u = (x - 1f) / (w - 3f);
+                var bend = Mathf.Sin(u * Mathf.PI);
+                var thick = Mathf.Pow(Mathf.Sin(u * Mathf.PI), 1.25f) * 10.5f;
+                var cy = 8f + (0.5f - u) * 2.4f;
+                for (var y = Mathf.RoundToInt(cy - thick * 0.5f); y <= Mathf.RoundToInt(cy + thick * 0.5f); y++)
+                {
+                    if (y < 0 || y >= h) continue;
+                    var edge = Mathf.Abs(y - cy) / Mathf.Max(0.5f, thick * 0.5f);
+                    px[y * w + x] = edge > 0.72f ? outer : (edge > 0.38f ? mid : ice);
+                }
+                if (bend > 0.3f)
+                {
+                    var hy = Mathf.RoundToInt(cy - thick * 0.18f);
+                    if (hy >= 0 && hy < h) px[hy * w + x] = white;
+                }
+            }
+            // 尾端风丝
+            for (var i = 0; i < 4; i++) Rect(px, w, h, 2 + i * 3, 11 - i, 2, 1, i % 2 == 0 ? ice : mid);
+            return px;
+        }
+
+        // 高塔：坠落的星辉箭（金色四角星头 + 冷紫拖尾）
+        static Color32[] BossFxStar()
+        {
+            const int w = 16, h = 28;
+            var px = Fill(w, h, new Color32(0, 0, 0, 0));
+            var tailD = new Color32(0x6A, 0x6F, 0xE8, 0x88);
+            var tailL = new Color32(0xB8, 0xC7, 0xFF, 0xCC);
+            var gold = new Color32(0xFF, 0xDD, 0x66, 0xFF);
+            var white = new Color32(0xFF, 0xFA, 0xE0, 0xFF);
+            // 拖尾（上细下略粗）
+            for (var y = 8; y < h; y++)
+            {
+                var t = (float)(y - 8) / (h - 1 - 8);
+                var half = t < 0.25f ? 1 : 2;
+                var c = t < 0.35f ? tailD : tailL;
+                for (var x = 8 - half; x <= 8 + half - 1; x++)
+                    if (x >= 0 && x < w) px[y * w + x] = c;
+            }
+            // 星头
+            BDiamond(px, w, h, 8, 8, 7, 9, gold);
+            BDiamond(px, w, h, 8, 8, 3, 4, white);
+            Rect(px, w, h, 8, 1, 1, 15, gold);
+            Rect(px, w, h, 1, 8, 15, 1, gold);
+            Circle(px, w, h, 8, 8, 2, white);
+            return px;
+        }
+
+        // 裂缝：从地底刺出的晶簇（苔青→薄荷→冰白渐变棱柱）
+        static Color32[] BossFxCrystal()
+        {
+            const int w = 16, h = 28;
+            var px = Fill(w, h, new Color32(0, 0, 0, 0));
+            var deep = new Color32(0x0E, 0x5F, 0x70, 0xFF);
+            var teal = new Color32(0x1E, 0xB8, 0xB8, 0xFF);
+            var mint = new Color32(0x72, 0xF5, 0xE0, 0xFF);
+            var ice = new Color32(0xE0, 0xFF, 0xFA, 0xFF);
+            for (var y = 0; y < h - 1; y++)
+            {
+                var t = (float)y / (h - 2);
+                // 尖端略偏右，像斜长出来的水晶；边缘有小锯齿
+                var jag = (y % 5 == 0) ? 1 : 0;
+                var halfL = Mathf.RoundToInt(Mathf.Lerp(5.0f, 0.3f, t) + (y % 3 == 0 ? 1 : 0));
+                var halfR = Mathf.RoundToInt(Mathf.Lerp(4.0f, 0.2f, t));
+                var cx = 8 + Mathf.RoundToInt(t * 1.6f);
+                if (halfL < 1) halfL = 1;
+                for (var x = cx - halfL; x <= cx + halfR; x++)
+                {
+                    if (x < 0 || x >= w) continue;
+                    var lit = (x - (cx - halfL)) / (float)Mathf.Max(1, halfL + halfR);
+                    px[y * w + x] = lit < 0.32f ? teal : (lit < 0.55f ? mint : (lit > 0.82f ? ice : mint));
+                }
+                if (y < 5 || jag > 0) px[y * w + Mathf.Clamp(cx - halfL, 0, w - 1)] = deep;
+            }
+            // 底部碎裂基座
+            Rect(px, w, h, 2, 0, 12, 2, deep);
+            Rect(px, w, h, 3, 1, 4, 1, teal);
+            Rect(px, w, h, 9, 1, 4, 1, mint);
+            return px;
+        }
+
+        // 熔心：岩浆弹（暗岩外壳 + 熔橙流心 + 亮黄内核）
+        static Color32[] BossFxMagma()
+        {
+            const int w = 22, h = 22;
+            var px = Fill(w, h, new Color32(0, 0, 0, 0));
+            var rock = new Color32(0x2B, 0x12, 0x13, 0xFF);
+            var rockHi = new Color32(0x59, 0x27, 0x1D, 0xFF);
+            var red = new Color32(0xC9, 0x33, 0x16, 0xFF);
+            var orange = new Color32(0xFF, 0x85, 0x2B, 0xFF);
+            var yellow = new Color32(0xFF, 0xDC, 0x66, 0xFF);
+            var white = new Color32(0xFF, 0xF6, 0xC8, 0xFF);
+            BEllipse(px, w, h, 11, 11, 10, 10, rock);
+            BEllipse(px, w, h, 11, 11, 8, 8, red);
+            BEllipse(px, w, h, 11, 11, 6, 6, orange);
+            BEllipse(px, w, h, 10, 11, 3, 3, yellow);
+            Circle(px, w, h, 10, 12, 1, white);
+            // 暗岩碎壳
+            BEllipse(px, w, h, 5, 6, 3, 2, rockHi);
+            BEllipse(px, w, h, 17, 15, 3, 2, rockHi);
+            Circle(px, w, h, 15, 5, 1, rock);
+            Circle(px, w, h, 6, 17, 1, rock);
+            // 向外溅出的火星
+            px[1 * w + 13] = orange; px[20 * w + 8] = yellow; px[16 * w + 21] = orange; px[3 * w + 1] = red;
             return px;
         }
     }

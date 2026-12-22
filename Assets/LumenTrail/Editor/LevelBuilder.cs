@@ -1063,9 +1063,17 @@ namespace LumenTrail.EditorTools
             boss.displayName = info.name;
             boss.accent = info.accent;
             boss.maxStomps = BossCatalog.HitsToDefeat;
+            // 各首领巡逻中心范围（相对 OriginX 的关卡格坐标），已按碰撞体半宽避开地刺、门与灯塔。
+            var patrolMin = new[] { 63.00f, 75.20f, 48.45f, 85.70f, 94.50f };
+            var patrolMax = new[] { 66.00f, 78.60f, 49.95f, 87.40f, 96.45f };
+            var intervals = new[] { 2.90f, 2.45f, 3.00f, 2.55f, 2.90f };
+            boss.moveMinX = LevelCatalog.OriginX + patrolMin[Mathf.Clamp(levelIndex, 0, 4)];
+            boss.moveMaxX = LevelCatalog.OriginX + patrolMax[Mathf.Clamp(levelIndex, 0, 4)];
+            boss.attackInterval = intervals[Mathf.Clamp(levelIndex, 0, 4)];
 
             Debug.Log("[Boss] 第 " + (levelIndex + 1) + " 关 " + info.name + " @x=" + lv.bossPos.x + " surface=" + lv.bossPos.y +
-                      " colliderBottom=" + (lv.bossPos.y) + " stomps=" + boss.maxStomps);
+                      " colliderBottom=" + (lv.bossPos.y) + " stomps=" + boss.maxStomps +
+                      " patrol=" + patrolMin[levelIndex].ToString("0.00") + "~" + patrolMax[levelIndex].ToString("0.00"));
         }
 
         // ---------------------------------------------------------- 灏栧埡
