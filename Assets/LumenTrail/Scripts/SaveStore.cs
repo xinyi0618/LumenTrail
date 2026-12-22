@@ -219,6 +219,8 @@ namespace LumenTrail
                 }
 
                 SaveCount++;
+                // 若当前处于“共享账号服务器”会话，通知异步上传器（本机仍先原子落盘，断网可继续单机进行）。
+                CloudAccount.NotifyLocalSave();
             }
             catch (Exception e)
             {
@@ -236,6 +238,35 @@ namespace LumenTrail
         public static AccountRecord FindAccount(string user)
         {
             return FindAccountIn(Data, user);
+        }
+
+        /// <summary>
+        /// 共享账号模式：服务器账号是权威源。写入本机缓存并设为当前用户，后续变更再异步上传。
+        /// 不删除本机其他离线账号；由 CloudAccount 在 suppressUpload 保护下调用，避免回写造成回环。
+        /// </summary>
+        public static void ApplyCloudAccount(string user, string passHash, int created, List<SaveEntry> entries, bool makeCurrent)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(user)) return;
+            var rec = FindAccountIn(data, user);
+            if (rec == null)
+            {
+                rec = new AccountRecord { user = user };
+                data.accounts.Add(rec);
+            }
+            rec.passHash = passHash ?? "";
+            rec.created = created;
+            rec.data = new List<SaveEntry>();
+            if (entries != null)
+            {
+                foreach (var e in entries)
+                {
+                    if (e == null || string.IsNullOrEmpty(e.key)) continue;
+                    rec.data.Add(new SaveEntry { key = e.key, value = e.value ?? "" });
+                }
+            }
+            if (makeCurrent) data.currentUser = user;
+            SaveNow();
         }
 
         public static string[] AllUserNames()

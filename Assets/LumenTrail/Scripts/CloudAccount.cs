@@ -1,0 +1,389 @@
+using System;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace LumenTrail
+{
+    [Serializable]
+    public class CloudAccountPayload
+    {
+        public string user;
+        public int created;
+        public long revision;
+        public List<SaveEntry> data = new List<SaveEntry>();
+    }
+
+    [Serializable]
+    public class CloudAuthReply
+    {
+        public bool ok;
+        public string error;
+        public string code;
+        public string token;
+        public CloudAccountPayload account;
+    }
+
+    [Serializable]
+    public class CloudSyncReply
+    {
+        public bool ok;
+        public string error;
+        public string code;
+        public long revision;
+    }
+
+    [Serializable]
+    class CloudAuthRequest
+    {
+        public string user;
+        public string secret;
+    }
+
+    [Serializable]
+    class CloudSyncRequest
+    {
+        public string user;
+        public string token;
+        public long baseRevision;
+        public List<SaveEntry> data;
+    }
+
+    [Serializable]
+    class CloudLogoutRequest
+    {
+        public string token;
+    }
+
+    /// <summary>客户端侧的一次账号操作结果（给 LoginPanel 显示）。</summary>
+    public sealed class CloudAuthResult
+    {
+        public bool ok;
+        public string error = "";
+        public string message = "";
+    }
+
+    /// <summary>
+    /// 可选共享账号模式：登录界面填写“账号服务器地址”后，注册/登录/进度读写以服务器为权威；
+    /// 地址留空时完全沿用原本的本地 JSON 账号，不影响离线单机。
+    /// 网络请求用 UniTask + UnityWebRequest，进度变更后由 SaveStore.SaveNow 触发串行自动上传。
+    /// </summary>
+    public static class CloudAccount
+    {
+        public const string AddressKey = "LumenTrail.AccountServer";
+        public const int DefaultPort = 47800;
+
+        sealed class Session
+        {
+            public string user;
+            public string token;
+            public long revision;
+        }
+
+        sealed class RawReply
+        {
+            public bool transportOk;
+            public string error = "";
+            public string text = "";
+        }
+
+        static Session session;
+        static bool suppressUpload;
+        static bool uploadRunning;
+        static bool retryScheduled;
+        static int saveVersion;
+        static int uploadedVersion;
+
+        public static string Address
+        {
+            get { return SaveStore.GetGlobalString(AddressKey, ""); }
+        }
+
+        public static bool IsServerMode { get { return !string.IsNullOrEmpty(Address); } }
+        public static bool IsRemoteSessionActive { get { return session != null && SaveStore.CurrentUser == session.user; } }
+        public static string ConnectedUser { get { return session != null ? session.user : ""; } }
+        public static long Revision { get { return session != null ? session.revision : 0L; } }
+        public static string LastStatus { get; private set; } = "本机离线账号模式";
+        public static string LastError { get; private set; } = "";
+        public static int UploadCount { get; private set; }
+        public static int ConflictCount { get; private set; }
+        public static bool IsUploadPending { get { return uploadRunning || retryScheduled || uploadedVersion != saveVersion; } }
+
+        public static string NormalizeAddress(string raw)
+        {
+            raw = (raw ?? "").Trim();
+            if (raw.Length == 0) return "";
+            if (!raw.StartsWith("http://") && !raw.StartsWith("https://")) raw = "http://" + raw;
+            var scheme = raw.IndexOf("://", StringComparison.Ordinal);
+            var hostStart = scheme + 3;
+            var slash = raw.IndexOf('/', hostStart);
+            var hostEnd = slash >= 0 ? slash : raw.Length;
+            var hostPart = raw.Substring(0, hostEnd);
+            if (hostPart.IndexOf(':', hostStart) < 0) hostPart += ":" + DefaultPort;
+            return (hostPart + (slash >= 0 ? raw.Substring(slash) : "")).TrimEnd('/');
+        }
+
+        /// <summary>登录界面提交时保存地址；留空=离线本机模式。返回规范化后的地址。</summary>
+        public static string SaveAddress(string raw)
+        {
+            var normalized = NormalizeAddress(raw);
+            if (normalized != Address)
+            {
+                if (session != null) EndSessionLocally(false);
+                SaveStore.SetGlobalString(AddressKey, normalized);
+            }
+            return normalized;
+        }
+
+        static string Validate(string user, string pass)
+        {
+            if (string.IsNullOrWhiteSpace(user)) return "用户名不能为空";
+            if (user.Length < 2) return "用户名至少 2 个字符";
+            if (user.Length > 16) return "用户名最多 16 个字符";
+            if (user.Contains("|")) return "用户名不能包含 |";
+            if (string.IsNullOrEmpty(pass) || pass.Length < 3) return "密码至少 3 位";
+            return null;
+        }
+
+        static string AuthDigest(string user, string pass)
+        {
+            using (var sha = SHA256.Create())
+            {
+                var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes("LumenTrailAuth::" + user + "::" + pass));
+                var sb = new StringBuilder(bytes.Length * 2);
+                foreach (var b in bytes) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        static async UniTask<RawReply> PostAsync(string path, string json, int timeoutSeconds)
+        {
+            var address = Address;
+            if (string.IsNullOrEmpty(address))
+                return new RawReply { error = "未配置账号服务器地址" };
+            using (var req = new UnityWebRequest(address + path, "POST"))
+            {
+                req.timeout = timeoutSeconds;
+                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json; charset=utf-8");
+                try
+                {
+                    using (var cts = new CancellationTokenSource())
+                    {
+                        cts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds + 1));
+                        await req.SendWebRequest().ToUniTask(cancellationToken: cts.Token);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    return new RawReply { error = "账号服务器请求超时" };
+                }
+                catch (Exception ex)
+                {
+                    return new RawReply { error = "无法连接账号服务器：" + ex.Message };
+                }
+                if (req.result != UnityWebRequest.Result.Success)
+                    return new RawReply { error = "无法连接账号服务器：" + req.error };
+                return new RawReply { transportOk = true, text = req.downloadHandler.text };
+            }
+        }
+
+        static async UniTask<CloudAuthResult> AuthenticateAsync(string endpoint, string user, string pass)
+        {
+            var invalid = Validate(user, pass);
+            if (invalid != null) return new CloudAuthResult { ok = false, error = invalid };
+            if (!IsServerMode) return new CloudAuthResult { ok = false, error = "未填写账号服务器地址" };
+            var body = JsonUtility.ToJson(new CloudAuthRequest { user = user, secret = AuthDigest(user, pass) });
+            var raw = await PostAsync(endpoint, body, 5);
+            if (!raw.transportOk) return new CloudAuthResult { ok = false, error = raw.error };
+            CloudAuthReply reply;
+            try { reply = JsonUtility.FromJson<CloudAuthReply>(raw.text); }
+            catch (Exception ex) { return new CloudAuthResult { ok = false, error = "服务器响应无法解析：" + ex.Message }; }
+            if (reply == null || !reply.ok || reply.account == null || string.IsNullOrEmpty(reply.token))
+                return new CloudAuthResult { ok = false, error = reply != null && !string.IsNullOrEmpty(reply.error) ? reply.error : "账号服务器返回失败" };
+            return ImportServerAccount(reply, pass);
+        }
+
+        public static UniTask<CloudAuthResult> RegisterAsync(string user, string pass)
+        {
+            return AuthenticateAsync("/api/register", user, pass);
+        }
+
+        public static UniTask<CloudAuthResult> LoginAsync(string user, string pass)
+        {
+            return AuthenticateAsync("/api/login", user, pass);
+        }
+
+        static CloudAuthResult ImportServerAccount(CloudAuthReply reply, string pass)
+        {
+            var user = reply.account.user;
+            if (string.IsNullOrEmpty(user) || user != reply.account.user)
+                return new CloudAuthResult { ok = false, error = "服务器账号数据无效" };
+            session = null;
+            uploadRunning = false;
+            retryScheduled = false;
+            suppressUpload = true;
+            try
+            {
+                // 服务端账号是权威源：覆盖本机该账号缓存（其他本机离线账号保留），并写一份本机原子备份。
+                SaveStore.ApplyCloudAccount(user, Account.Hash(pass, user), reply.account.created, reply.account.data, true);
+            }
+            finally { suppressUpload = false; }
+            session = new Session { user = user, token = reply.token, revision = reply.account.revision };
+            saveVersion = 0;
+            uploadedVersion = 0;
+            LastError = "";
+            LastStatus = "共享账号已连接：" + user + " · rev " + reply.account.revision + " · " + Address;
+            Debug.Log("[CloudAccount] " + LastStatus + " data=" + (reply.account.data != null ? reply.account.data.Count : 0));
+            return new CloudAuthResult { ok = true, message = "已从共享服务器同步账号" };
+        }
+
+        static void EndSessionLocally(bool notifyServer)
+        {
+            if (session == null) return;
+            var old = session;
+            session = null;
+            LastStatus = "已退出共享账号";
+            if (notifyServer) SendLogout(old).Forget();
+        }
+
+        static async UniTaskVoid SendLogout(Session old)
+        {
+            try
+            {
+                await PostAsync("/api/logout", JsonUtility.ToJson(new CloudLogoutRequest { token = old.token }), 2);
+            }
+            catch { }
+        }
+
+        /// <summary>SaveStore.SaveNow 成功后调用：检测账号切换/退出，合并高频保存并串行上传到共享服务器。</summary>
+        public static void NotifyLocalSave()
+        {
+            if (suppressUpload) return;
+            if (session != null && !IsRemoteSessionActive)
+            {
+                EndSessionLocally(true);
+                return;
+            }
+            if (session == null || !IsRemoteSessionActive) return;
+            saveVersion++;
+            if (!uploadRunning) UploadLoopAsync(session).Forget();
+        }
+
+        static async UniTaskVoid UploadLoopAsync(Session current)
+        {
+            uploadRunning = true;
+            var progressed = false;
+            try
+            {
+                while (session == current && IsRemoteSessionActive && uploadedVersion != saveVersion)
+                {
+                    var version = saveVersion;
+                    var rec = SaveStore.FindAccount(current.user);
+                    if (rec == null) break;
+                    var copy = CopyEntries(rec.data);
+                    var body = JsonUtility.ToJson(new CloudSyncRequest
+                    {
+                        user = current.user,
+                        token = current.token,
+                        baseRevision = current.revision,
+                        data = copy
+                    });
+                    var raw = await PostAsync("/api/sync", body, 6);
+                    if (session != current) return;
+                    if (!raw.transportOk)
+                    {
+                        LastError = raw.error;
+                        LastStatus = "本机已保存，云端待重试";
+                        Debug.LogWarning("[CloudAccount] " + raw.error);
+                        ScheduleRetry(current);
+                        break;
+                    }
+                    CloudSyncReply reply;
+                    try { reply = JsonUtility.FromJson<CloudSyncReply>(raw.text); }
+                    catch (Exception ex)
+                    {
+                        LastError = "同步响应解析失败：" + ex.Message;
+                        ScheduleRetry(current);
+                        break;
+                    }
+                    if (reply != null && reply.ok)
+                    {
+                        current.revision = reply.revision;
+                        uploadedVersion = version;
+                        UploadCount++;
+                        LastError = "";
+                        LastStatus = "已同步 · rev " + reply.revision + " · " + DateTime.Now.ToString("HH:mm:ss");
+                        progressed = true;
+                        Debug.Log("[CloudAccount] 同步成功 " + current.user + " rev=" + reply.revision);
+                        continue;
+                    }
+                    LastError = reply != null && !string.IsNullOrEmpty(reply.error) ? reply.error : "同步失败";
+                    LastStatus = "同步失败：" + LastError;
+                    Debug.LogWarning("[CloudAccount] " + LastStatus);
+                    if (reply != null && reply.code == "conflict")
+                    {
+                        ConflictCount++;
+                        // 避免继续用旧基线反复覆盖/报错：停止本会话同步，保留本机存档，要求重新登录拉最新版本。
+                        session = null;
+                        if (GameManager.Instance != null) GameManager.Instance.Toast("云端存档已在其他设备更新，请重新登录同步");
+                    }
+                    else if (reply != null && reply.code == "unauthorized")
+                        session = null;
+                    else ScheduleRetry(current);
+                    break;
+                }
+            }
+            finally
+            {
+                uploadRunning = false;
+                if (progressed && session == current && IsRemoteSessionActive && uploadedVersion != saveVersion && !retryScheduled)
+                    UploadLoopAsync(current).Forget();
+            }
+        }
+
+        static void ScheduleRetry(Session current)
+        {
+            if (retryScheduled) return;
+            retryScheduled = true;
+            RetryAsync(current).Forget();
+        }
+
+        static async UniTaskVoid RetryAsync(Session current)
+        {
+            await UniTask.Delay(TimeSpan.FromSeconds(3), ignoreTimeScale: true);
+            retryScheduled = false;
+            if (session == current && IsRemoteSessionActive && uploadedVersion != saveVersion && !uploadRunning)
+                UploadLoopAsync(current).Forget();
+        }
+
+        public static void ResetTransientForTests()
+        {
+            session = null;
+            suppressUpload = false;
+            uploadRunning = false;
+            retryScheduled = false;
+            saveVersion = uploadedVersion = 0;
+            LastError = "";
+            LastStatus = "本机离线账号模式";
+        }
+
+        static List<SaveEntry> CopyEntries(List<SaveEntry> source)
+        {
+            var copy = new List<SaveEntry>();
+            if (source == null) return copy;
+            for (var i = 0; i < source.Count; i++)
+            {
+                var e = source[i];
+                if (e == null || string.IsNullOrEmpty(e.key)) continue;
+                copy.Add(new SaveEntry { key = e.key, value = e.value ?? "" });
+            }
+            return copy;
+        }
+    }
+}

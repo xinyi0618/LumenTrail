@@ -79,7 +79,7 @@ namespace LumenTrail
             return true;
         }
 
-        static string Hash(string pass, string salt)
+        internal static string Hash(string pass, string salt)
         {
             using (var sha = SHA256.Create())
             {
