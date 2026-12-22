@@ -49,6 +49,10 @@ namespace LumenTrail
             ApplyTab(Tab.Levels);
             EnsureMenuAudio();
 
+            // 完全重启游戏后内存会话会丢失：先用本机保存的令牌恢复云会话；
+            // 旧版留下的“已登录”没有有效令牌时必须重新登录，否则进度只写本机、不会上传。
+            CloudAccount.RestoreSessionOnStartup();
+
             // 未登录则先弹出登录界面
             if (!Account.IsLoggedIn)
             {

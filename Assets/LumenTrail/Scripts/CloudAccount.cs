@@ -103,6 +103,10 @@ namespace LumenTrail
         // Publishable key is designed to be embedded in clients. Authorization is enforced by the SQL RPCs + RLS.
         public const string SupabaseUrl = "https://ejuxwntekhnrybtxhkti.supabase.co";
         public const string SupabasePublishableKey = "sb_publishable_fNRhd-xf9IFubFTXZvCdjw_UfLgbG8r";
+        const string SessionUserKey = "LumenTrail.CloudSession.user";
+        const string SessionTokenKey = "LumenTrail.CloudSession.token";
+        const string SessionRevisionKey = "LumenTrail.CloudSession.revision";
+        const string SessionEndpointKey = "LumenTrail.CloudSession.endpoint";
 
         sealed class Session
         {
@@ -321,6 +325,7 @@ namespace LumenTrail
             uploadedVersion = 0;
             LastError = "";
             LastStatus = "共享账号已连接：" + user + " · rev " + reply.account.revision + " · " + Address;
+            PersistSession();
             Debug.Log("[CloudAccount] " + LastStatus + " data=" + (reply.account.data != null ? reply.account.data.Count : 0));
             return new CloudAuthResult { ok = true, message = "已从共享服务器同步账号" };
         }
@@ -330,8 +335,76 @@ namespace LumenTrail
             if (session == null) return;
             var old = session;
             session = null;
+            ClearSessionPrefs();
             LastStatus = "已退出共享账号";
             if (notifyServer) SendLogout(old).Forget();
+        }
+
+        static void PersistSession()
+        {
+            if (session == null) return;
+            var previousSuppress = suppressUpload;
+            suppressUpload = true;
+            try
+            {
+                // Tokens are stored only in this device's local save (like a browser session cookie), never in the repo.
+                SaveStore.SetGlobalString(SessionUserKey, session.user);
+                SaveStore.SetGlobalString(SessionTokenKey, session.token);
+                SaveStore.SetGlobalString(SessionRevisionKey, session.revision.ToString());
+                SaveStore.SetGlobalString(SessionEndpointKey, Address);
+            }
+            finally { suppressUpload = previousSuppress; }
+        }
+
+        static void ClearSessionPrefs()
+        {
+            var previousSuppress = suppressUpload;
+            suppressUpload = true;
+            try
+            {
+                if (SaveStore.GetGlobalString(SessionTokenKey, "").Length > 0)
+                {
+                    SaveStore.SetGlobalString(SessionUserKey, "");
+                    SaveStore.SetGlobalString(SessionTokenKey, "");
+                    SaveStore.SetGlobalString(SessionRevisionKey, "0");
+                    SaveStore.SetGlobalString(SessionEndpointKey, "");
+                }
+            }
+            finally { suppressUpload = previousSuppress; }
+        }
+
+        /// <summary>
+        /// MainMenu.Start 调用：恢复进程重启前的云会话令牌，避免“本机仍记着已登录，但实际没有云会话、上传悄悄停止”。
+        /// 如果旧版本留下 CurrentUser 却没有有效令牌，则清掉当前用户并要求重新登录；离线本机账号不受影响。
+        /// </summary>
+        public static bool RestoreSessionOnStartup()
+        {
+            if (session != null && IsRemoteSessionActive) return true;
+            if (!IsServerMode) return false;
+            var localUser = SaveStore.CurrentUser;
+            if (string.IsNullOrEmpty(localUser)) return false;
+            var savedUser = SaveStore.GetGlobalString(SessionUserKey, "");
+            var savedToken = SaveStore.GetGlobalString(SessionTokenKey, "");
+            var savedEndpoint = SaveStore.GetGlobalString(SessionEndpointKey, "");
+            if (savedUser == localUser && savedToken.Length > 0 && string.Equals(NormalizeAddress(savedEndpoint), Address, StringComparison.OrdinalIgnoreCase))
+            {
+                long rev;
+                long.TryParse(SaveStore.GetGlobalString(SessionRevisionKey, "1"), out rev);
+                session = new Session { user = localUser, token = savedToken, revision = rev > 0 ? rev : 1 };
+                uploadRunning = false;
+                retryScheduled = false;
+                saveVersion = 0;
+                uploadedVersion = 0;
+                LastStatus = "已恢复云会话：" + localUser + " · rev " + session.revision;
+                Debug.Log("[CloudAccount] " + LastStatus);
+                return true;
+            }
+            var oldSuppress = suppressUpload;
+            suppressUpload = true;
+            try { SaveStore.CurrentUser = ""; }
+            finally { suppressUpload = oldSuppress; }
+            LastStatus = "云会话已过期，请重新登录";
+            return false;
         }
 
         static async UniTaskVoid SendLogout(Session old)
@@ -415,6 +488,7 @@ namespace LumenTrail
                     if (reply != null && reply.ok)
                     {
                         current.revision = reply.revision;
+                        PersistSession();
                         uploadedVersion = version;
                         UploadCount++;
                         LastError = "";
@@ -431,10 +505,14 @@ namespace LumenTrail
                         ConflictCount++;
                         // 避免继续用旧基线反复覆盖/报错：停止本会话同步，保留本机存档，要求重新登录拉最新版本。
                         session = null;
+                        ClearSessionPrefs();
                         if (GameManager.Instance != null) GameManager.Instance.Toast("云端存档已在其他设备更新，请重新登录同步");
                     }
                     else if (reply != null && reply.code == "unauthorized")
+                    {
                         session = null;
+                        ClearSessionPrefs();
+                    }
                     else ScheduleRetry(current);
                     break;
                 }
