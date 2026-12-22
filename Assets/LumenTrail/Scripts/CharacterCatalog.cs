@@ -39,6 +39,12 @@ namespace LumenTrail
 
         public string SpritePrefix { get { return "hero_" + id + "_"; } }
 
+        /// <summary>
+        /// 角色卡底色与局内提灯光色：阿跃使用蓝色外衣主色，其余角色沿用各自原有灯色（阿萤保持暖黄）。
+        /// 只影响光与界面的配色，不改任何能力或手感数值。
+        /// </summary>
+        public Color32 lampLight { get { return id == "ayue" ? cloak : lampGlow; } }
+
         public string AbilityText
         {
             get

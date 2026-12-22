@@ -1646,8 +1646,9 @@ namespace LumenTrail
             // ---- 提灯（左手，带光晕）
             var lampX = 24;
             var lampY = 12;
-            Circle(px, w, h, lampX + 2, lampY + 3, 7, new Color32(d.lampGlow.r, d.lampGlow.g, d.lampGlow.b, 0x44));
-            Circle(px, w, h, lampX + 2, lampY + 3, 3, d.lampGlow);
+            var light = d.lampLight;
+            Circle(px, w, h, lampX + 2, lampY + 3, 7, new Color32(light.r, light.g, light.b, 0x44));
+            Circle(px, w, h, lampX + 2, lampY + 3, 3, light);
             Rect(px, w, h, lampX + 1, lampY + 5, 3, 2, new Color32(0xC8, 0xA8, 0x50, 0xFF));
             Rect(px, w, h, lampX + 1, lampY + 1, 3, 1, new Color32(0x8A, 0x70, 0x2A, 0xFF));
 

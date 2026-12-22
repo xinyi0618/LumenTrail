@@ -114,6 +114,7 @@ namespace LumenTrail
         SpriteRenderer sr;
         CapsuleCollider2D col;
         Animator anim;
+        GlowAura aura;
 
         float coyoteTimer;
         float jumpBufferTimer;
@@ -161,6 +162,7 @@ namespace LumenTrail
             sr = GetComponent<SpriteRenderer>();
             col = GetComponent<CapsuleCollider2D>();
             anim = GetComponent<Animator>();
+            aura = GetComponent<GlowAura>();
             visual = sr.transform;
             fx = FindObjectOfType<ParticleFx>();
             trail = GetComponent<TrailRenderer>();
@@ -209,6 +211,13 @@ namespace LumenTrail
         public void ApplyCharacter(CharacterDef def)
         {
             Character = def ?? CharacterCatalog.Current;
+
+            // 局内提灯光晕跟随角色光色：阿跃蓝、阿闪红、阿翔绿、阿萤暖黄（保留原光晕透明度）。
+            if (aura != null)
+            {
+                var lc = Character.lampLight;
+                aura.color = new Color(lc.r / 255f, lc.g / 255f, lc.b / 255f, aura.color.a);
+            }
 
             var t = GameTuning.Current;
             maxSpeed = (t != null ? t.maxSpeed : 9f) * Character.speedMultiplier;
