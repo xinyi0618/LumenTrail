@@ -96,7 +96,7 @@ namespace LumenTrail
                         kind = CoopKind.Resonance,
                         title = "共鸣石台",
                         hint = "两人各站一块共鸣石台，让光桥浮现",
-                        soloHint = "单人：踩任意一块共鸣石台，光桥会保持浮现",
+                        soloHint = "单人：踩任意一块共鸣石台，即可点亮合作印记",
                         switchPos = new[]
                         {
                             new Vector2(16f, 0.5f), new Vector2(20f, 0.5f)

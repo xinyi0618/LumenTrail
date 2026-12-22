@@ -1412,6 +1412,29 @@ namespace LumenTrail
 
             // ---- 分辨率下拉框（Dropdown 控件）
             BuildResolutionDropdown(box);
+
+            // ---- 新手教学引导开关（默认开；关闭后第一关不再显示教学气泡与箭头）
+            var tutLabelRt = UiKit.Rect(box, "TutorialLabel");
+            UiKit.Place(tutLabelRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -432f), new Vector2(420f, 32f));
+            UiKit.Label(tutLabelRt, "新手教学引导（仅第一关）", 24, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var tutTogRt = UiKit.Rect(box, "TutorialToggle");
+            UiKit.Place(tutTogRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-60f, -432f), new Vector2(44f, 44f));
+            var tutTogBg = UiKit.Image(tutTogRt, new Color(0.18f, 0.22f, 0.32f, 1f));
+            var tutToggle = tutTogRt.gameObject.AddComponent<Toggle>();
+            var tutCheck = UiKit.Rect(tutTogRt, "Check");
+            UiKit.Stretch(tutCheck, 6, 6, 6, 6);
+            var tutCheckImg = UiKit.Image(tutCheck, UiKit.Green);
+            tutCheckImg.raycastTarget = false;
+            tutToggle.targetGraphic = tutTogBg;
+            tutToggle.graphic = tutCheckImg;
+            tutToggle.isOn = TutorialGuide.IsEnabled;
+            tutToggle.onValueChanged.AddListener(v =>
+            {
+                SaveStore.SetGlobalInt(TutorialGuide.SettingKey, v ? 1 : 0);
+                ShowToast(v ? "已开启新手教学引导（第一关）" : "已关闭新手教学引导（第一关）");
+                Sound.Play("ui");
+            });
         }
 
         // ============================================================ 按键设置

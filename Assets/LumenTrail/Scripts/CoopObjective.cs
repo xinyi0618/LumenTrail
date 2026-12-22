@@ -150,7 +150,8 @@ namespace LumenTrail
             switch (kind)
             {
                 case CoopKind.Resonance:
-                    if (bridge != null) bridge.SetOn(on);
+                    // 光桥只属于双人合作机关；单人踩石台直接点亮印记即可，不再生成一条用不到的横条。
+                    if (bridge != null) bridge.SetOn(on && GameManager.TwoPlayerMode);
                     if (door != null) door.SetOpen(on);
                     break;
 

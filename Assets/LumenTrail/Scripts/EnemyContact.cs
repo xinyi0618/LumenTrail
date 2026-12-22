@@ -137,6 +137,9 @@ namespace LumenTrail
             var moth = GetComponent<MothEnemy>();
             if (moth != null) moth.TakeDamage(99, 0);
 
+            // 只有真正踩到敌人才推进第一关“踩头”教学（踩木箱不算）。
+            if (beetle != null || moth != null) TutorialGuide.NotifyEnemyStomped();
+
             var crate = GetComponent<Crate>();
             if (crate != null) crate.Hit();
         }

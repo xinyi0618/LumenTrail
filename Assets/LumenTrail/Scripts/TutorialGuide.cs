@@ -10,6 +10,19 @@ namespace LumenTrail
     /// </summary>
     public class TutorialGuide : MonoBehaviour
     {
+        /// <summary>全局设置键：0 = 关闭第一关新手教学引导，1 = 开启（默认）。</summary>
+        public const string SettingKey = "LumenTrail.TutorialEnabled";
+
+        /// <summary>本关成功踩到敌人（甲虫或灯蛾）的次数；由 EnemyContact.DoStomp 通知。</summary>
+        public static int StompCount { get; private set; }
+
+        public static bool IsEnabled { get { return SaveStore.GetGlobalInt(SettingKey, 1) != 0; } }
+
+        public static void NotifyEnemyStomped()
+        {
+            StompCount++;
+        }
+
         struct Hint
         {
             public string key;
@@ -45,8 +58,15 @@ namespace LumenTrail
 
         void Awake()
         {
+            StompCount = 0;
             gm = GameManager.Instance;
             hero = FindObjectOfType<HeroController>();
+            if (!IsEnabled)
+            {
+                // 设置里关闭了教学引导：不创建气泡/箭头，也不参与后续更新。
+                enabled = false;
+                return;
+            }
             Build();
             bornAt = Time.unscaledTime;
             ApplyHint(0);
@@ -150,11 +170,22 @@ namespace LumenTrail
             group.alpha = Mathf.MoveTowards(group.alpha, visible ? 1f : 0f, dt * 7f);
             if (!visible) return;
 
-            // 按走过的距离推进教学步骤（每步至少展示 1.1 秒，避免一闪而过）
-            if (stepIndex < Hints.Length - 1 && Time.unscaledTime - stepAt > 1.1f)
+            // 踩头这一步由真实的踩踏命中推进，而不是按走过距离自动略过/反复提醒。
+            // 如果玩家在提示出现前已经踩过敌人，直接跳到“点亮灯塔”的目标提示。
+            if (stepIndex == 4)
+            {
+                if (StompCount > 0) ApplyHint(5);
+            }
+            // 其余步骤按走过的距离推进（每步至少展示 1.1 秒，避免一闪而过）
+            else if (stepIndex < Hints.Length - 1 && Time.unscaledTime - stepAt > 1.1f)
             {
                 var progressX = hero.transform.position.x - LevelCatalog.OriginX;
-                if (progressX >= Hints[stepIndex].nextX) ApplyHint(stepIndex + 1);
+                if (progressX >= Hints[stepIndex].nextX)
+                {
+                    var next = stepIndex + 1;
+                    if (next == 4 && StompCount > 0) next = 5;
+                    ApplyHint(next);
+                }
             }
 
             var cam = Camera.main;
