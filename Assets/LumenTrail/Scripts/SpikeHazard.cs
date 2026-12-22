@@ -35,6 +35,8 @@ namespace LumenTrail
 
             var hero = other.GetComponent<HeroController>();
             if (hero == null) return;
+            // 滑铲是贴近地面的低姿闪避：滑行期间可穿过地刺，不被打断。
+            if (hero.IsSliding) return;
 
             if (GameManager.Instance == null) return;
             if (GameManager.Instance.IsInvulnerable || GameManager.Instance.IsGameOver) return;

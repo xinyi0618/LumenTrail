@@ -76,7 +76,7 @@ namespace LumenTrail
             get
             {
                 var bonus = Time.time < bonusJumpUntil ? bonusJumps : 0;
-                return jumpCount + bonus;
+                return jumpCount + bonus + BuffExtraJumps;
             }
         }
 
@@ -136,8 +136,18 @@ namespace LumenTrail
         float signatureTimer;
         float signatureCooldown;
         float landingTimer;
-        public const float SlideDuration = 0.34f;
-        public const float SlideCooldown = 0.72f;
+        float signatureBuffUntil;
+        float signatureBuffDuration;
+        bool signatureBuffUsed;
+        string signatureBuffName = "";
+        string signatureBuffDesc = "";
+        Vector2 baseColSize = new Vector2(0.55f, 1.35f);
+        Vector2 baseColOffset = Vector2.zero;
+        bool lowProfile;
+        public const float SlideDuration = 0.40f;
+        public const float SlideCooldown = 0.85f;
+        public const float SlideSpeedMultiplier = 1.75f;
+        public const float SlideLowHeight = 0.72f;
         public const float SignatureDuration = 0.72f;
         public const float SignatureCooldown = 1.35f;
         public const float LandingDuration = 0.17f;
@@ -147,6 +157,45 @@ namespace LumenTrail
         public bool IsLanding { get { return landingTimer > 0f && IsGrounded; } }
         public float SlideCooldown01 { get { return slideCooldown <= 0f ? 0f : Mathf.Clamp01(slideCooldown / SlideCooldown); } }
         public float SignatureCooldown01 { get { return signatureCooldown <= 0f ? 0f : Mathf.Clamp01(signatureCooldown / SignatureCooldown); } }
+        /// <summary>本局（本次进入关卡）是否已经用掉招牌动作的首次增益；回检查点不重置，重开关卡/换角色会重置。</summary>
+        public bool SignatureBuffUsed { get { return signatureBuffUsed; } }
+        public bool HasSignatureBuff { get { return Time.time < signatureBuffUntil; } }
+        public float SignatureBuffRemaining { get { return Mathf.Max(0f, signatureBuffUntil - Time.time); } }
+        public float SignatureBuffDuration { get { return signatureBuffDuration; } }
+        public string SignatureBuffName { get { return signatureBuffName; } }
+        public string SignatureBuffDescription { get { return signatureBuffDesc; } }
+
+        string ActiveBuffId { get { return HasSignatureBuff && Character != null ? Character.id : ""; } }
+        public float BuffMoveMultiplier
+        {
+            get
+            {
+                switch (ActiveBuffId)
+                {
+                    case "ayue": return 1.15f;
+                    case "ashan": return 1.18f;
+                    case "axiang": return 1.06f;
+                    default: return 1f;
+                }
+            }
+        }
+        public float BuffJumpMultiplier
+        {
+            get
+            {
+                switch (ActiveBuffId)
+                {
+                    case "ayue": return 1.08f;
+                    case "axiang": return 1.12f;
+                    default: return 1f;
+                }
+            }
+        }
+        public float BuffDashCooldownMultiplier { get { return ActiveBuffId == "ayue" ? 0.75f : (ActiveBuffId == "ashan" ? 0.40f : 1f); } }
+        public int BuffExtraAirDashes { get { return ActiveBuffId == "ashan" ? 2 : 0; } }
+        public int BuffExtraJumps { get { return ActiveBuffId == "axiang" ? 1 : 0; } }
+        public bool BuffLightFall { get { return ActiveBuffId == "axiang"; } }
+        public float BuffFallMultiplier { get { return BuffLightFall ? 0.72f : 1f; } }
         Vector2 squash = Vector2.one;
         Transform visual;
         TrailRenderer trail;
@@ -165,7 +214,7 @@ namespace LumenTrail
         public const int MaxBonusAirDashes = 2;
 
         /// <summary>当前空中冲刺总次数（角色基础值 + 冲刺水晶加成）。</summary>
-        public int AirDashCount { get { return airDashCount; } }
+        public int AirDashCount { get { return airDashCount + BuffExtraAirDashes; } }
 
         /// <summary>拾取冲刺水晶：本关空中冲刺次数 +1（最多 +2）。</summary>
         public void AddAirDash(int n)
@@ -185,6 +234,7 @@ namespace LumenTrail
             body = GetComponent<Rigidbody2D>();
             sr = GetComponent<SpriteRenderer>();
             col = GetComponent<CapsuleCollider2D>();
+            if (col != null) { baseColSize = col.size; baseColOffset = col.offset; }
             anim = GetComponent<Animator>();
             aura = GetComponent<GlowAura>();
             visual = sr.transform;
@@ -263,12 +313,17 @@ namespace LumenTrail
             BonusAirDashes = 0;                 // 换关 / 换角色时清掉冲刺水晶加成
             airDashCount = baseAirDashCount;
             // 换角色/重开时清掉旧角色的动作状态与冷却，避免跨角色串动作。
-            slideActive = 0f;
+            StopSlide();
             slideCooldown = 0f;
             signatureTimer = 0f;
             signatureCooldown = 0f;
             landingTimer = 0f;
             IsCrouching = false;
+            signatureBuffUsed = false;
+            signatureBuffUntil = 0f;
+            signatureBuffDuration = 0f;
+            signatureBuffName = "";
+            signatureBuffDesc = "";
 
             ApplyAnimator(Character);
             RefreshSprite();
@@ -375,10 +430,10 @@ namespace LumenTrail
             {
                 if (IsGrounded)
                 {
-                    body.velocity = new Vector2(slideDir * maxSpeed * 1.55f, Mathf.Max(body.velocity.y, -maxFallSpeed));
+                    body.velocity = new Vector2(slideDir * maxSpeed * SlideSpeedMultiplier, Mathf.Max(body.velocity.y, -maxFallSpeed));
                     return;
                 }
-                slideActive = 0f;
+                StopSlide();
             }
 
             ApplyHorizontal();
@@ -488,7 +543,7 @@ namespace LumenTrail
             if (slideActive > 0f)
             {
                 slideActive -= Time.deltaTime;
-                if (!IsGrounded || hurtTimer > 0f) slideActive = 0f;
+                if (slideActive <= 0f || !IsGrounded || hurtTimer > 0f) StopSlide();
             }
             if (slideCooldown > 0f) slideCooldown -= Time.deltaTime;
             if (signatureTimer > 0f)
@@ -505,7 +560,7 @@ namespace LumenTrail
         {
             if (knockbackLock > 0f) return;
 
-            var target = inputX * maxSpeed * (IsCrouching ? 0.48f : 1f);
+            var target = inputX * maxSpeed * (IsCrouching ? 0.48f : 1f) * BuffMoveMultiplier;
             var cur = body.velocity.x;
             var rate = Mathf.Abs(target) > 0.01f
                 ? (IsGrounded ? accel : airAccel)
@@ -544,6 +599,12 @@ namespace LumenTrail
             {
                 body.velocity += Vector2.up * Physics2D.gravity.y * (lowJumpMultiplier - 1f) * Time.deltaTime;
             }
+            // 阿翔「云端舞步」：下落最大速度收束到 72%，真正落得更轻、更好控。
+            if (BuffLightFall)
+            {
+                var cap = -maxFallSpeed * BuffFallMultiplier;
+                if (body.velocity.y < cap) body.velocity = new Vector2(body.velocity.x, cap);
+            }
         }
 
         // ---- 缓冲护符（限时缓降 + 免疫坠落伤害）
@@ -579,7 +640,7 @@ namespace LumenTrail
         void TryJump()
         {
             // 跳跃可随时取消滑铲/招牌动作；即使跳跃次数用完，也允许用来脱离动作展示。
-            if (slideActive > 0f) slideActive = 0f;
+            StopSlide();
             if (signatureTimer > 0f) signatureTimer = 0f;
             if (landingTimer > 0f) landingTimer = 0f;
 
@@ -590,7 +651,7 @@ namespace LumenTrail
             // ---- 地面跳
             if (canGroundJump)
             {
-                body.velocity = new Vector2(body.velocity.x, jumpVelocity);
+                body.velocity = new Vector2(body.velocity.x, jumpVelocity * BuffJumpMultiplier);
                 jumpsUsed = 1;
                 jumpBufferTimer = 0f;
                 coyoteTimer = 0f;
@@ -605,7 +666,7 @@ namespace LumenTrail
             // ---- 蹬墙跳
             if (IsTouchingWall && !IsGrounded)
             {
-                body.velocity = new Vector2(-WallDir * wallJumpPush, wallJumpVelocity);
+                body.velocity = new Vector2(-WallDir * wallJumpPush, wallJumpVelocity * BuffJumpMultiplier);
                 FacingRight = WallDir < 0;
                 jumpsUsed = 1;
                 jumpBufferTimer = 0f;
@@ -618,7 +679,7 @@ namespace LumenTrail
             // ---- 空中多段跳
             if (InfiniteJumpMode)
             {
-                body.velocity = new Vector2(body.velocity.x, doubleJumpVelocity);
+                body.velocity = new Vector2(body.velocity.x, doubleJumpVelocity * BuffJumpMultiplier);
                 jumpsUsed = 1;
                 jumpBufferTimer = 0f;
                 squash = new Vector2(0.85f, 1.18f);
@@ -634,7 +695,7 @@ namespace LumenTrail
                 var which = jumpsUsed;
                 var vy = which == 1 ? doubleJumpVelocity : tripleJumpVelocity;
 
-                body.velocity = new Vector2(body.velocity.x, vy);
+                body.velocity = new Vector2(body.velocity.x, vy * BuffJumpMultiplier);
                 jumpsUsed++;
                 jumpBufferTimer = 0f;
                 squash = new Vector2(0.85f, 1.18f);
@@ -647,7 +708,7 @@ namespace LumenTrail
         void OnLanded()
         {
             landingTimer = LandingDuration;
-            slideActive = 0f;
+            StopSlide();
             squash = new Vector2(1.18f, 0.84f);
             if (fx != null) fx.Dust(transform.position + Vector3.down * 0.7f, 6);
             Sound.Play("land");
@@ -656,17 +717,17 @@ namespace LumenTrail
         void TryDash()
         {
             if (signatureTimer > 0f) signatureTimer = 0f;
-            if (slideActive > 0f) slideActive = 0f;
+            StopSlide();
             if (dashTimer > 0f) return;
 
             if (!IsGrounded)
             {
-                if (airDashUsed >= airDashCount) return;
+                if (airDashUsed >= AirDashCount) return;
                 airDashUsed++;
             }
 
             dashActive = dashDuration;
-            dashTimer = dashCooldown;
+            dashTimer = dashCooldown * BuffDashCooldownMultiplier;
             body.velocity = new Vector2(FacingSign * dashSpeed, 0f);
 
             if (trail != null) trail.enabled = true;
@@ -674,18 +735,47 @@ namespace LumenTrail
             Sound.Play("dash");
         }
 
-        /// <summary>地面滑铲：按住左右方向时按下滑铲。短暂的快速低姿位移，起始有冷却，可被跳跃/冲刺/受伤取消。</summary>
+        /// <summary>滑铲低姿态：只缩碰撞体，保持脚底位置不变；结束/取消时恢复原始胶囊。</summary>
+        void SetSlideProfile(bool low)
+        {
+            if (col == null) return;
+            if (low)
+            {
+                var lowH = Mathf.Min(SlideLowHeight, baseColSize.y);
+                col.size = new Vector2(baseColSize.x, lowH);
+                col.offset = new Vector2(baseColOffset.x, baseColOffset.y - (baseColSize.y - lowH) * 0.5f);
+            }
+            else
+            {
+                col.size = baseColSize;
+                col.offset = baseColOffset;
+            }
+            lowProfile = low;
+        }
+
+        void StopSlide()
+        {
+            slideActive = 0f;
+            if (lowProfile) SetSlideProfile(false);
+        }
+
+        /// <summary>
+        /// 地面滑铲：按下滑铲即向当前朝向滑出；按住左右则向该方向滑。
+        /// 低姿缩短碰撞体可钻矮缝/降低受击面，滑行中免疫地刺、熔岩与敌我接触伤害；可被跳跃/冲刺/受伤取消。
+        /// </summary>
         void TryStartSlide()
         {
             if (!IsGrounded || hurtTimer > 0f || dashActive > 0f || slideActive > 0f || signatureTimer > 0f) return;
-            if (slideCooldown > 0f || Mathf.Abs(inputX) < 0.1f) return;
+            if (slideCooldown > 0f) return;
 
-            slideDir = inputX > 0f ? 1 : -1;
+            // 不按方向也能发动：默认向角色当前朝向滑铲（修掉“单按 C 没反应”）。
+            slideDir = inputX > 0.1f ? 1 : (inputX < -0.1f ? -1 : (FacingRight ? 1 : -1));
             FacingRight = slideDir > 0;
             slideActive = SlideDuration;
             slideCooldown = SlideCooldown;
             landingTimer = 0f;
-            body.velocity = new Vector2(slideDir * maxSpeed * 1.55f, body.velocity.y);
+            SetSlideProfile(true);
+            body.velocity = new Vector2(slideDir * maxSpeed * SlideSpeedMultiplier, body.velocity.y);
             if (trail != null) trail.enabled = true;
             if (fx != null)
             {
@@ -705,7 +795,51 @@ namespace LumenTrail
             signatureCooldown = SignatureCooldown;
             landingTimer = 0f;
             body.velocity = new Vector2(0f, body.velocity.y);
-            PlaySignatureFx();
+            // 每局（每次进入关卡）只有第一次招牌动作给 buff、专属光效与提示；
+            // 之后仍可做招牌动作，但不再重复加 buff/刷新时间，也不再触发首次光效。
+            if (!signatureBuffUsed)
+            {
+                signatureBuffUsed = true;
+                ActivateSignatureBuff();
+                PlaySignatureFx();
+            }
+        }
+
+        void ActivateSignatureBuff()
+        {
+            var id = Character != null ? Character.id : "ayue";
+            switch (id)
+            {
+                case "ashan":
+                    signatureBuffName = "追风连闪";
+                    signatureBuffDuration = 10f;
+                    signatureBuffDesc = "10秒 移速+18% 额外空中冲刺+2 冲刺冷却-60%";
+                    break;
+                case "axiang":
+                    signatureBuffName = "云端舞步";
+                    signatureBuffDuration = 12f;
+                    signatureBuffDesc = "12秒 额外跳跃+1 跳跃高度+12% 下落速度上限-28%";
+                    break;
+                case "aying":
+                    signatureBuffName = "守灯回春";
+                    signatureBuffDuration = 10f;
+                    signatureBuffDesc = "回复1心并获得10秒护盾（满血时按红心规则生命上限+1）";
+                    break;
+                default:
+                    signatureBuffName = "提灯稳行";
+                    signatureBuffDuration = 12f;
+                    signatureBuffDesc = "12秒 移速+15% 跳跃高度+8% 冲刺冷却-25%";
+                    break;
+            }
+            signatureBuffUntil = Time.time + signatureBuffDuration;
+            var gm = GameManager.Instance;
+            if (id == "aying" && gm != null)
+            {
+                gm.Heal(1);
+                gm.GrantShield(signatureBuffDuration);
+            }
+            if (gm != null)
+                gm.Toast("本局首次「" + SignatureName + "」已使用：" + signatureBuffDesc);
         }
 
         public string SignatureName
@@ -732,9 +866,6 @@ namespace LumenTrail
                 fx.Ring(p);
                 fx.Sparkle(p + Vector3.up * 0.4f);
             }
-            var gm = GameManager.Instance;
-            if (gm != null) gm.Toast((Character != null ? Character.displayName : "") + " · " + SignatureName);
-
             // 每个角色的光效形态/配色/运动方向都不同，不是同一套粒子换个颜色。
             switch (id)
             {
@@ -774,7 +905,7 @@ namespace LumenTrail
 
         public void ApplyKnockback(float forceX, float forceY)
         {
-            slideActive = 0f;
+            StopSlide();
             signatureTimer = 0f;
             landingTimer = 0f;
             IsCrouching = false;

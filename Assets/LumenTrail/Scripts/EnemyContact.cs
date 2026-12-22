@@ -77,6 +77,8 @@ namespace LumenTrail
 
             var hero = other.GetComponent<HeroController>();
             if (hero == null) return;
+            // 滑铲低姿穿过：首领/甲虫/灯蛾的侧向接触都不能打断滑行（滑铲期间不受伤）。
+            if (hero.IsSliding) return;
 
             if (GameManager.Instance == null) return;
             if (GameManager.Instance.IsGameOver) return;

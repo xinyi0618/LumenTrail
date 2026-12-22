@@ -25,6 +25,7 @@ namespace LumenTrail
 
             var hero = other.GetComponent<HeroController>();
             if (hero == null) return;
+            if (hero.IsSliding) return;
 
             if (GameManager.Instance == null) return;
             if (GameManager.Instance.IsInvulnerable || GameManager.Instance.IsGameOver) return;

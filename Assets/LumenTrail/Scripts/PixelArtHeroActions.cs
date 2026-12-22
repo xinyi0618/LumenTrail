@@ -223,19 +223,69 @@ namespace LumenTrail
             }
         }
 
-        // 阿跃「提灯问好」：提灯的手轻轻一送，上身两次点头式前倾（暖蓝星芒在逻辑层表现）
+        static void HADrawRaisedLamp(Color32[] px, CharacterDef d, int x, int y, int frame)
+        {
+            var light = d.lampLight;
+            var bright = HALight(light, 0.72f);
+            var white = HALight(light, 0.92f);
+            var rim = new Color32(0x9A, 0x70, 0x2A, 0xFF);
+            var rimHi = new Color32(0xD8, 0xB2, 0x58, 0xFF);
+            HAGlowBehind(px, x + 3, y + 4, 8 + (frame % 2) * 2, new Color(light.r / 255f, light.g / 255f, light.b / 255f, 0.32f));
+            // 顶部提环 + 灯帽 + 玻璃灯芯（明显举到头部旁边的提灯）
+            Rect(px, HAW, HAH, x + 2, y + 8, 2, 2, rim);
+            Rect(px, HAW, HAH, x + 1, y + 9, 4, 1, rimHi);
+            Rect(px, HAW, HAH, x, y + 6, 6, 2, rim);
+            Rect(px, HAW, HAH, x + 1, y + 5, 4, 2, rimHi);
+            Rect(px, HAW, HAH, x, y + 1, 6, 5, rim);
+            Rect(px, HAW, HAH, x + 1, y + 2, 4, 3, light);
+            Rect(px, HAW, HAH, x + 2, y + 2, 2, 2, white);
+            Rect(px, HAW, HAH, x, y, 6, 2, rimHi);
+            Rect(px, HAW, HAH, x + 2, y + 5, 2, 1, bright);
+        }
+
+        // 阿跃「提灯问好」：右手把提灯高高举到头侧，左手挥舞；四帧有明确的抬手/摆灯/挥手分解。
         static Color32[] HASignatureAyue(CharacterDef d, int frame)
         {
             var f = ((frame % 4) + 4) % 4;
-            int[] drop = { 0, 1, 2, 1 };
-            int[] shear = { 0, 1, 2, 1 };
-            var px = HAUpperShifted(d, drop[f]);
-            HAShearUpper(px, 14, 39, shear[f]);
+            int[] drop = { 0, 0, 1, 0 };
+            int[] lx = { 24, 26, 25, 24 };
+            int[] ly = { 27, 28, 29, 28 };
+            int[] wx = { 3, 2, 4, 3 };
+            int[] wy = { 27, 30, 29, 26 };
+            var px = HAUpperShifted(d, drop[f], 12);
             HeroLegs(px, 0, d);
-            // 举起的小提灯光晕做三档呼吸（画在透明处，不遮挡人物）
-            var glowCols = new[] { 0.22f, 0.34f, 0.46f, 0.34f };
-            var light = d.lampLight;
-            HAGlowBehind(px, 27, 15 - drop[f], 5 + (f == 2 ? 2 : f % 2), new Color(light.r / 255f, light.g / 255f, light.b / 255f, glowCols[f]));
+
+            // 抹掉默认垂在腰侧的右臂/灯，以及贴身的左臂，给新的大幅动作腾出空间
+            HAEmptyRegion(px, 22, 8, 10, 19);
+            HAEmptyRegion(px, 7, 13, 3, 12);
+
+            // 右手：从肩斜向上举到灯环
+            var handX = lx[f] + 2;
+            var handY = ly[f] + 4;
+            BStroke(px, HAW, HAH, 21, 23, handX, handY, 4, d.skin);
+            BStroke(px, HAW, HAH, 21, 23, 23, 25, 4, d.cloak);
+            Rect(px, HAW, HAH, 20, 22, 4, 3, d.cloakShade);
+            Rect(px, HAW, HAH, handX - 1, handY - 1, 3, 3, HALight(d.skin, 0.18f));
+            // 左手：抬到头肩旁左右挥动（每帧位置不同）
+            var wHandY = wy[f];
+            BStroke(px, HAW, HAH, 9, 23, wx[f] + 1, wHandY + 1, 3, d.skin);
+            BStroke(px, HAW, HAH, 9, 23, wx[f] + 2, wHandY, 2, d.cloakShade);
+            Circle(px, HAW, HAH, wx[f] + 1, wHandY + 1, 2, d.skin);
+            Rect(px, HAW, HAH, wx[f] - 1, wHandY + 3, 4, 1, d.skinShade);
+
+            HADrawRaisedLamp(px, d, lx[f], ly[f], f);
+            // 灯旁四角星芒随挥手一明一暗
+            var star = HALight(d.lampLight, 0.8f);
+            if (f == 0 || f == 2)
+            {
+                Rect(px, HAW, HAH, 30, ly[f] + 2, 1, 3, star);
+                Rect(px, HAW, HAH, 29, ly[f] + 3, 3, 1, star);
+            }
+            else
+            {
+                Rect(px, HAW, HAH, 30, ly[f] + 5, 1, 2, star);
+                Rect(px, HAW, HAH, 5, wx[f] > 20 ? 34 : 33, 1, 2, star);
+            }
             Outline(px, HAW, HAH, Ink);
             return px;
         }

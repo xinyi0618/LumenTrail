@@ -599,6 +599,9 @@ namespace LumenTrail
             if (gm.HasShield)
                 parts.Add("护盾 " + gm.ShieldRemaining.ToString("0.0") + "s");
 
+            if (hero != null && hero.HasSignatureBuff)
+                parts.Add("招牌·" + hero.SignatureBuffName + " " + hero.SignatureBuffRemaining.ToString("0.0") + "s");
+
             if (hero != null && hero.BonusJumpRemaining > 0f)
                 parts.Add("跳跃鞋 +1（" + hero.BonusJumpRemaining.ToString("0.0") + "s）");
 
@@ -627,7 +630,7 @@ namespace LumenTrail
         {
             // Toast：加一层圆角底衬，压在场景上也读得清
             var toastBg = UiKit.Rect(root, "ToastBg");
-            UiKit.Place(toastBg, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 210f), new Vector2(560f, 54f));
+            UiKit.Place(toastBg, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 210f), new Vector2(840f, 54f));
             toastBgGroup = toastBg.gameObject.AddComponent<CanvasGroup>();
             toastBgGroup.alpha = 0f;
             var tbImg = toastBg.gameObject.AddComponent<Image>();
@@ -1069,8 +1072,10 @@ namespace LumenTrail
         {
             if (toastText == null) return;
             toastText.text = msg;
+            // 首次招牌增益的说明较长：按长度自适应字号，保证 800 宽的一行 Toast 完整可读。
+            toastText.fontSize = msg.Length > 36 ? 18 : (msg.Length > 27 ? 21 : 26);
             toastText.color = new Color(themeSoft.r, themeSoft.g, themeSoft.b, 1f);
-            toastTimer = 2f;
+            toastTimer = 2.8f;
         }
 
         public void ShowIntro(string levelName)
