@@ -78,7 +78,7 @@ namespace LumenTrail
 
                 foreach (var c in CharacterCatalog.All())
                 {
-                    // 8 组动画：待机2 奔跑6 起跳 下落 蹬墙 冲刺 受伤 死亡
+                    // 原 8 组：待机2 奔跑6 起跳 下落 蹬墙 冲刺 受伤 死亡；再加 5 组动作模组
                     list.Add(c.SpritePrefix + "idle_0");
                     list.Add(c.SpritePrefix + "idle_1");
                     for (var i = 0; i < 6; i++) list.Add(c.SpritePrefix + "run_" + i);
@@ -88,6 +88,15 @@ namespace LumenTrail
                     list.Add(c.SpritePrefix + "dash");
                     list.Add(c.SpritePrefix + "hurt");
                     list.Add(c.SpritePrefix + "dead");
+                    // 每个角色新增 5 组动作：蹲伏/蹲行/滑铲/落地/招牌动作
+                    list.Add(c.SpritePrefix + "crouch_0");
+                    list.Add(c.SpritePrefix + "crouch_1");
+                    for (var i = 0; i < 4; i++) list.Add(c.SpritePrefix + "crouchwalk_" + i);
+                    list.Add(c.SpritePrefix + "slide_0");
+                    list.Add(c.SpritePrefix + "slide_1");
+                    list.Add(c.SpritePrefix + "landing_0");
+                    list.Add(c.SpritePrefix + "landing_1");
+                    for (var i = 0; i < 4; i++) list.Add(c.SpritePrefix + "signature_" + i);
                 }
 
                 return list.ToArray();
@@ -286,6 +295,11 @@ namespace LumenTrail
                 case "dash": return HeroAir(d, false, true);
                 case "hurt": return HeroHurt(d, false);
                 case "dead": return HeroHurt(d, true);
+                case "crouch": return HeroCrouchPose(d, frame);
+                case "crouchwalk": return HeroCrouchWalkPose(d, frame);
+                case "slide": return HeroSlidePose(d, frame);
+                case "landing": return HeroLandingPose(d, frame);
+                case "signature": return HeroSignaturePose(d, frame);
                 default: return HeroIdle(d, 0);
             }
         }

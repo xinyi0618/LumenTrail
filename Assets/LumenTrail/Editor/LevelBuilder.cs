@@ -1602,7 +1602,7 @@ namespace LumenTrail.EditorTools
 
             var hc = go.AddComponent<HeroController>();
 
-            // Animator 状态机（Mecanim）：8 个状态 + 角色 Override，用于决定当前播放的 Sprite 帧
+            // Animator 状态机（Mecanim）：13 个状态 + 角色 Override，用于决定当前播放的 Sprite 帧
             var anim = go.AddComponent<Animator>();
             anim.applyRootMotion = false;
             anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;

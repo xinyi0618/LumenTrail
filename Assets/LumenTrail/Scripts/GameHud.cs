@@ -689,8 +689,8 @@ namespace LumenTrail
             csImg.raycastTarget = false;
 
             var rt = UiKit.Rect(root, "Controls");
-            UiKit.Place(rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(1500f, 30f));
-            controlsText = UiKit.Label(rt, ControlsLine(), 18, new Color(0.86f, 0.92f, 1f, 1f));
+            UiKit.Place(rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(1740f, 30f));
+            controlsText = UiKit.Label(rt, ControlsLine(), 17, new Color(0.86f, 0.92f, 1f, 1f));
             UiKit.AddShadow(controlsText, new Color(0f, 0f, 0f, 0.85f), 2f);
         }
 
@@ -699,7 +699,10 @@ namespace LumenTrail
         {
             return KeyBindings.PrimaryName(GameAction.MoveLeft) + " / " + KeyBindings.PrimaryName(GameAction.MoveRight) + " 移动　" +
                    KeyBindings.PrimaryName(GameAction.Jump) + " 跳跃　" +
-                   KeyBindings.PrimaryName(GameAction.Dash) + " 冲刺　贴墙跳　踩头击杀　" +
+                   KeyBindings.PrimaryName(GameAction.Dash) + " 冲刺　" +
+                   KeyBindings.PrimaryName(GameAction.Crouch) + " 蹲伏　" +
+                   KeyBindings.PrimaryName(GameAction.Slide) + " 滑铲　" +
+                   KeyBindings.PrimaryName(GameAction.Signature) + " 招牌动作　贴墙跳　踩头击杀　" +
                    KeyBindings.PrimaryName(GameAction.Pause) + " 暂停　" +
                    KeyBindings.PrimaryName(GameAction.Restart) + " 重开　" +
                    KeyBindings.PrimaryName(GameAction.Menu) + " 回菜单";

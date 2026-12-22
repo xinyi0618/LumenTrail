@@ -13,7 +13,10 @@ namespace LumenTrail
         Dash = 3,
         Pause = 4,
         Restart = 5,
-        Menu = 6
+        Menu = 6,
+        Crouch = 7,
+        Slide = 8,
+        Signature = 9
     }
 
     /// <summary>
@@ -28,6 +31,7 @@ namespace LumenTrail
         public static readonly GameAction[] AllActions =
         {
             GameAction.MoveLeft, GameAction.MoveRight, GameAction.Jump, GameAction.Dash,
+            GameAction.Crouch, GameAction.Slide, GameAction.Signature,
             GameAction.Pause, GameAction.Restart, GameAction.Menu
         };
 
@@ -37,6 +41,9 @@ namespace LumenTrail
             { GameAction.MoveRight, new[] { KeyCode.D,          KeyCode.RightArrow, KeyCode.None } },
             { GameAction.Jump,      new[] { KeyCode.Space,      KeyCode.W,          KeyCode.UpArrow } },
             { GameAction.Dash,      new[] { KeyCode.LeftShift,  KeyCode.L,          KeyCode.None } },
+            { GameAction.Crouch,    new[] { KeyCode.S,          KeyCode.DownArrow,  KeyCode.None } },
+            { GameAction.Slide,     new[] { KeyCode.C,          KeyCode.LeftControl,KeyCode.None } },
+            { GameAction.Signature, new[] { KeyCode.E,          KeyCode.F,          KeyCode.None } },
             { GameAction.Pause,     new[] { KeyCode.Escape,     KeyCode.None,       KeyCode.None } },
             { GameAction.Restart,   new[] { KeyCode.R,          KeyCode.None,       KeyCode.None } },
             { GameAction.Menu,      new[] { KeyCode.Q,          KeyCode.Home,       KeyCode.None } }
@@ -279,6 +286,9 @@ namespace LumenTrail
                 case GameAction.MoveRight: return "向右移动";
                 case GameAction.Jump: return "跳跃";
                 case GameAction.Dash: return "冲刺";
+                case GameAction.Crouch: return "蹲伏 / 蹲行";
+                case GameAction.Slide: return "滑铲";
+                case GameAction.Signature: return "招牌动作";
                 case GameAction.Pause: return "暂停";
                 case GameAction.Restart: return "重开本局";
                 case GameAction.Menu: return "返回主菜单";

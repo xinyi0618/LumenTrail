@@ -3,7 +3,11 @@ using UnityEngine;
 
 namespace LumenTrail
 {
-    public enum HeroState { Idle, Run, Jump, Fall, WallSlide, Dash, Hurt, Dead }
+    public enum HeroState
+    {
+        Idle, Run, Jump, Fall, WallSlide, Dash, Hurt, Dead,
+        Crouch, CrouchWalk, Slide, Landing, Signature
+    }
 
     /// <summary>
     /// 角色控制器。
@@ -103,8 +107,11 @@ namespace LumenTrail
             public bool jumpHeld;
             public bool jumpPressed;
             public bool dashPressed;
+            public bool crouchHeld;
+            public bool slidePressed;
+            public bool signaturePressed;
 
-            public void ClearPressed() { jumpPressed = false; dashPressed = false; }
+            public void ClearPressed() { jumpPressed = false; dashPressed = false; slidePressed = false; signaturePressed = false; }
         }
 
         public InputState Sim = new InputState();
@@ -123,6 +130,23 @@ namespace LumenTrail
         float hurtTimer;
         float knockbackLock;
         float animTime;
+        float slideActive;
+        float slideCooldown;
+        int slideDir = 1;
+        float signatureTimer;
+        float signatureCooldown;
+        float landingTimer;
+        public const float SlideDuration = 0.34f;
+        public const float SlideCooldown = 0.72f;
+        public const float SignatureDuration = 0.72f;
+        public const float SignatureCooldown = 1.35f;
+        public const float LandingDuration = 0.17f;
+        public bool IsCrouching { get; private set; }
+        public bool IsSliding { get { return slideActive > 0f && IsGrounded; } }
+        public bool IsSigning { get { return signatureTimer > 0f && IsGrounded; } }
+        public bool IsLanding { get { return landingTimer > 0f && IsGrounded; } }
+        public float SlideCooldown01 { get { return slideCooldown <= 0f ? 0f : Mathf.Clamp01(slideCooldown / SlideCooldown); } }
+        public float SignatureCooldown01 { get { return signatureCooldown <= 0f ? 0f : Mathf.Clamp01(signatureCooldown / SignatureCooldown); } }
         Vector2 squash = Vector2.one;
         Transform visual;
         TrailRenderer trail;
@@ -238,6 +262,13 @@ namespace LumenTrail
             baseAirDashCount = Mathf.Max(0, Character.airDashCount);
             BonusAirDashes = 0;                 // 换关 / 换角色时清掉冲刺水晶加成
             airDashCount = baseAirDashCount;
+            // 换角色/重开时清掉旧角色的动作状态与冷却，避免跨角色串动作。
+            slideActive = 0f;
+            slideCooldown = 0f;
+            signatureTimer = 0f;
+            signatureCooldown = 0f;
+            landingTimer = 0f;
+            IsCrouching = false;
 
             ApplyAnimator(Character);
             RefreshSprite();
@@ -248,6 +279,8 @@ namespace LumenTrail
             var p = Character != null ? Character.SpritePrefix : "hero_ayue_";
             if (pose == "run") return p + "run_" + frame;
             if (pose == "idle") return p + "idle_" + frame;
+            if (pose == "crouch" || pose == "crouchwalk" || pose == "slide" ||
+                pose == "landing" || pose == "signature") return p + pose + "_" + frame;
             return p + pose;
         }
 
@@ -265,16 +298,19 @@ namespace LumenTrail
             // ---- 输入采集
             float move;
             bool pressed, held, dashPressed;
+            bool crouchHeld = false, slidePressed = false, signaturePressed = false;
 
             if (Sim.enabled)
             {
                 move = Sim.move; pressed = Sim.jumpPressed; held = Sim.jumpHeld; dashPressed = Sim.dashPressed;
+                crouchHeld = Sim.crouchHeld; slidePressed = Sim.slidePressed; signaturePressed = Sim.signaturePressed;
                 Sim.ClearPressed();
             }
             else if (SharedInput.enabled)
             {
                 move = SharedInput.move; pressed = SharedInput.jumpPressed; held = SharedInput.jumpHeld;
                 dashPressed = SharedInput.dashPressed;
+                crouchHeld = SharedInput.crouchHeld; slidePressed = SharedInput.slidePressed; signaturePressed = SharedInput.signaturePressed;
                 SharedInput.ClearPressed();
             }
             else
@@ -283,6 +319,9 @@ namespace LumenTrail
                 pressed = KeyBindings.Pressed(GameAction.Jump);
                 held = KeyBindings.Down(GameAction.Jump);
                 dashPressed = KeyBindings.Pressed(GameAction.Dash);
+                crouchHeld = KeyBindings.Down(GameAction.Crouch);
+                slidePressed = KeyBindings.Pressed(GameAction.Slide);
+                signaturePressed = KeyBindings.Pressed(GameAction.Signature);
             }
 
             inputX = move;
@@ -305,8 +344,14 @@ namespace LumenTrail
             }
 
             if (dashPressed) TryDash();
+            if (slidePressed) TryStartSlide();
+            if (signaturePressed) TryStartSignature();
 
             UpdateTimers();
+            // 招牌动作期间把移动输入锁住，动作结束后自动恢复玩家原有输入；跳跃/冲刺可提前取消。
+            if (signatureTimer > 0f) { inputX = 0f; move = 0f; }
+            IsCrouching = crouchHeld && IsGrounded && dashActive <= 0f && slideActive <= 0f
+                          && signatureTimer <= 0f && hurtTimer <= 0f && landingTimer <= 0f;
             ApplyGravityTuning(held);
             UpdateFacing(move);
             UpdateSquash();
@@ -325,6 +370,15 @@ namespace LumenTrail
             {
                 body.velocity = new Vector2(FacingSign * dashSpeed, 0f);
                 return;
+            }
+            if (slideActive > 0f)
+            {
+                if (IsGrounded)
+                {
+                    body.velocity = new Vector2(slideDir * maxSpeed * 1.55f, Mathf.Max(body.velocity.y, -maxFallSpeed));
+                    return;
+                }
+                slideActive = 0f;
             }
 
             ApplyHorizontal();
@@ -427,18 +481,31 @@ namespace LumenTrail
             if (dashActive > 0f)
             {
                 dashActive -= Time.deltaTime;
-                if (dashActive <= 0f && trail != null) trail.enabled = false;
             }
             if (dashTimer > 0f) dashTimer -= Time.deltaTime;
             if (hurtTimer > 0f) hurtTimer -= Time.deltaTime;
             if (knockbackLock > 0f) knockbackLock -= Time.deltaTime;
+            if (slideActive > 0f)
+            {
+                slideActive -= Time.deltaTime;
+                if (!IsGrounded || hurtTimer > 0f) slideActive = 0f;
+            }
+            if (slideCooldown > 0f) slideCooldown -= Time.deltaTime;
+            if (signatureTimer > 0f)
+            {
+                signatureTimer -= Time.deltaTime;
+                if (!IsGrounded || hurtTimer > 0f) signatureTimer = 0f;
+            }
+            if (signatureCooldown > 0f) signatureCooldown -= Time.deltaTime;
+            if (landingTimer > 0f) landingTimer -= Time.deltaTime;
+            if (trail != null && dashActive <= 0f && slideActive <= 0f) trail.enabled = false;
         }
 
         void ApplyHorizontal()
         {
             if (knockbackLock > 0f) return;
 
-            var target = inputX * maxSpeed;
+            var target = inputX * maxSpeed * (IsCrouching ? 0.48f : 1f);
             var cur = body.velocity.x;
             var rate = Mathf.Abs(target) > 0.01f
                 ? (IsGrounded ? accel : airAccel)
@@ -500,6 +567,7 @@ namespace LumenTrail
         void UpdateFacing(float move)
         {
             if (knockbackLock > 0f) return;
+            if (slideActive > 0f || signatureTimer > 0f) return;
             if (move > 0.01f) FacingRight = true;
             else if (move < -0.01f) FacingRight = false;
         }
@@ -510,6 +578,11 @@ namespace LumenTrail
         /// </summary>
         void TryJump()
         {
+            // 跳跃可随时取消滑铲/招牌动作；即使跳跃次数用完，也允许用来脱离动作展示。
+            if (slideActive > 0f) slideActive = 0f;
+            if (signatureTimer > 0f) signatureTimer = 0f;
+            if (landingTimer > 0f) landingTimer = 0f;
+
             // 刚起跳的短暂时间内不再判定地面跳，避免同一帧重复触发
             var justJumped = Time.time - lastJumpTime < 0.08f;
             var canGroundJump = !justJumped && (IsGrounded || coyoteTimer > 0f);
@@ -573,6 +646,8 @@ namespace LumenTrail
 
         void OnLanded()
         {
+            landingTimer = LandingDuration;
+            slideActive = 0f;
             squash = new Vector2(1.18f, 0.84f);
             if (fx != null) fx.Dust(transform.position + Vector3.down * 0.7f, 6);
             Sound.Play("land");
@@ -580,6 +655,8 @@ namespace LumenTrail
 
         void TryDash()
         {
+            if (signatureTimer > 0f) signatureTimer = 0f;
+            if (slideActive > 0f) slideActive = 0f;
             if (dashTimer > 0f) return;
 
             if (!IsGrounded)
@@ -597,8 +674,110 @@ namespace LumenTrail
             Sound.Play("dash");
         }
 
+        /// <summary>地面滑铲：按住左右方向时按下滑铲。短暂的快速低姿位移，起始有冷却，可被跳跃/冲刺/受伤取消。</summary>
+        void TryStartSlide()
+        {
+            if (!IsGrounded || hurtTimer > 0f || dashActive > 0f || slideActive > 0f || signatureTimer > 0f) return;
+            if (slideCooldown > 0f || Mathf.Abs(inputX) < 0.1f) return;
+
+            slideDir = inputX > 0f ? 1 : -1;
+            FacingRight = slideDir > 0;
+            slideActive = SlideDuration;
+            slideCooldown = SlideCooldown;
+            landingTimer = 0f;
+            body.velocity = new Vector2(slideDir * maxSpeed * 1.55f, body.velocity.y);
+            if (trail != null) trail.enabled = true;
+            if (fx != null)
+            {
+                fx.Trail(transform.position, slideDir);
+                fx.Dust(transform.position + Vector3.down * 0.65f, 6);
+            }
+            Sound.Play("dash");
+        }
+
+        /// <summary>角色专属招牌动作：短暂站定展示 + 专属光效，动作期间锁住水平输入；跳跃/冲刺/受伤可取消。</summary>
+        void TryStartSignature()
+        {
+            if (!IsGrounded || hurtTimer > 0f || dashActive > 0f || slideActive > 0f || signatureTimer > 0f) return;
+            if (signatureCooldown > 0f) return;
+
+            signatureTimer = SignatureDuration;
+            signatureCooldown = SignatureCooldown;
+            landingTimer = 0f;
+            body.velocity = new Vector2(0f, body.velocity.y);
+            PlaySignatureFx();
+        }
+
+        public string SignatureName
+        {
+            get
+            {
+                var id = Character != null ? Character.id : "ayue";
+                switch (id)
+                {
+                    case "ashan": return "追风旋身";
+                    case "axiang": return "云端礼步";
+                    case "aying": return "萤火守夜";
+                    default: return "提灯问好";
+                }
+            }
+        }
+
+        void PlaySignatureFx()
+        {
+            var id = Character != null ? Character.id : "ayue";
+            var p = transform.position + Vector3.up * 0.35f;
+            if (fx != null)
+            {
+                fx.Ring(p);
+                fx.Sparkle(p + Vector3.up * 0.4f);
+            }
+            var gm = GameManager.Instance;
+            if (gm != null) gm.Toast((Character != null ? Character.displayName : "") + " · " + SignatureName);
+
+            // 每个角色的光效形态/配色/运动方向都不同，不是同一套粒子换个颜色。
+            switch (id)
+            {
+                case "ayue": // 提灯问好：向斜上方点亮三枚暖蓝星芒
+                    for (var i = 0; i < 3; i++)
+                        BossFx.Spawn("sparkle", p + new Vector3(0.55f + i * 0.22f, 0.45f + i * 0.22f, 0f),
+                            new Vector2(0.5f, 0.5f), new Vector2(1.45f, 1.45f), 0.55f + i * 0.08f,
+                            new Color(0.78f, 0.9f, 1f, 0.95f), 0.5f, 110f, 1f);
+                    BossFx.Spawn("ring", p, new Vector2(0.35f, 0.2f), new Vector2(1.7f, 0.9f), 0.48f, new Color(0.78f, 0.9f, 1f, 0.65f), 0f, 0f, 1f);
+                    break;
+                case "ashan": // 追风旋身：赤橙双向风环 + 四散风屑
+                    BossFx.Spawn("ring", p, new Vector2(0.45f, 0.28f), new Vector2(2.1f, 0.8f), 0.42f, new Color(1f, 0.55f, 0.4f, 0.8f), 0f, 260f, 1f);
+                    BossFx.Spawn("ring", p + Vector3.up * 0.2f, new Vector2(0.3f, 0.2f), new Vector2(1.45f, 0.55f), 0.46f, new Color(1f, 0.82f, 0.5f, 0.8f), 0.15f, -320f, 1f);
+                    for (var i = 0; i < 4; i++)
+                        BossFx.Spawn("particle", p + new Vector3((i % 2 == 0 ? -1 : 1) * (0.55f + i * 0.08f), (i - 1.5f) * 0.22f, 0f),
+                            new Vector2(0.42f, 0.42f), new Vector2(0.06f, 0.06f), 0.42f, new Color(1f, 0.62f, 0.42f, 0.9f), 0.38f, 0f, 1f);
+                    break;
+                case "axiang": // 云端礼步：薄荷云环托着角色上浮 + 蓝白云星
+                    BossFx.Spawn("ring", transform.position + Vector3.down * 0.45f, new Vector2(0.5f, 0.22f), new Vector2(1.9f, 0.42f), 0.56f, new Color(0.7f, 1f, 0.86f, 0.72f), 0.28f, 0f, 1f);
+                    BossFx.Spawn("ring", transform.position + Vector3.down * 0.3f, new Vector2(0.3f, 0.16f), new Vector2(1.3f, 0.3f), 0.6f, new Color(0.84f, 0.96f, 1f, 0.75f), 0.5f, 0f, 1f);
+                    for (var i = 0; i < 4; i++)
+                        BossFx.Spawn("sparkle", p + new Vector3((i - 1.5f) * 0.36f, 0.35f + i % 2 * 0.32f, 0f),
+                            new Vector2(0.55f, 0.55f), new Vector2(1.2f, 1.2f), 0.62f, new Color(0.82f, 1f, 0.92f, 0.92f), 0.45f, 80f, 1f);
+                    break;
+                default: // 阿萤 · 萤火守夜：一圈暖金萤火由近及远
+                    BossFx.Spawn("ring", p, new Vector2(0.35f, 0.2f), new Vector2(1.85f, 0.9f), 0.55f, new Color(1f, 0.88f, 0.45f, 0.7f), 0f, 0f, 1f);
+                    for (var i = 0; i < 8; i++)
+                    {
+                        var a = i * 45f * Mathf.Deg2Rad;
+                        BossFx.Spawn("particle", p + new Vector3(Mathf.Cos(a) * 0.55f, Mathf.Sin(a) * 0.45f, 0f),
+                            new Vector2(i % 2 == 0 ? 0.5f : 0.35f, i % 2 == 0 ? 0.5f : 0.35f), new Vector2(0.06f, 0.06f), 0.65f + i * 0.035f,
+                            new Color(1f, 0.86f + i * 0.01f, 0.42f, 0.95f), 0.55f + i * 0.04f, 0f, 1f);
+                    }
+                    break;
+            }
+        }
+
         public void ApplyKnockback(float forceX, float forceY)
         {
+            slideActive = 0f;
+            signatureTimer = 0f;
+            landingTimer = 0f;
+            IsCrouching = false;
             body.velocity = new Vector2(forceX, forceY);
             knockbackLock = 0.25f;
             hurtTimer = 0.3f;
@@ -670,6 +849,14 @@ namespace LumenTrail
         {
             if (hurtTimer > 0f) { State = HeroState.Hurt; return; }
             if (dashActive > 0f) { State = HeroState.Dash; return; }
+            if (slideActive > 0f && IsGrounded) { State = HeroState.Slide; return; }
+            if (signatureTimer > 0f && IsGrounded) { State = HeroState.Signature; return; }
+            if (landingTimer > 0f && IsGrounded) { State = HeroState.Landing; return; }
+            if (IsCrouching)
+            {
+                State = Mathf.Abs(inputX) > 0.1f ? HeroState.CrouchWalk : HeroState.Crouch;
+                return;
+            }
 
             if (IsTouchingWall && !IsGrounded && body.velocity.y < 0f)
                 State = HeroState.WallSlide;
@@ -684,7 +871,8 @@ namespace LumenTrail
         void UpdateSquash()
         {
             squash = Vector2.Lerp(squash, Vector2.one, 1f - Mathf.Exp(-squashRecovery * Time.deltaTime));
-            if (visual != null) visual.localScale = new Vector3(squash.x, squash.y, 1f);
+            if (visual == null) return;
+            visual.localScale = new Vector3(squash.x, squash.y, 1f);
         }
 
         void UpdateAnimation(float move)
@@ -716,6 +904,11 @@ namespace LumenTrail
                 anim.SetBool("IsDashing", State == HeroState.Dash);
                 anim.SetBool("IsHurt", State == HeroState.Hurt);
                 anim.SetBool("IsDead", State == HeroState.Dead);
+                anim.SetBool("IsCrouching", State == HeroState.Crouch || State == HeroState.CrouchWalk);
+                anim.SetBool("IsCrouchWalking", State == HeroState.CrouchWalk);
+                anim.SetBool("IsSliding", State == HeroState.Slide);
+                anim.SetBool("IsLanding", State == HeroState.Landing);
+                anim.SetBool("IsSigning", State == HeroState.Signature);
                 return;
             }
 
@@ -730,6 +923,11 @@ namespace LumenTrail
                 case HeroState.Dash: key = SpriteKey("dash", 0); break;
                 case HeroState.Hurt: key = SpriteKey("hurt", 0); break;
                 case HeroState.Dead: key = SpriteKey("dead", 0); break;
+                case HeroState.Crouch: key = SpriteKey("crouch", Mathf.FloorToInt(animTime * 3.5f) % 2); break;
+                case HeroState.CrouchWalk: key = SpriteKey("crouchwalk", Mathf.FloorToInt(animTime * 8f) % 4); break;
+                case HeroState.Slide: key = SpriteKey("slide", Mathf.FloorToInt(animTime * 14f) % 2); break;
+                case HeroState.Landing: key = SpriteKey("landing", Mathf.FloorToInt(animTime * 12f) % 2); break;
+                case HeroState.Signature: key = SpriteKey("signature", Mathf.FloorToInt(animTime * 6f) % 4); break;
                 default: key = SpriteKey("idle", Mathf.FloorToInt(animTime * 2.2f) % 2); break;
             }
 

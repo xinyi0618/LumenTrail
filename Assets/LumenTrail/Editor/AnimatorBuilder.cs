@@ -7,8 +7,8 @@ namespace LumenTrail.EditorTools
 {
     /// <summary>
     /// 生成主角的 Animator 状态机资产：
-    ///   Clips/     每个角色 8 组动画、共 10 个 AnimationClip（SpriteRenderer.m_Sprite 关键帧）
-    ///   HeroBase   公共 AnimatorController：8 个状态 + 参数 + 转换条件
+    ///   Clips/     每个角色 13 组动画（原 8 组 + 蹲伏/蹲行/滑铲/落地/招牌动作）
+    ///   HeroBase   公共 AnimatorController：13 个状态 + 参数 + 转换条件
     ///   Resources/Animations/Hero_&lt;id&gt;.controller  各角色的 AnimatorOverrideController
     ///
     /// 设计：逻辑状态仍由 HeroController 计算（物理手感不变），Animator 只负责表现层。
@@ -22,8 +22,10 @@ namespace LumenTrail.EditorTools
         const string BasePath = Root + "/HeroBase.controller";
         const string ResFolder = "Assets/LumenTrail/Resources/LumenTrail";
 
-        static readonly string[] StateNames = { "Idle", "Run", "Jump", "Fall", "WallSlide", "Dash", "Hurt", "Dead" };
-        static readonly string[] PoseKeys = { "idle", "run", "jump", "fall", "wall", "dash", "hurt", "dead" };
+        static readonly string[] StateNames = { "Idle", "Run", "Jump", "Fall", "WallSlide", "Dash", "Hurt", "Dead",
+            "Crouch", "CrouchWalk", "Slide", "Landing", "Signature" };
+        static readonly string[] PoseKeys = { "idle", "run", "jump", "fall", "wall", "dash", "hurt", "dead",
+            "crouch", "crouchwalk", "slide", "landing", "signature" };
 
         // 参数名（与 HeroController 里 SetBool/SetFloat 保持一致）
         const string P_Speed = "Speed";
@@ -34,6 +36,11 @@ namespace LumenTrail.EditorTools
         const string P_Dash = "IsDashing";
         const string P_Hurt = "IsHurt";
         const string P_Dead = "IsDead";
+        const string P_Crouching = "IsCrouching";
+        const string P_CrouchWalking = "IsCrouchWalking";
+        const string P_Sliding = "IsSliding";
+        const string P_LandingState = "IsLanding";
+        const string P_Signing = "IsSigning";
 
         [MenuItem("Tools/LumenTrail/生成主角 Animator 状态机")]
         public static void Run()
@@ -179,6 +186,11 @@ namespace LumenTrail.EditorTools
             c.AddParameter(P_Dash, AnimatorControllerParameterType.Bool);
             c.AddParameter(P_Hurt, AnimatorControllerParameterType.Bool);
             c.AddParameter(P_Dead, AnimatorControllerParameterType.Bool);
+            c.AddParameter(P_Crouching, AnimatorControllerParameterType.Bool);
+            c.AddParameter(P_CrouchWalking, AnimatorControllerParameterType.Bool);
+            c.AddParameter(P_Sliding, AnimatorControllerParameterType.Bool);
+            c.AddParameter(P_LandingState, AnimatorControllerParameterType.Bool);
+            c.AddParameter(P_Signing, AnimatorControllerParameterType.Bool);
         }
 
         // ============================================================ 状态转换图
@@ -235,6 +247,11 @@ namespace LumenTrail.EditorTools
             Not(t, P_Hurt);
             Not(t, P_Dead);
             Not(t, P_Wall);
+            Not(t, P_Crouching);
+            Not(t, P_CrouchWalking);
+            Not(t, P_Sliding);
+            Not(t, P_LandingState);
+            Not(t, P_Signing);
         }
 
         static void GateDashExit(AnimatorStateTransition t)
@@ -253,6 +270,8 @@ namespace LumenTrail.EditorTools
         {
             var idle = s["Idle"]; var run = s["Run"]; var jump = s["Jump"]; var fall = s["Fall"];
             var wall = s["WallSlide"]; var dash = s["Dash"]; var hurt = s["Hurt"]; var dead = s["Dead"];
+            var crouch = s["Crouch"]; var crouchWalk = s["CrouchWalk"]; var slide = s["Slide"];
+            var landing = s["Landing"]; var sign = s["Signature"];
 
             // ---- 地面 Idle <-> Run
             var t = Link(idle, run); Gate(t); Is(t, P_Running);
@@ -300,10 +319,30 @@ namespace LumenTrail.EditorTools
             t = Link(hurt, idle); GateHurtExit(t); Not(t, P_Hurt); Is(t, P_Grounded); Not(t, P_Running);
             t = Link(hurt, run); GateHurtExit(t); Not(t, P_Hurt); Is(t, P_Grounded); Is(t, P_Running);
 
-            // ---- AnyState：打断型状态（三个 Bool 互斥，因为 HeroController 是按 State 赋值的）
+            // ---- 新增动作模组：蹲伏 ↔ 蹲行
+            t = Link(crouch, crouchWalk); Is(t, P_CrouchWalking);
+            t = Link(crouchWalk, crouch); Not(t, P_CrouchWalking);
+
+            // ---- 蹲伏/蹲行/滑铲/落地/招牌动作的常规退出（特殊动作期间由 Gate 挡住）
+            foreach (var src in new[] { crouch, crouchWalk, slide, landing, sign })
+            {
+                t = Link(src, wall); Is(t, P_Wall);
+                t = Link(src, jump); Gate(t); Not(t, P_Grounded); Gt(t, P_Vy, 0.5f);
+                t = Link(src, fall); Gate(t); Not(t, P_Grounded); Lt(t, P_Vy, 0.5f);
+                t = Link(src, idle); Gate(t); Is(t, P_Grounded); Not(t, P_Running);
+                t = Link(src, run); Gate(t); Is(t, P_Grounded); Is(t, P_Running);
+            }
+
+            // ---- AnyState：打断型状态（互斥，因为 HeroController 按 State 赋值）
             t = AnyLink(sm, hurt); Is(t, P_Hurt);
             t = AnyLink(sm, dash); Is(t, P_Dash);
             t = AnyLink(sm, dead); Is(t, P_Dead);
+            // 新动作：落地缓冲 > 滑铲 > 招牌动作 > 蹲伏/蹲行（游戏逻辑保证这些标志互斥或按优先级清掉其它标志）
+            t = AnyLink(sm, landing); Is(t, P_LandingState);
+            t = AnyLink(sm, slide); Is(t, P_Sliding);
+            t = AnyLink(sm, sign); Is(t, P_Signing);
+            t = AnyLink(sm, crouch); Is(t, P_Crouching); Not(t, P_CrouchWalking);
+            t = AnyLink(sm, crouchWalk); Is(t, P_Crouching); Is(t, P_CrouchWalking);
         }
 
         // ============================================================ Clip 生成
@@ -329,6 +368,17 @@ namespace LumenTrail.EditorTools
             result["dash"] = MakeClip(p + "dash", new[] { Spr(p + "dash") }, 12f, true, false);
             result["hurt"] = MakeClip(p + "hurt", new[] { Spr(p + "hurt") }, 12f, true, false);
             result["dead"] = MakeClip(p + "dead", new[] { Spr(p + "dead") }, 12f, true, false);
+
+            // 新增动作模组（每个角色独立贴图/动画片段）
+            result["crouch"] = MakeClip(p + "crouch", new[] { Spr(p + "crouch_0"), Spr(p + "crouch_1") }, 3.5f, true, false);
+            var cw = new Sprite[4];
+            for (var i = 0; i < 4; i++) cw[i] = Spr(p + "crouchwalk_" + i);
+            result["crouchwalk"] = MakeClip(p + "crouchwalk", cw, 8f, true, false);
+            result["slide"] = MakeClip(p + "slide", new[] { Spr(p + "slide_0"), Spr(p + "slide_1") }, 14f, true, false);
+            result["landing"] = MakeClip(p + "landing", new[] { Spr(p + "landing_0"), Spr(p + "landing_1") }, 12f, false, false);
+            var sig = new Sprite[4];
+            for (var i = 0; i < 4; i++) sig[i] = Spr(p + "signature_" + i);
+            result["signature"] = MakeClip(p + "signature", sig, 6f, false, false);
 
             return result;
         }

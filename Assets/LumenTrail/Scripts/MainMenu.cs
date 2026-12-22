@@ -453,7 +453,10 @@ namespace LumenTrail
             UiKit.Place(keys, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1600f, 22f));
             UiKit.Label(keys, "游戏中：" + KeyBindings.PrimaryName(GameAction.MoveLeft) + " / " + KeyBindings.PrimaryName(GameAction.MoveRight) +
                                " 移动　" + KeyBindings.PrimaryName(GameAction.Jump) + " 跳跃　" +
-                               KeyBindings.PrimaryName(GameAction.Dash) + " 冲刺　贴墙跳　踩头击杀", 15,
+                               KeyBindings.PrimaryName(GameAction.Dash) + " 冲刺　" +
+                               KeyBindings.PrimaryName(GameAction.Crouch) + " 蹲伏　" +
+                               KeyBindings.PrimaryName(GameAction.Slide) + " 滑铲　" +
+                               KeyBindings.PrimaryName(GameAction.Signature) + " 招牌动作　贴墙跳　踩头击杀", 15,
                 new Color(0.50f, 0.57f, 0.70f));
         }
 
@@ -854,7 +857,8 @@ namespace LumenTrail
             vlg.childControlHeight = true;
 
             AddInfoRow(infoCol, "名字", cur.displayName + "　·　" + cur.title, 26, UiKit.TextMain, FontStyle.Bold, 34f);
-            AddInfoRow(infoCol, "", cur.description, 17, UiKit.TextDim, FontStyle.Normal, 26f);
+            var sigName = cur.id == "ashan" ? "追风旋身" : (cur.id == "axiang" ? "云端礼步" : (cur.id == "aying" ? "萤火守夜" : "提灯问好"));
+            AddInfoRow(infoCol, "", cur.description + "　招牌动作「" + sigName + "」", 17, UiKit.TextDim, FontStyle.Normal, 26f);
             AddInfoRow(infoCol, "", "能力：" + cur.AbilityText, 19, UiKit.Gold, FontStyle.Bold, 28f);
         }
 
@@ -1385,7 +1389,7 @@ namespace LumenTrail
             // 内容区(Content)顶部只到导航栏下方 300px，可用高度 688。
             // 这里必须 <=688 且居中，否则面板顶部会盖住上面的页签栏（之前 700 高 + y=20 溢出 26px）。
             var box = UiKit.Rect(contentRoot, "SettingsBox");
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(780f, 660f));
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(780f, 680f));
             Spawn(box);
             UiKit.Image(box, UiKit.Panel);
 
@@ -1528,12 +1532,12 @@ namespace LumenTrail
             keysOpen = true;
 
             var titleRt = UiKit.Rect(box, "KeysTitle");
-            UiKit.Place(titleRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -22f), new Vector2(400f, 40f));
-            UiKit.Label(titleRt, "按 键 设 置", 28, UiKit.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.Place(titleRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -14f), new Vector2(400f, 38f));
+            UiKit.Label(titleRt, "按 键 设 置", 27, UiKit.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             var tipRt = UiKit.Rect(box, "KeysTip");
-            UiKit.Place(tipRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -66f), new Vector2(700f, 26f));
-            UiKit.Label(tipRt, "点击键位后按下新按键；Backspace 取消，Delete 清除该键位。", 15,
+            UiKit.Place(tipRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -54f), new Vector2(700f, 24f));
+            UiKit.Label(tipRt, "点击键位后按下新按键；Backspace 取消，Delete 清除该键位。", 14,
                 new Color(0.62f, 0.70f, 0.84f), TextAnchor.MiddleLeft);
 
             var actions = KeyBindings.AllActions;
@@ -1542,11 +1546,11 @@ namespace LumenTrail
             for (var i = 0; i < actions.Length; i++)
             {
                 var a = actions[i];
-                var y = -108f - i * 62f;
+                var y = -88f - i * 49f;
 
                 var labRt = UiKit.Rect(box, "Act_" + a);
-                UiKit.Place(labRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, y), new Vector2(190f, 46f));
-                UiKit.Label(labRt, KeyBindings.ActionName(a), 21, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiKit.Place(labRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, y), new Vector2(200f, 42f));
+                UiKit.Label(labRt, KeyBindings.ActionName(a), 19, UiKit.TextMain, TextAnchor.MiddleLeft, FontStyle.Bold);
 
                 for (var s = 0; s < KeyBindings.SlotCount; s++)
                 {
@@ -1554,8 +1558,8 @@ namespace LumenTrail
                     var act = a;
                     var bRt = UiKit.Rect(box, "Slot_" + a + "_" + s);
                     UiKit.Place(bRt, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                        new Vector2(240f + s * 168f, y), new Vector2(156f, 46f));
-                    var btn = UiKit.Button(bRt, "—", 20, new Color(0.16f, 0.21f, 0.33f, 1f), Color.white);
+                        new Vector2(250f + s * 168f, y), new Vector2(156f, 40f));
+                    var btn = UiKit.Button(bRt, "—", 19, new Color(0.16f, 0.21f, 0.33f, 1f), Color.white);
                     var txt = bRt.GetComponentInChildren<Text>();
                     keySlotTexts[i, s] = txt;
                     btn.onClick.AddListener(() => BeginKeyCapture(act, slot));
@@ -1563,7 +1567,7 @@ namespace LumenTrail
             }
 
             var resetRt = UiKit.Rect(box, "KeysReset");
-            UiKit.Place(resetRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-130f, 30f), new Vector2(220f, 50f));
+            UiKit.Place(resetRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-130f, 18f), new Vector2(220f, 44f));
             var resetBtn = UiKit.Button(resetRt, "恢 复 默 认", 20, new Color(0.55f, 0.42f, 0.18f), Color.white);
             resetBtn.onClick.AddListener(() =>
             {
@@ -1575,7 +1579,7 @@ namespace LumenTrail
             });
 
             var backRt = UiKit.Rect(box, "KeysBack");
-            UiKit.Place(backRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(130f, 30f), new Vector2(220f, 50f));
+            UiKit.Place(backRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(130f, 18f), new Vector2(220f, 44f));
             var backBtn = UiKit.Button(backRt, "返 回 设 置", 20, UiKit.PanelHi, UiKit.TextMain);
             backBtn.onClick.AddListener(CloseKeysPanel);
 
