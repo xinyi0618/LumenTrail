@@ -70,6 +70,7 @@ namespace LumenTrail
         {
             Hearts = MaxHearts;
             invulnUntil = Time.time + 0.5f;
+            BroadcastSharedHearts(true);
         }
 
         /// <summary>生命上限的硬上限（HUD 也按这个数量准备心形图标）。</summary>
@@ -87,10 +88,12 @@ namespace LumenTrail
                 MaxHearts++;
                 Hearts = MaxHearts;
                 Toast("生命上限 +1（现为 " + MaxHearts + " 格）");
+                BroadcastSharedHearts(true);
                 return;
             }
 
             Hearts = Mathf.Min(MaxHearts, Hearts + amount);
+            BroadcastSharedHearts(true);
         }
 
         // ---- 护盾（限时无敌）
@@ -229,6 +232,24 @@ namespace LumenTrail
         {
             // 合作机关状态同步（cs:<id>:<0|1>）
             if (CoopNet.HandleEvent(evt)) return;
+
+            // 共享生命：hurt:/heal:<hearts>:<maxHearts>，房主是权威。
+            // hurt 只能让房主减血（避免迟到包把刚受的伤覆盖回满），heal 才允许加血；
+            // 客人本地受伤/回血/吃心后上报；房主应用后再通过 S 状态包广播给客人。
+            if (evt.StartsWith("hurt:") || evt.StartsWith("heal:"))
+            {
+                var healed = evt.StartsWith("heal:");
+                var seg = evt.Split(':');
+                int hp, mx;
+                if (seg.Length >= 3 && int.TryParse(seg[1], out hp) && int.TryParse(seg[2], out mx))
+                {
+                    if (LanNetwork.Instance != null && LanNetwork.Instance.IsMasterClient)
+                        ApplySharedHeartsFromGuest(hp, mx, healed);
+                    else
+                        SyncHeartsFromHost(hp, mx);
+                }
+                return;
+            }
 
             switch (evt)
             {
@@ -384,9 +405,37 @@ namespace LumenTrail
         /// 客人端：接收房主的权威血量。
         /// 只在数值确实变化时才刷新，避免每帧重绘。
         /// </summary>
-        public void SyncHeartsFromHost(int hostHearts)
+        /// <summary>房主权威：客人本地改血后上报，房主应用。此时不再次广播 hp，下一帧 S 会自然带给客人。</summary>
+        public void ApplySharedHeartsFromGuest(int guestHearts, int guestMax, bool healed = false)
         {
             if (!TwoPlayerMode) return;
+            if (guestMax > 0) MaxHearts = Mathf.Clamp(guestMax, 2, MaxHeartsCap);
+            var next = healed ? Mathf.Clamp(guestHearts, 0, MaxHearts) : Mathf.Min(Hearts, Mathf.Clamp(guestHearts, 0, MaxHearts));
+            if (next == Hearts) return;
+            Hearts = next;
+            if (Hearts <= 0 && !IsGameOver)
+            {
+                IsGameOver = true;
+                Sound.Play("die");
+                if (hero != null) hero.PlayDeath();
+                PlayDeathEffect();
+            }
+        }
+
+        void BroadcastSharedHearts(bool healed = false)
+        {
+            if (!TwoPlayerMode || LanNetwork.Instance == null || !LanNetwork.Instance.IsConnected) return;
+            try
+            {
+                LanNetwork.Instance.SendEvent((healed ? "heal:" : "hurt:") + Hearts + ":" + MaxHearts);
+            }
+            catch { }
+        }
+
+        public void SyncHeartsFromHost(int hostHearts, int hostMaxHearts = 0)
+        {
+            if (!TwoPlayerMode) return;
+            if (hostMaxHearts > 0) MaxHearts = Mathf.Clamp(hostMaxHearts, 2, MaxHeartsCap);
             if (hostHearts == Hearts) return;
 
             Hearts = Mathf.Clamp(hostHearts, 0, MaxHearts);
@@ -468,6 +517,7 @@ namespace LumenTrail
                 invulnUntil = Time.time + invulnTime;
                 Sound.Play("checkpoint");
                 Toast("灯灵代偿：致命伤害被灯焰吞没，生命保留 1 心");
+                BroadcastSharedHearts();
                 return;
             }
 
@@ -486,6 +536,7 @@ namespace LumenTrail
 
                 if (TwoPlayerMode && LanNetwork.Instance != null)
                     LanNetwork.Instance.SendEvent("dead");
+                BroadcastSharedHearts();
 
                 return;
             }
@@ -496,6 +547,7 @@ namespace LumenTrail
 
             if (TwoPlayerMode && LanNetwork.Instance != null)
                 LanNetwork.Instance.SendEvent("hurt");
+            BroadcastSharedHearts();
         }
 
         /// <summary>角色倒下的特效：粒子爆发 + 屏幕黑边。</summary>

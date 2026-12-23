@@ -1046,7 +1046,7 @@ namespace LumenTrail
             // 提示行
             var ipHint = UiKit.Rect(box, "IpHint");
             UiKit.Place(ipHint, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -136f), new Vector2(820f, 24f));
-            UiKit.Label(ipHint, "把 IP 告诉队友；若有多个，选 192.168 开头的那个", 15,
+            UiKit.Label(ipHint, "把 IP 告诉队友；多网卡选同一网段；连不上请管理员运行包内“启用局域网联机防火墙.bat”", 15,
                 new Color(0.6f, 0.68f, 0.82f));
 
             // 主机
@@ -1058,7 +1058,7 @@ namespace LumenTrail
                 EnsureNetwork();
                 LanNetwork.Instance.StartHost("Host");
                 RefreshLanStatus();
-                ShowToast("房间已创建，把本机 IP 告诉队友");
+                ShowToast("房间已创建，把本机 IP 告诉队友；连不上请先放行防火墙（包内一键脚本）");
             });
 
             // 加入

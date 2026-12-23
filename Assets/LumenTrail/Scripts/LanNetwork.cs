@@ -266,6 +266,26 @@ namespace LumenTrail
                     var c = listener.AcceptTcpClient();
                     c.NoDelay = true;
 
+                    // 只允许一对一房间：已有玩家时明确拒绝第三台电脑，绝不覆盖正在运行的连接。
+                    if (connected)
+                    {
+                        try
+                        {
+                            var reject = Encoding.UTF8.GetBytes("REJECT|房间已满（最多 2 人）\n");
+                            var rs = c.GetStream();
+                            rs.Write(reject, 0, reject.Length);
+                            rs.Flush();
+                        }
+                        catch { }
+                        try { c.Close(); } catch { }
+                        continue;
+                    }
+
+                    // 新客人接入：重置上一次握手的残留状态，重新走 HELLO/WELCOME。
+                    handshaked = false;
+                    handshakeTimer = 0f;
+                    pendingPing = false;
+                    remoteReady = false;
                     client = c;
                     stream = c.GetStream();
 
@@ -282,7 +302,6 @@ namespace LumenTrail
                     Debug.Log("[LAN] 客户端已连接：" + c.Client.RemoteEndPoint);
 
                     SendRaw("WELCOME|1|" + RoomName);
-                    pendingPing = false;
                 }
                 catch (SocketException) { break; }
                 catch (Exception e)
@@ -478,7 +497,7 @@ namespace LumenTrail
                       hero.transform.position.x.ToString("0.00") + "|" +
                       hero.transform.position.y.ToString("0.00") + "|" +
                       hero.FacingSign + "|" +
-                      pose + "|" + hp;
+                      pose + "|" + hp + "|" + (gm != null ? gm.MaxHearts : 3);
 
             SendRaw(msg);
         }
@@ -537,6 +556,8 @@ namespace LumenTrail
 
                                 // 共享血量同步：以房主（MasterClient）为准
                                 var gm = GameManager.Instance;
+                                var remoteMax = 0;
+                                if (parts.Length >= 7) int.TryParse(parts[6], out remoteMax);
                                 if (gm != null && GameManager.TwoPlayerMode)
                                 {
                                     if (IsMasterClient)
@@ -546,7 +567,7 @@ namespace LumenTrail
                                     else
                                     {
                                         // 客人接收房主的血量：直接跟随
-                                        gm.SyncHeartsFromHost(hp);
+                                        gm.SyncHeartsFromHost(hp, remoteMax);
                                     }
                                 }
                             }
