@@ -56,12 +56,8 @@ namespace LumenTrail
 
         void Update()
         {
-            // F1 开关
-            if (Input.GetKeyDown(KeyCode.F1))
-            {
-                enabled = !enabled;
-                Toast(enabled ? "开发者模式：开" : "开发者模式：关");
-            }
+            // F1：普通账号只显示拒绝提示，开发者面板不会开启。
+            if (Input.GetKeyDown(KeyCode.F1)) ToggleAdminPanel();
 
             // F12 独立性能 HUD（不需要打开 F1 面板；发布版也能用）
             if (Input.GetKeyDown(KeyCode.F12))
@@ -77,97 +73,126 @@ namespace LumenTrail
                 Toast(showUniTaskHud ? "UniTask 异步任务面板：开（F11 关闭）" : "UniTask 异步任务面板：关");
             }
 
-            // F2 无敌
-            if (Input.GetKeyDown(KeyCode.F2))
+            // F2~F10 全部走同一个权限入口：只有管理员账号能执行。
+            var isAdmin = AdminAccess.IsCurrentUserAdmin;
+            if (isAdmin)
             {
-                godMode = !godMode;
-                Toast("无敌：" + (godMode ? "开" : "关"));
+                if (Input.GetKeyDown(KeyCode.F2)) RunAdminCommand(KeyCode.F2);
+                if (Input.GetKeyDown(KeyCode.F3)) RunAdminCommand(KeyCode.F3);
+                if (Input.GetKeyDown(KeyCode.F4)) RunAdminCommand(KeyCode.F4);
+                if (Input.GetKeyDown(KeyCode.F5)) RunAdminCommand(KeyCode.F5);
+                if (Input.GetKeyDown(KeyCode.F6)) RunAdminCommand(KeyCode.F6);
+                if (Input.GetKeyDown(KeyCode.F7)) RunAdminCommand(KeyCode.F7);
+                if (Input.GetKeyDown(KeyCode.F8)) RunAdminCommand(KeyCode.F8);
+                if (Input.GetKeyDown(KeyCode.F9)) RunAdminCommand(KeyCode.F9);
+                if (Input.GetKeyDown(KeyCode.F10)) RunAdminCommand(KeyCode.F10);
             }
-
-            // F3 无限跳
-            if (Input.GetKeyDown(KeyCode.F3))
+            else
             {
-                infiniteJumps = !infiniteJumps;
-                Toast("无限跳：" + (infiniteJumps ? "开" : "关"));
-            }
-
-            // F4 穿墙
-            if (Input.GetKeyDown(KeyCode.F4))
-            {
-                noClip = !noClip;
-                ApplyNoClip();
-                Toast("穿墙：" + (noClip ? "开" : "关"));
-            }
-
-            // F5 直接通关本关
-            if (Input.GetKeyDown(KeyCode.F5))
-            {
-                var gm = GameManager.Instance;
-                if (gm != null) { gm.ReachGoal(); Toast("已强制通关"); }
-            }
-
-            // F6 下一关
-            if (Input.GetKeyDown(KeyCode.F6))
-            {
-                var gm = GameManager.Instance;
-                var next = (gm != null ? gm.levelIndex : 0) + 1;
-                if (next >= LevelCatalog.LevelCount) next = 0;
-                Time.timeScale = 1f;
-                SceneFlow.Load("LumenTrail_Level0" + (next + 1));
-            }
-
-            // F7 加满血
-            if (Input.GetKeyDown(KeyCode.F7))
-            {
-                var gm = GameManager.Instance;
-                if (gm != null) { gm.HealFull(); Toast("已回满血"); }
-            }
-
-            // F8 解锁全部关卡和角色
-            if (Input.GetKeyDown(KeyCode.F8))
-            {
-                for (var i = 0; i < LevelCatalog.LevelCount; i++)
-                    LevelCatalog.StoreGrade(i, 3);
-
-                // 立即同步到运行时（否则要重进关卡才生效）
-                SyncProgressToRuntime();
-                Toast("已解锁全部关卡与角色");
-            }
-
-            // F9 清空存档
-            if (Input.GetKeyDown(KeyCode.F9))
-            {
-                for (var i = 0; i < LevelCatalog.LevelCount; i++)
-                {
-                    Account.SetInt("Grade" + i, 0);
-                    Account.SetInt("Time" + i, 0);
-                }
-                SyncProgressToRuntime();
-                Toast("已清空本账号进度");
-            }
-
-            // F10 返回主菜单
-            if (Input.GetKeyDown(KeyCode.F10))
-            {
-                Time.timeScale = 1f;
-                SceneFlow.Load(MainMenu.SceneName);
+                // 退出管理员/切到普通账号时立即收回所有调试效果（包括无敌与穿墙）。
+                ForceDisableAdminCheats();
             }
 
             // ---- 状态同步：每帧把开关的真实状态同步到游戏对象
-            // 注意：必须是双向的，否则关了也关不掉
+            // 普通账号永远强制 false，即使存档或内存里残留旧标志也无效。
             var gmNow = GameManager.Instance;
             var heroNow = gmNow != null ? gmNow.hero : null;
+            if (gmNow != null) gmNow.SetInvulnerableForever(isAdmin && godMode);
+            if (heroNow != null) heroNow.InfiniteJumpMode = isAdmin && infiniteJumps;
 
-            if (gmNow != null)
+            UpdatePerfStats();
+        }
+
+        /// <summary>F1 面板开关。普通账号只看到提示，永远不会修改 enabled。</summary>
+        public void ToggleAdminPanel()
+        {
+            if (!AdminAccess.IsCurrentUserAdmin)
             {
-                gmNow.SetInvulnerableForever(godMode);
+                Toast("开发者模式仅管理员账号可用");
+                return;
             }
+            enabled = !enabled;
+            Toast(enabled ? "开发者模式：管理员已开启" : "开发者模式：关");
+        }
 
-            if (heroNow != null)
+        /// <summary>F2~F10 调试指令唯一入口；任何调用都会重新校验管理员权限，普通账号直接拒绝。</summary>
+        public void RunAdminCommand(KeyCode key)
+        {
+            if (!AdminAccess.IsCurrentUserAdmin) return;
+            switch (key)
             {
-                heroNow.InfiniteJumpMode = infiniteJumps;
+                case KeyCode.F2:
+                    godMode = !godMode;
+                    Toast("无敌：" + (godMode ? "开" : "关"));
+                    break;
+                case KeyCode.F3:
+                    infiniteJumps = !infiniteJumps;
+                    Toast("无限跳：" + (infiniteJumps ? "开" : "关"));
+                    break;
+                case KeyCode.F4:
+                    noClip = !noClip;
+                    ApplyNoClip();
+                    Toast("穿墙：" + (noClip ? "开" : "关"));
+                    break;
+                case KeyCode.F5:
+                    {
+                        var gm = GameManager.Instance;
+                        if (gm != null) { gm.ReachGoal(); Toast("已强制通关"); }
+                        break;
+                    }
+                case KeyCode.F6:
+                    {
+                        var gm = GameManager.Instance;
+                        var next = (gm != null ? gm.levelIndex : 0) + 1;
+                        if (next >= LevelCatalog.LevelCount) next = 0;
+                        Time.timeScale = 1f;
+                        SceneFlow.Load("LumenTrail_Level0" + (next + 1));
+                        break;
+                    }
+                case KeyCode.F7:
+                    {
+                        var gm = GameManager.Instance;
+                        if (gm != null) { gm.HealFull(); Toast("已回满血"); }
+                        break;
+                    }
+                case KeyCode.F8:
+                    for (var i = 0; i < LevelCatalog.LevelCount; i++)
+                        LevelCatalog.StoreGrade(i, 3);
+                    // 立即同步到运行时（否则要重进关卡才生效）
+                    SyncProgressToRuntime();
+                    Toast("已解锁全部关卡与角色");
+                    break;
+                case KeyCode.F9:
+                    for (var i = 0; i < LevelCatalog.LevelCount; i++)
+                    {
+                        Account.SetInt("Grade" + i, 0);
+                        Account.SetInt("Time" + i, 0);
+                    }
+                    SyncProgressToRuntime();
+                    Toast("已清空本账号进度");
+                    break;
+                case KeyCode.F10:
+                    Time.timeScale = 1f;
+                    SceneFlow.Load(MainMenu.SceneName);
+                    break;
             }
+        }
 
+        /// <summary>非管理员或管理员退出后的兜底：关闭面板并复原无敌/跳/穿墙状态。</summary>
+        void ForceDisableAdminCheats()
+        {
+            enabled = false;
+            godMode = false;
+            infiniteJumps = false;
+            if (noClip)
+            {
+                noClip = false;
+                ApplyNoClip();
+            }
+        }
+
+        void UpdatePerfStats()
+        {
             // 帧率
             var frameDt = Time.unscaledDeltaTime;
             fpsTimer += frameDt;
@@ -297,7 +322,8 @@ namespace LumenTrail
             var x = Screen.width - 330f;
             var y = 12f;
 
-            if (enabled)
+            var adminPanel = enabled && AdminAccess.IsCurrentUserAdmin;
+            if (adminPanel)
             {
                 var w = 318f;
                 var h = 504f;
@@ -381,7 +407,7 @@ namespace LumenTrail
             }
 
             // ---- F12 独立性能 HUD（关闭 F1 面板时显示，答辩演示用）
-            if (showPerfHud && !enabled)
+            if (showPerfHud && !adminPanel)
             {
                 const float pw = 330f, ph = 136f;
                 // 放在右下角（底部操作栏右侧的空白区），不遮挡右上角关卡名/计时/进度

@@ -20,6 +20,8 @@ namespace LumenTrail
         public string user;
         public string passHash;
         public int created;
+        /// <summary>仅由 CloudAccount 成功登录预留管理员账号后写入；普通本机注册永远为 false。</summary>
+        public bool admin;
         public List<SaveEntry> data = new List<SaveEntry>();
     }
 
@@ -244,7 +246,7 @@ namespace LumenTrail
         /// 共享账号模式：服务器账号是权威源。写入本机缓存并设为当前用户，后续变更再异步上传。
         /// 不删除本机其他离线账号；由 CloudAccount 在 suppressUpload 保护下调用，避免回写造成回环。
         /// </summary>
-        public static void ApplyCloudAccount(string user, string passHash, int created, List<SaveEntry> entries, bool makeCurrent)
+        public static void ApplyCloudAccount(string user, string passHash, int created, List<SaveEntry> entries, bool makeCurrent, bool isAdmin = false)
         {
             EnsureLoaded();
             if (string.IsNullOrEmpty(user)) return;
@@ -256,6 +258,7 @@ namespace LumenTrail
             }
             rec.passHash = passHash ?? "";
             rec.created = created;
+            rec.admin = isAdmin;
             rec.data = new List<SaveEntry>();
             if (entries != null)
             {

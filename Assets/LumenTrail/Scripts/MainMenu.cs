@@ -144,7 +144,7 @@ namespace LumenTrail
                 CharacterCatalog.CurrentIndex = Mathf.Clamp(CharacterCatalog.CurrentIndex, 0, CharacterCatalog.All().Length - 1);
                 selLevel = LevelCatalog.CurrentIndex;
                 ApplyTab(tab);
-                ShowToast("欢迎，" + Account.CurrentUser);
+                ShowToast(AdminAccess.WelcomeText(Account.CurrentUser));
             };
             panel.Build();
         }
@@ -1447,6 +1447,7 @@ namespace LumenTrail
             UiKit.Place(accRt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 104f), new Vector2(680f, 26f));
             var accText = Account.IsLoggedIn
                 ? "已登录： " + Account.CurrentUser + "　　（已通关 " + Account.ClearedCount() + " / " + LevelCatalog.LevelCount + " 关）"
+                    + (AdminAccess.IsCurrentUserAdmin ? "　【管理员 · F1 开发者模式】" : "")
                 : "游客模式（进度不保存）";
             UiKit.Label(accRt, accText, 18, UiKit.TextDim, TextAnchor.MiddleLeft);
 
@@ -1467,7 +1468,7 @@ namespace LumenTrail
                 {
                     selLevel = LevelCatalog.CurrentIndex;
                     ApplyTab(Tab.Levels);
-                    ShowToast("欢迎，" + Account.CurrentUser);
+                    ShowToast(AdminAccess.WelcomeText(Account.CurrentUser));
                 };
             });
 

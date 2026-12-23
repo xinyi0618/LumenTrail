@@ -317,7 +317,10 @@ namespace LumenTrail
             try
             {
                 // 服务端账号是权威源：覆盖本机该账号缓存（其他本机离线账号保留），并写一份本机原子备份。
-                SaveStore.ApplyCloudAccount(user, Account.Hash(pass, user), reply.account.created, reply.account.data, true);
+                // 只有服务器验证登录/注册成功后，才允许把预留管理员用户名写入管理员标志。
+                // 离线本机注册同名账号走 Account.Register/CreateAccount，admin 始终为 false。
+                SaveStore.ApplyCloudAccount(user, Account.Hash(pass, user), reply.account.created, reply.account.data, true,
+                    IsSupabaseMode && AdminAccess.IsAdminUserName(user));
             }
             finally { suppressUpload = false; }
             session = new Session { user = user, token = reply.token, revision = reply.account.revision };
