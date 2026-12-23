@@ -318,7 +318,8 @@ namespace LumenTrail
             {
                 if (h == null) continue;
                 var x = h.transform.position.x;
-                if (x >= padWorld - 0.7f && x <= rightX + 2.4f) inside.Add(h);
+                // 裂隙右岸只有一格落脚地，右岸后紧接高台；出口外只保留 0.35 格禁跳区，落地后要能立即起跳。
+                if (x >= padWorld - 0.7f && x <= rightX + 0.35f) inside.Add(h);
             }
             foreach (var h in inside)
             {

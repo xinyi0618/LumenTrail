@@ -79,7 +79,10 @@ namespace LumenTrail
         void ClearLocalHazards()
         {
             // 机关所在路段清掉原有地刺/地面甲虫，避免旧随机摆件破坏“必须蹲”的解法。
-            var margin = def.kind == CrouchTrialKind.ShadowBridge ? 2f : (def.kind == CrouchTrialKind.WindSweep ? 1.2f : 0.9f);
+            // 第一关讲解苔帘后方原有一根地刺紧贴出口（x=8），和低崖/禁跳区挤在一起必吃伤害：
+            // 清掉这根刺，保留出口外足够大的落脚/起跳安全区。
+            var margin = def.kind == CrouchTrialKind.ShadowBridge ? 2f :
+                (def.kind == CrouchTrialKind.WindSweep ? 1.2f : (def.kind == CrouchTrialKind.LowTunnel ? 1.6f : 0.9f));
             foreach (var h in FindObjectsOfType<SpikeHazard>())
             {
                 if (h == null) continue;
@@ -269,6 +272,11 @@ namespace LumenTrail
 
         HeroController[] HeroesInZone(float extra, float minLocalY = -0.8f, float maxLocalY = 9f)
         {
+            return HeroesInZone(extra, extra, minLocalY, maxLocalY);
+        }
+
+        HeroController[] HeroesInZone(float extraLeft, float extraRight, float minLocalY, float maxLocalY)
+        {
             var list = new List<HeroController>();
             foreach (var h in heroes)
             {
@@ -276,7 +284,8 @@ namespace LumenTrail
                 var p = h.transform.position;
                 var localX = p.x - worldX;
                 var localY = p.y - def.floorY;
-                if (Mathf.Abs(localX) <= def.width * 0.5f + extra && localY >= minLocalY && localY <= maxLocalY)
+                if (localX >= -def.width * 0.5f - extraLeft && localX <= def.width * 0.5f + extraRight &&
+                    localY >= minLocalY && localY <= maxLocalY)
                     list.Add(h);
             }
             return list.ToArray();
@@ -284,7 +293,8 @@ namespace LumenTrail
 
         void UpdateLowTunnel()
         {
-            var inside = HeroesInZone(1.05f, -0.8f, 2.2f);
+            // 左侧多留禁动作区拦截滑铲偷入；出口右侧只多留 0.35 格，让她刚钻出苔帘就能起跳离开。
+            var inside = HeroesInZone(1.05f, 0.35f, -0.8f, 2.2f);
             foreach (var h in inside) h.SuppressManeuversFor(0.12f);
             if (inside.Length > 0) Hint();
         }
@@ -333,7 +343,8 @@ namespace LumenTrail
 
         void UpdateShadowBridge()
         {
-            var inside = HeroesInZone(2.6f, -2.5f, 7f);
+            // 入口左侧足够长（覆盖检查点一带），出口右侧只留 0.6 格，过桥后立刻能跳，不会撞上 x=44 的旧地刺。
+            var inside = HeroesInZone(2.6f, 0.6f, -2.5f, 7f);
             var anyCrouching = false;
             foreach (var h in inside)
             {
