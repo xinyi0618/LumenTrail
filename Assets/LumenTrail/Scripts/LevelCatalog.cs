@@ -22,6 +22,16 @@ namespace LumenTrail
         EmberHaze       // 第五关：余烬低语，站立会被热浪灼伤
     }
 
+    /// <summary>五关各不相同的“必须滑铲”机关类型。</summary>
+    public enum SlideTrialKind
+    {
+        ThornStrip,     // 第一关：棘苔滑道，靠滑铲的无敌低姿穿过
+        WindRail,       // 第二关：风轨切线，只有滑铲不被逆风推回
+        BellTimer,      // 第三关：回声落闸，必须在 0.5 秒内滑出去
+        Launch,         // 第四关：裂隙滑索，滑上弹射檐后飞越真实裂隙
+        LavaChase       // 第五关：追焰滑道，熔潮从背后追来，滑铲跑得更快
+    }
+
     [System.Serializable]
     public class CrouchTrialDef
     {
@@ -36,6 +46,22 @@ namespace LumenTrail
         public float width;
         [Tooltip("EchoSeal 专用：屏障所在的关卡格 x。")]
         public float gateX;
+    }
+
+    [System.Serializable]
+    public class SlideTrialDef
+    {
+        public SlideTrialKind kind;
+        public string name;
+        public string hint;
+        [Tooltip("关卡格坐标的中心 x。")]
+        public float x;
+        [Tooltip("该机关落脚处的地表顶面世界高度。")]
+        public float floorY;
+        [Tooltip("机关沿地面的主要宽度（格/世界单位）。")]
+        public float width;
+        [Tooltip("Launch 专用：弹射檐所在的关卡格 x（在裂隙左侧的地面上）。")]
+        public float padX;
     }
 
     /// <summary>关卡定义。</summary>
@@ -77,6 +103,8 @@ namespace LumenTrail
         public int unlockCharacter;
         [Tooltip("本关唯一的必蹲机关（每关机制不同）。")]
         public CrouchTrialDef crouchTrial;
+        [Tooltip("本关唯一的必滑铲机关（每关机制不同）。")]
+        public SlideTrialDef slideTrial;
     }
 
     /// <summary>
@@ -347,6 +375,12 @@ namespace LumenTrail
                 hint = "按住 S 下蹲钻过苔帘；站立或滑铲都会被挡住",
                 x = 5f, floorY = 0.5f, width = 4f
             };
+            l.slideTrial = new SlideTrialDef
+            {
+                kind = SlideTrialKind.ThornStrip, name = "棘苔滑道",
+                hint = "按住 C 滑铲，借无敌低姿滑过整条棘苔；站着、蹲着都会被刺",
+                x = 40.5f, floorY = 0.5f, width = 4.8f
+            };
             return l;
         }
 
@@ -463,6 +497,12 @@ namespace LumenTrail
                 kind = CrouchTrialKind.WindSweep, name = "风匣低膛",
                 hint = "逆风只卷高处：按住 S 低伏前进，站立会被吹回",
                 x = 11f, floorY = 0.5f, width = 2.6f
+            };
+            l.slideTrial = new SlideTrialDef
+            {
+                kind = SlideTrialKind.WindRail, name = "风轨切线",
+                hint = "站姿和蹲行都会被风轨吹回；按住 C 滑铲切线穿过",
+                x = 26.5f, floorY = 0.5f, width = 5.0f
             };
             return l;
         }
@@ -593,6 +633,12 @@ namespace LumenTrail
                 hint = "在钟印上按住 S 下蹲 1.2 秒，钟声蓄满后屏障升起",
                 x = 50.55f, floorY = 24.5f, width = 1.2f, gateX = 51.15f
             };
+            l.slideTrial = new SlideTrialDef
+            {
+                kind = SlideTrialKind.BellTimer, name = "回声落闸",
+                hint = "踏入回廊后不到半秒就会落闸：按住 C 滑铲一口气冲出去",
+                x = 39f, floorY = 0.5f, width = 4.5f
+            };
             return l;
         }
 
@@ -697,6 +743,12 @@ namespace LumenTrail
                 kind = CrouchTrialKind.ShadowBridge, name = "眠月影桥",
                 hint = "裂隙上的桥只在压低身形时凝实：必须按住 S 蹲行过桥",
                 x = 39.5f, floorY = 0.5f, width = 4f
+            };
+            l.slideTrial = new SlideTrialDef
+            {
+                kind = SlideTrialKind.Launch, name = "裂隙滑索",
+                hint = "在发光滑檐上按住 C 滑铲触发弹射，飞越前方八格裂隙",
+                x = 68.5f, floorY = 0.5f, width = 8f, padX = 64f
             };
             return l;
         }
@@ -821,6 +873,12 @@ namespace LumenTrail
                 kind = CrouchTrialKind.EmberHaze, name = "余烬低语",
                 hint = "热浪会灼伤站立者：全程按住 S 下蹲通过，别起身",
                 x = 50.5f, floorY = 0.5f, width = 4.8f
+            };
+            l.slideTrial = new SlideTrialDef
+            {
+                kind = SlideTrialKind.LavaChase, name = "追焰滑道",
+                hint = "踏入后熔潮会从身后追来：站立和蹲行都跑不过，按住 C 滑铲冲出去",
+                x = 40.5f, floorY = 0.5f, width = 4.8f
             };
             return l;
         }

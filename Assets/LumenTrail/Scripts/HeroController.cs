@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace LumenTrail
@@ -76,7 +77,7 @@ namespace LumenTrail
             get
             {
                 var bonus = Time.time < bonusJumpUntil ? bonusJumps : 0;
-                return jumpCount + bonus + BuffExtraJumps;
+                return jumpCount + bonus;
             }
         }
 
@@ -132,6 +133,9 @@ namespace LumenTrail
         float animTime;
         float slideActive;
         float slideCooldown;
+        float slideBoostSpeedUntil;
+        float slideBoostSpeed;
+        float slideBoostClearY;
         int slideDir = 1;
         float signatureTimer;
         float signatureCooldown;
@@ -145,8 +149,11 @@ namespace LumenTrail
         Vector2 baseColOffset = Vector2.zero;
         bool lowProfile;
         float trialManeuverBlockedUntil;
+        float trialNonSlideBlockedUntil;
         float trialWindX;
         float trialWindUntil;
+        float trialSlideWindX;
+        float trialSlideWindUntil;
         public const float SlideDuration = 0.40f;
         public const float SlideCooldown = 0.85f;
         public const float SlideSpeedMultiplier = 1.75f;
@@ -157,7 +164,8 @@ namespace LumenTrail
         public bool IsCrouching { get; private set; }
         /// <summary>玩家这一帧是否按着下蹲键（不受落地硬直影响；影桥等机关用它维持低姿态）。</summary>
         public bool CrouchInputHeld { get; private set; }
-        public bool IsSliding { get { return slideActive > 0f && IsGrounded; } }
+        /// <summary>滑行中；裂隙滑索弹射出的滑铲允许短暂离地贴着滑索飞过，也算滑铲姿态。</summary>
+        public bool IsSliding { get { return slideActive > 0f && (IsGrounded || Time.time < slideBoostSpeedUntil); } }
         public bool IsSigning { get { return signatureTimer > 0f && IsGrounded; } }
         public bool IsLanding { get { return landingTimer > 0f && IsGrounded; } }
         public float SlideCooldown01 { get { return slideCooldown <= 0f ? 0f : Mathf.Clamp01(slideCooldown / SlideCooldown); } }
@@ -171,36 +179,30 @@ namespace LumenTrail
         public string SignatureBuffDescription { get { return signatureBuffDesc; } }
 
         string ActiveBuffId { get { return HasSignatureBuff && Character != null ? Character.id : ""; } }
-        public float BuffMoveMultiplier
+        // 招牌 Buff 只给独立规则，不再附带跑速 / 跳高 / 冲刺冷却等数值倍率。
+        sealed class WindScar
         {
-            get
-            {
-                switch (ActiveBuffId)
-                {
-                    case "ayue": return 1.15f;
-                    case "ashan": return 1.18f;
-                    case "axiang": return 1.06f;
-                    default: return 1f;
-                }
-            }
+            public Vector2 pos;
+            public float fuse = 0.24f;
+            public float life = 0.52f;
+            public GameObject go;
+            public SpriteRenderer sr;
+            public bool burst;
         }
-        public float BuffJumpMultiplier
-        {
-            get
-            {
-                switch (ActiveBuffId)
-                {
-                    case "ayue": return 1.08f;
-                    case "axiang": return 1.12f;
-                    default: return 1f;
-                }
-            }
-        }
-        public float BuffDashCooldownMultiplier { get { return ActiveBuffId == "ayue" ? 0.75f : (ActiveBuffId == "ashan" ? 0.40f : 1f); } }
-        public int BuffExtraAirDashes { get { return ActiveBuffId == "ashan" ? 2 : 0; } }
-        public int BuffExtraJumps { get { return ActiveBuffId == "axiang" ? 1 : 0; } }
-        public bool BuffLightFall { get { return ActiveBuffId == "axiang"; } }
-        public float BuffFallMultiplier { get { return BuffLightFall ? 0.72f : 1f; } }
+        readonly List<WindScar> windScars = new List<WindScar>();
+        GameObject wispObject;
+        SpriteRenderer wispSr;
+        float wispPulseTimer;
+        int wispPulseCount;
+        int afterimageBurstCount;
+        int cloudStepsCreated;
+        bool deathWardUsed;
+        int deathWardTriggerCount;
+        public int WispPulseCount { get { return wispPulseCount; } }
+        public int AfterimageBurstCount { get { return afterimageBurstCount; } }
+        public int CloudStepsCreated { get { return cloudStepsCreated; } }
+        public int DeathWardTriggerCount { get { return deathWardTriggerCount; } }
+        public bool DeathWardReady { get { return ActiveBuffId == "aying" && !deathWardUsed; } }
         Vector2 squash = Vector2.one;
         Transform visual;
         TrailRenderer trail;
@@ -219,7 +221,7 @@ namespace LumenTrail
         public const int MaxBonusAirDashes = 2;
 
         /// <summary>当前空中冲刺总次数（角色基础值 + 冲刺水晶加成）。</summary>
-        public int AirDashCount { get { return airDashCount + BuffExtraAirDashes; } }
+        public int AirDashCount { get { return airDashCount; } }
 
         /// <summary>拾取冲刺水晶：本关空中冲刺次数 +1（最多 +2）。</summary>
         public void AddAirDash(int n)
@@ -325,12 +327,15 @@ namespace LumenTrail
             landingTimer = 0f;
             IsCrouching = false;
             trialManeuverBlockedUntil = 0f;
+            trialNonSlideBlockedUntil = 0f;
             trialWindUntil = 0f;
+            trialSlideWindUntil = 0f;
             signatureBuffUsed = false;
             signatureBuffUntil = 0f;
             signatureBuffDuration = 0f;
             signatureBuffName = "";
             signatureBuffDesc = "";
+            ResetSignatureEffects();
 
             ApplyAnimator(Character);
             RefreshSprite();
@@ -428,6 +433,7 @@ namespace LumenTrail
             UpdateSquash();
             UpdateState(move);
             UpdateAnimation(move);
+            UpdateSignatureEffects(Time.deltaTime);
         }
 
         void FixedUpdate()
@@ -444,9 +450,18 @@ namespace LumenTrail
             }
             if (slideActive > 0f)
             {
-                if (IsGrounded)
+                var boosted = Time.time < slideBoostSpeedUntil;
+                if (IsGrounded || boosted)
                 {
-                    body.velocity = new Vector2(slideDir * maxSpeed * SlideSpeedMultiplier, Mathf.Max(body.velocity.y, -maxFallSpeed));
+                    var slideSpeed = boosted ? slideBoostSpeed : maxSpeed * SlideSpeedMultiplier;
+                    // 弹射滑过裂隙时锁住高度（不让重力在飞越途中把人坠下去）；落地后恢复正常滑行。
+                    if (boosted && !IsGrounded)
+                    {
+                        // 出发时给滑行者一个固定的“贴檐高度”，避免擦到对岸地形的直角边被挡住。
+                        if (body.position.y < slideBoostClearY) body.position = new Vector2(body.position.x, slideBoostClearY);
+                        body.velocity = new Vector2(slideDir * slideSpeed, 0f);
+                    }
+                    else body.velocity = new Vector2(slideDir * slideSpeed, Mathf.Max(body.velocity.y, -maxFallSpeed));
                     return;
                 }
                 StopSlide();
@@ -559,7 +574,7 @@ namespace LumenTrail
             if (slideActive > 0f)
             {
                 slideActive -= Time.deltaTime;
-                if (slideActive <= 0f || !IsGrounded || hurtTimer > 0f) StopSlide();
+                if (slideActive <= 0f || hurtTimer > 0f || (!IsGrounded && Time.time >= slideBoostSpeedUntil)) StopSlide();
             }
             if (slideCooldown > 0f) slideCooldown -= Time.deltaTime;
             if (signatureTimer > 0f)
@@ -576,8 +591,9 @@ namespace LumenTrail
         {
             if (knockbackLock > 0f) return;
 
-            var target = inputX * maxSpeed * (IsCrouching ? 0.48f : 1f) * BuffMoveMultiplier;
+            var target = inputX * maxSpeed * (IsCrouching ? 0.48f : 1f);
             if (Time.time < trialWindUntil && !IsCrouching) target = trialWindX;
+            if (Time.time < trialSlideWindUntil && !IsSliding) target = trialSlideWindX;
             var cur = body.velocity.x;
             var rate = Mathf.Abs(target) > 0.01f
                 ? (IsGrounded ? accel : airAccel)
@@ -616,12 +632,6 @@ namespace LumenTrail
             {
                 body.velocity += Vector2.up * Physics2D.gravity.y * (lowJumpMultiplier - 1f) * Time.deltaTime;
             }
-            // 阿翔「云端舞步」：下落最大速度收束到 72%，真正落得更轻、更好控。
-            if (BuffLightFall)
-            {
-                var cap = -maxFallSpeed * BuffFallMultiplier;
-                if (body.velocity.y < cap) body.velocity = new Vector2(body.velocity.x, cap);
-            }
         }
 
         // ---- 缓冲护符（限时缓降 + 免疫坠落伤害）
@@ -656,7 +666,7 @@ namespace LumenTrail
         /// </summary>
         void TryJump()
         {
-            if (Time.time < trialManeuverBlockedUntil) return;
+            if (Time.time < trialManeuverBlockedUntil || Time.time < trialNonSlideBlockedUntil) return;
             // 跳跃可随时取消滑铲/招牌动作；即使跳跃次数用完，也允许用来脱离动作展示。
             StopSlide();
             if (signatureTimer > 0f) signatureTimer = 0f;
@@ -669,7 +679,7 @@ namespace LumenTrail
             // ---- 地面跳
             if (canGroundJump)
             {
-                body.velocity = new Vector2(body.velocity.x, jumpVelocity * BuffJumpMultiplier);
+                body.velocity = new Vector2(body.velocity.x, jumpVelocity);
                 jumpsUsed = 1;
                 jumpBufferTimer = 0f;
                 coyoteTimer = 0f;
@@ -684,7 +694,7 @@ namespace LumenTrail
             // ---- 蹬墙跳
             if (IsTouchingWall && !IsGrounded)
             {
-                body.velocity = new Vector2(-WallDir * wallJumpPush, wallJumpVelocity * BuffJumpMultiplier);
+                body.velocity = new Vector2(-WallDir * wallJumpPush, wallJumpVelocity);
                 FacingRight = WallDir < 0;
                 jumpsUsed = 1;
                 jumpBufferTimer = 0f;
@@ -697,7 +707,7 @@ namespace LumenTrail
             // ---- 空中多段跳
             if (InfiniteJumpMode)
             {
-                body.velocity = new Vector2(body.velocity.x, doubleJumpVelocity * BuffJumpMultiplier);
+                body.velocity = new Vector2(body.velocity.x, doubleJumpVelocity);
                 jumpsUsed = 1;
                 jumpBufferTimer = 0f;
                 squash = new Vector2(0.85f, 1.18f);
@@ -713,11 +723,12 @@ namespace LumenTrail
                 var which = jumpsUsed;
                 var vy = which == 1 ? doubleJumpVelocity : tripleJumpVelocity;
 
-                body.velocity = new Vector2(body.velocity.x, vy * BuffJumpMultiplier);
+                body.velocity = new Vector2(body.velocity.x, vy);
                 jumpsUsed++;
                 jumpBufferTimer = 0f;
                 squash = new Vector2(0.85f, 1.18f);
                 if (fx != null) fx.Ring(transform.position);
+                SpawnCloudStepIfBuff();
                 Sound.Play(which == 1 ? "doublejump" : "walljump");
                 return;
             }
@@ -726,7 +737,8 @@ namespace LumenTrail
         void OnLanded()
         {
             landingTimer = LandingDuration;
-            StopSlide();
+            // 裂隙滑索的弹射滑行落地后继续滑完，不能一碰右岸边缘就被普通落地逻辑截停。
+            if (Time.time >= slideBoostSpeedUntil) StopSlide();
             squash = new Vector2(1.18f, 0.84f);
             if (fx != null) fx.Dust(transform.position + Vector3.down * 0.7f, 6);
             Sound.Play("land");
@@ -734,7 +746,7 @@ namespace LumenTrail
 
         void TryDash()
         {
-            if (Time.time < trialManeuverBlockedUntil) return;
+            if (Time.time < trialManeuverBlockedUntil || Time.time < trialNonSlideBlockedUntil) return;
             if (signatureTimer > 0f) signatureTimer = 0f;
             StopSlide();
             if (dashTimer > 0f) return;
@@ -746,8 +758,9 @@ namespace LumenTrail
             }
 
             dashActive = dashDuration;
-            dashTimer = dashCooldown * BuffDashCooldownMultiplier;
+            dashTimer = dashCooldown;
             body.velocity = new Vector2(FacingSign * dashSpeed, 0f);
+            SpawnWindScarIfBuff();
 
             if (trail != null) trail.enabled = true;
             if (fx != null) fx.Trail(transform.position, FacingSign);
@@ -775,6 +788,7 @@ namespace LumenTrail
         void StopSlide()
         {
             slideActive = 0f;
+            slideBoostSpeedUntil = 0f;
             // 矮檐下面不能把碰撞体弹回站姿；否则会强行卡进天花板。
             if (lowProfile && !IsCrouching && CanStandUp()) SetSlideProfile(false);
         }
@@ -819,6 +833,38 @@ namespace LumenTrail
             trialWindUntil = until;
         }
 
+        /// <summary>必滑铲机关专用：禁跳跃/冲刺/招牌，但保留滑铲；不阻止普通行走或下蹲（它们会被机关规则淘汰）。</summary>
+        public void SuppressNonSlideFor(float seconds)
+        {
+            trialNonSlideBlockedUntil = Mathf.Max(trialNonSlideBlockedUntil, Time.time + seconds);
+            if (dashActive > 0f) dashActive = 0f;
+            if (signatureTimer > 0f) signatureTimer = 0f;
+            jumpBufferTimer = 0f;
+            if (body != null && !IsSliding && body.velocity.y > 0f)
+                body.velocity = new Vector2(body.velocity.x, 0f);
+        }
+
+        /// <summary>风轨切线：只有滑铲姿态能无视的风压。</summary>
+        public void ApplySlideTrialWind(float velocityX, float until)
+        {
+            if (IsSliding) return;
+            trialSlideWindX = velocityX;
+            trialSlideWindUntil = until;
+        }
+
+        /// <summary>裂隙滑索：只有滑铲中才接受弹射加速，并延长本次滑行到足够越过裂隙。</summary>
+        public void BoostSlide(float speed, float minimumDuration)
+        {
+            if (slideActive <= 0f || !IsGrounded) return;
+            slideActive = Mathf.Max(slideActive, minimumDuration);
+            slideCooldown = Mathf.Max(slideCooldown, minimumDuration + SlideCooldown);
+            slideBoostSpeed = speed;
+            slideBoostSpeedUntil = Time.time + minimumDuration;
+            if (slideBoostClearY < -100f) slideBoostClearY = transform.position.y + 0.5f;
+            body.velocity = new Vector2(slideDir * speed, body.velocity.y);
+            if (trail != null) trail.enabled = true;
+        }
+
         /// <summary>
         /// 地面滑铲：按下滑铲即向当前朝向滑出；按住左右则向该方向滑。
         /// 低姿缩短碰撞体可钻矮缝/降低受击面，滑行中免疫地刺、熔岩与敌我接触伤害；可被跳跃/冲刺/受伤取消。
@@ -834,6 +880,8 @@ namespace LumenTrail
             FacingRight = slideDir > 0;
             slideActive = SlideDuration;
             slideCooldown = SlideCooldown;
+            slideBoostSpeedUntil = 0f;
+            slideBoostClearY = -999f;
             landingTimer = 0f;
             SetSlideProfile(true);
             body.velocity = new Vector2(slideDir * maxSpeed * SlideSpeedMultiplier, body.velocity.y);
@@ -849,7 +897,7 @@ namespace LumenTrail
         /// <summary>角色专属招牌动作：短暂站定展示 + 专属光效，动作期间锁住水平输入；跳跃/冲刺/受伤可取消。</summary>
         void TryStartSignature()
         {
-            if (Time.time < trialManeuverBlockedUntil) return;
+            if (Time.time < trialManeuverBlockedUntil || Time.time < trialNonSlideBlockedUntil) return;
             if (!IsGrounded || hurtTimer > 0f || dashActive > 0f || slideActive > 0f || signatureTimer > 0f) return;
             if (signatureCooldown > 0f) return;
 
@@ -870,38 +918,203 @@ namespace LumenTrail
         void ActivateSignatureBuff()
         {
             var id = Character != null ? Character.id : "ayue";
+            deathWardUsed = false;
+            wispPulseTimer = 0.35f;
             switch (id)
             {
                 case "ashan":
-                    signatureBuffName = "追风连闪";
+                    signatureBuffName = "追风残像";
                     signatureBuffDuration = 10f;
-                    signatureBuffDesc = "10秒 移速+18% 额外空中冲刺+2 冲刺冷却-60%";
+                    signatureBuffDesc = "10秒 每次冲刺在起点留下残像，0.25秒后爆风伤害附近敌人（不伤首领）";
                     break;
                 case "axiang":
-                    signatureBuffName = "云端舞步";
+                    signatureBuffName = "云端栈道";
                     signatureBuffDuration = 12f;
-                    signatureBuffDesc = "12秒 额外跳跃+1 跳跃高度+12% 下落速度上限-28%";
+                    signatureBuffDesc = "12秒 每次空中二段/三段跳，在起跳点留下一块可站立3秒的云台";
                     break;
                 case "aying":
-                    signatureBuffName = "守灯回春";
+                    signatureBuffName = "灯灵代偿";
                     signatureBuffDuration = 10f;
-                    signatureBuffDesc = "回复1心并获得10秒护盾（满血时按红心规则生命上限+1）";
+                    signatureBuffDesc = "10秒 灯灵替你挡下一次致命伤：保留1心并释放净焰，击败附近普通敌人";
                     break;
                 default:
-                    signatureBuffName = "提灯稳行";
+                    signatureBuffName = "灯灵引路";
                     signatureBuffDuration = 12f;
-                    signatureBuffDesc = "12秒 移速+15% 跳跃高度+8% 冲刺冷却-25%";
+                    signatureBuffDesc = "12秒 提灯光灵环绕：每1.1秒自动灼击附近一只普通敌人（不攻击首领）";
                     break;
             }
             signatureBuffUntil = Time.time + signatureBuffDuration;
+            if (id == "ayue") EnsureWispObject();
             var gm = GameManager.Instance;
-            if (id == "aying" && gm != null)
-            {
-                gm.Heal(1);
-                gm.GrantShield(signatureBuffDuration);
-            }
             if (gm != null)
                 gm.Toast("本局首次「" + SignatureName + "」已使用：" + signatureBuffDesc);
+        }
+
+        void UpdateSignatureEffects(float dt)
+        {
+            if (ActiveBuffId == "ayue")
+            {
+                if (wispObject == null) EnsureWispObject();
+                if (wispObject != null)
+                {
+                    if (!wispObject.activeSelf) wispObject.SetActive(true);
+                    var t = Time.time;
+                    wispObject.transform.localPosition = new Vector3(Mathf.Cos(t * 3.3f) * 1.35f, 1.05f + Mathf.Sin(t * 4.2f) * 0.42f, 0f);
+                    var sc = 0.85f + Mathf.Sin(t * 6.2f) * 0.16f;
+                    wispObject.transform.localScale = new Vector3(sc, sc, 1f);
+                    wispPulseTimer -= dt;
+                    if (wispPulseTimer <= 0f)
+                    {
+                        var target = FindNearestNormalEnemy(7f);
+                        if (target == null) wispPulseTimer = 0.2f;
+                        else
+                        {
+                            var dir = target.transform.position.x >= transform.position.x ? 1 : -1;
+                            var beetle = target.GetComponent<BeetleEnemy>();
+                            if (beetle != null) beetle.TakeDamage(1, dir);
+                            else
+                            {
+                                var moth = target.GetComponent<MothEnemy>();
+                                if (moth != null) moth.TakeDamage(1, dir);
+                            }
+                            wispPulseCount++;
+                            wispPulseTimer = 1.1f;
+                            if (fx != null) fx.Hit(target.transform.position, dir);
+                        }
+                    }
+                }
+            }
+            else if (wispObject != null && wispObject.activeSelf)
+            {
+                wispObject.SetActive(false);
+            }
+
+            // 残像在冲刺结束后才爆开；Buff 过期后已经留下的残像仍会正常结算。
+            for (var i = windScars.Count - 1; i >= 0; i--)
+            {
+                var scar = windScars[i];
+                scar.fuse -= dt;
+                if (!scar.burst && scar.fuse <= 0f)
+                {
+                    scar.burst = true;
+                    BuffAreaDamage(scar.pos, 2.2f, 1);
+                    afterimageBurstCount++;
+                    if (fx != null) fx.Ring(scar.pos);
+                }
+                scar.life -= dt;
+                if (scar.sr != null)
+                {
+                    var c = scar.sr.color;
+                    c.a = Mathf.Clamp01(scar.life / 0.4f) * 0.72f;
+                    scar.sr.color = c;
+                }
+                if (scar.life <= 0f)
+                {
+                    if (scar.go != null) Destroy(scar.go);
+                    windScars.RemoveAt(i);
+                }
+            }
+        }
+
+        GameObject FindNearestNormalEnemy(float range)
+        {
+            GameObject best = null;
+            var bestD = range * range;
+            foreach (var e in FindObjectsOfType<BeetleEnemy>())
+            {
+                if (e == null) continue;
+                var d = ((Vector2)e.transform.position - (Vector2)transform.position).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = e.gameObject; }
+            }
+            foreach (var e in FindObjectsOfType<MothEnemy>())
+            {
+                if (e == null) continue;
+                var d = ((Vector2)e.transform.position - (Vector2)transform.position).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = e.gameObject; }
+            }
+            return best;
+        }
+
+        /// <summary>对中心的普通敌人（不含守塔首领）造成一次伤害；Buff 的范围招式共用。</summary>
+        void BuffAreaDamage(Vector2 center, float radius, int amount)
+        {
+            var r2 = radius * radius;
+            foreach (var e in FindObjectsOfType<BeetleEnemy>())
+            {
+                if (e == null) continue;
+                if (((Vector2)e.transform.position - center).sqrMagnitude > r2) continue;
+                e.TakeDamage(amount, e.transform.position.x >= center.x ? 1 : -1);
+            }
+            foreach (var e in FindObjectsOfType<MothEnemy>())
+            {
+                if (e == null) continue;
+                if (((Vector2)e.transform.position - center).sqrMagnitude > r2) continue;
+                e.TakeDamage(amount, e.transform.position.x >= center.x ? 1 : -1);
+            }
+        }
+
+        void EnsureWispObject()
+        {
+            if (wispObject != null) return;
+            var sp = Art.Get("dust_0");
+            if (sp == null) sp = Art.Get("particle");
+            wispObject = new GameObject("SignatureWisp_Light");
+            wispObject.transform.SetParent(transform, false);
+            wispSr = wispObject.AddComponent<SpriteRenderer>();
+            wispSr.sprite = sp;
+            wispSr.color = new Color(1f, 0.82f, 0.32f, 1f);
+            wispSr.sortingOrder = 12;
+            wispObject.transform.localScale = Vector3.one * 0.9f;
+        }
+
+        void SpawnWindScarIfBuff()
+        {
+            if (ActiveBuffId != "ashan") return;
+            var go = new GameObject("WindAfterimage");
+            go.transform.position = transform.position;
+            var r = go.AddComponent<SpriteRenderer>();
+            r.sprite = sr != null ? sr.sprite : Art.Get("particle");
+            r.flipX = sr != null && sr.flipX;
+            r.sortingOrder = 9;
+            r.color = new Color(1f, 0.46f, 0.26f, 0.72f);
+            windScars.Add(new WindScar { pos = transform.position, go = go, sr = r });
+        }
+
+        void SpawnCloudStepIfBuff()
+        {
+            if (ActiveBuffId != "axiang") return;
+            var footY = transform.position.y + baseColOffset.y - baseColSize.y * 0.5f;
+            SignatureCloudStep.Create(new Vector2(transform.position.x, footY - 0.12f), 3f);
+            cloudStepsCreated++;
+        }
+
+        /// <summary>灯灵代偿：致命一击被吞没，保留1心并净化附近普通敌人。由 GameManager.DamageHero 调用。</summary>
+        public bool TryInterceptLethalDamage()
+        {
+            if (!DeathWardReady) return false;
+            deathWardUsed = true;
+            deathWardTriggerCount++;
+            signatureBuffUntil = 0f;
+            BuffAreaDamage(transform.position, 5.0f, 99);
+            if (fx != null)
+            {
+                fx.Ring(transform.position + Vector3.up * 0.3f);
+                fx.Sparkle(transform.position + Vector3.up * 0.4f);
+            }
+            return true;
+        }
+
+        void ResetSignatureEffects()
+        {
+            if (wispObject != null) Destroy(wispObject);
+            wispObject = null;
+            wispSr = null;
+            foreach (var scar in windScars) if (scar.go != null) Destroy(scar.go);
+            windScars.Clear();
+            wispPulseCount = afterimageBurstCount = cloudStepsCreated = deathWardTriggerCount = 0;
+            deathWardUsed = false;
+            wispPulseTimer = 0f;
+            signatureBuffUntil = 0f;
         }
 
         public string SignatureName

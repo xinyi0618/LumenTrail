@@ -102,6 +102,14 @@ MonoBehaviour:
       floorY: 0.5
       width: 4
       gateX: 0
+    slideTrial:
+      kind: 0
+      name: "\u68D8\u82D4\u6ED1\u9053"
+      hint: "\u6309\u4F4F C \u6ED1\u94F2\uFF0C\u501F\u65E0\u654C\u4F4E\u59FF\u6ED1\u8FC7\u6574\u6761\u68D8\u82D4\uFF1B\u7AD9\u7740\u3001\u8E72\u7740\u90FD\u4F1A\u88AB\u523A"
+      x: 40.5
+      floorY: 0.5
+      width: 4.8
+      padX: 0
   - id: level2
     displayName: "\u7B2C\u4E8C\u5173 \xB7 \u98CE\u5ECA"
     subtitle: "\u673A\u5173 \xB7 \u8F7D\u4EBA\u53F0\u9636\u4E0E\u538B\u529B\u677F"
@@ -217,6 +225,15 @@ MonoBehaviour:
       floorY: 0.5
       width: 2.6
       gateX: 0
+    slideTrial:
+      kind: 1
+      name: "\u98CE\u8F68\u5207\u7EBF"
+      hint: "\u7AD9\u59FF\u548C\u8E72\u884C\u90FD\u4F1A\u88AB\u98CE\u8F68\u5439\u56DE\uFF1B\u6309\u4F4F
+        C \u6ED1\u94F2\u5207\u7EBF\u7A7F\u8FC7"
+      x: 26.5
+      floorY: 0.5
+      width: 5
+      padX: 0
   - id: level3
     displayName: "\u7B2C\u4E09\u5173 \xB7 \u9AD8\u5854"
     subtitle: "\u5782\u76F4\u6500\u767B \xB7 \u706F\u5854\u5728\u5854\u9876"
@@ -332,6 +349,15 @@ MonoBehaviour:
       floorY: 24.5
       width: 1.2
       gateX: 51.15
+    slideTrial:
+      kind: 2
+      name: "\u56DE\u58F0\u843D\u95F8"
+      hint: "\u8E0F\u5165\u56DE\u5ECA\u540E\u4E0D\u5230\u534A\u79D2\u5C31\u4F1A\u843D\u95F8\uFF1A\u6309\u4F4F
+        C \u6ED1\u94F2\u4E00\u53E3\u6C14\u51B2\u51FA\u53BB"
+      x: 39
+      floorY: 0.5
+      width: 4.5
+      padX: 0
   - id: level4
     displayName: "\u7B2C\u56DB\u5173 \xB7 \u88C2\u7F1D"
     subtitle: "\u5BBD\u6C9F \xB7 \u9700\u8981\u7A7A\u4E2D\u53CC\u51B2\u523A"
@@ -428,6 +454,14 @@ MonoBehaviour:
       floorY: 0.5
       width: 4
       gateX: 0
+    slideTrial:
+      kind: 3
+      name: "\u88C2\u9699\u6ED1\u7D22"
+      hint: "\u5728\u53D1\u5149\u6ED1\u6A90\u4E0A\u6309\u4F4F C \u6ED1\u94F2\u89E6\u53D1\u5F39\u5C04\uFF0C\u98DE\u8D8A\u524D\u65B9\u516B\u683C\u88C2\u9699"
+      x: 68.5
+      floorY: 0.5
+      width: 8
+      padX: 64
   - id: level5
     displayName: "\u7B2C\u4E94\u5173 \xB7 \u7194\u5FC3"
     subtitle: "\u7EC8\u7AE0 \xB7 \u7194\u5CA9\u5730\u5E26"
@@ -559,3 +593,12 @@ MonoBehaviour:
       floorY: 0.5
       width: 4.8
       gateX: 0
+    slideTrial:
+      kind: 4
+      name: "\u8FFD\u7130\u6ED1\u9053"
+      hint: "\u8E0F\u5165\u540E\u7194\u6F6E\u4F1A\u4ECE\u8EAB\u540E\u8FFD\u6765\uFF1A\u7AD9\u7ACB\u548C\u8E72\u884C\u90FD\u8DD1\u4E0D\u8FC7\uFF0C\u6309\u4F4F
+        C \u6ED1\u94F2\u51B2\u51FA\u53BB"
+      x: 40.5
+      floorY: 0.5
+      width: 4.8
+      padX: 0

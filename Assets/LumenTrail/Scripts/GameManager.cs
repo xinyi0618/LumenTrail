@@ -170,7 +170,10 @@ namespace LumenTrail
             // 每关一个"必须下蹲"机关（苔帘低拱 / 风匣低膛 / 回声钟印 / 眠月影桥 / 余烬低语）。
             var allLevels = LevelCatalog.All();
             if (allLevels != null && allLevels.Length > 0)
+            {
                 CrouchChallenge.Build(allLevels[Mathf.Clamp(levelIndex, 0, allLevels.Length - 1)], transform);
+                SlideChallenge.Build(allLevels[Mathf.Clamp(levelIndex, 0, allLevels.Length - 1)], transform);
+            }
 
             // 第一关新手教学：按键提示气泡 + 方向箭头（纯 UI，不阻挡操作）
             if (levelIndex == 0)
@@ -458,6 +461,15 @@ namespace LumenTrail
         public void DamageHero(int amount, string reason)
         {
             if (IsInvulnerable || IsGameOver) return;
+
+            // 阿萤「灯灵代偿」：致命伤由灯灵吞没，保留 1 心并净化附近普通敌人。
+            if (Hearts - amount <= 0 && hero != null && hero.TryInterceptLethalDamage())
+            {
+                invulnUntil = Time.time + invulnTime;
+                Sound.Play("checkpoint");
+                Toast("灯灵代偿：致命伤害被灯焰吞没，生命保留 1 心");
+                return;
+            }
 
             Hearts -= amount;
             invulnUntil = Time.time + invulnTime;
