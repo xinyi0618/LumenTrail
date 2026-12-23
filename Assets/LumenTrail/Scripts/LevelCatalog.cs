@@ -12,6 +12,32 @@ namespace LumenTrail
         public float stopTime = 1.0f;
     }
 
+    /// <summary>五关各不相同的“必须下蹲”机关类型。</summary>
+    public enum CrouchTrialKind
+    {
+        LowTunnel,      // 第一关：矮崖苔洞，低姿钻过去
+        WindSweep,      // 第二关：风匣低膛，站立会被逆风推回
+        EchoSeal,       // 第三关：回声钟印，蹲下蓄能才升起屏障
+        ShadowBridge,   // 第四关：眠月影桥，只有低伏时才会凝实
+        EmberHaze       // 第五关：余烬低语，站立会被热浪灼伤
+    }
+
+    [System.Serializable]
+    public class CrouchTrialDef
+    {
+        public CrouchTrialKind kind;
+        public string name;
+        public string hint;
+        [Tooltip("关卡格坐标的中心 x。")]
+        public float x;
+        [Tooltip("该机关落脚处的地表顶面世界高度。")]
+        public float floorY;
+        [Tooltip("机关沿地面的主要宽度（格/世界单位）。")]
+        public float width;
+        [Tooltip("EchoSeal 专用：屏障所在的关卡格 x。")]
+        public float gateX;
+    }
+
     /// <summary>关卡定义。</summary>
     [System.Serializable]
     public class LevelDef
@@ -49,6 +75,8 @@ namespace LumenTrail
         public float camMinY = 3f, camMaxY = 12f;
 
         public int unlockCharacter;
+        [Tooltip("本关唯一的必蹲机关（每关机制不同）。")]
+        public CrouchTrialDef crouchTrial;
     }
 
     /// <summary>
@@ -234,8 +262,8 @@ namespace LumenTrail
             {
                 id = "level1",
                 displayName = "第一关 · 苔径",
-                subtitle = "教学 · 学习跳跃与二段跳",
-                hint = "只用阿跃：标准二段跳",
+                subtitle = "教学 · 跳跃、二段跳与下蹲",
+                hint = "先用下蹲钻过苔帘低拱；其余路程用阿跃标准二段跳",
                 length = 70,
                 unlockCharacter = 1
             };
@@ -313,6 +341,12 @@ namespace LumenTrail
             l.camMinX = 10f; l.camMaxX = 60f;
             l.coopPlates = new Vector2[0];
             l.camMinY = 3f; l.camMaxY = 14f;
+            l.crouchTrial = new CrouchTrialDef
+            {
+                kind = CrouchTrialKind.LowTunnel, name = "苔帘低拱",
+                hint = "按住 S 下蹲钻过苔帘；站立或滑铲都会被挡住",
+                x = 5f, floorY = 0.5f, width = 4f
+            };
             return l;
         }
 
@@ -325,7 +359,7 @@ namespace LumenTrail
                 id = "level2",
                 displayName = "第二关 · 风廊",
                 subtitle = "机关 · 载人台阶与压力板",
-                hint = "踩上移动台阶过关，推铁球压板开门",
+                hint = "先下蹲逆风穿过风匣低膛，再踩移动台阶、推铁球压板开门",
                 length = 84,
                 unlockCharacter = 2
             };
@@ -424,6 +458,12 @@ namespace LumenTrail
                 new Vector2(78f, 2.5f)
             };
             l.camMinY = 3f; l.camMaxY = 16f;
+            l.crouchTrial = new CrouchTrialDef
+            {
+                kind = CrouchTrialKind.WindSweep, name = "风匣低膛",
+                hint = "逆风只卷高处：按住 S 低伏前进，站立会被吹回",
+                x = 11f, floorY = 0.5f, width = 2.6f
+            };
             return l;
         }
 
@@ -436,7 +476,7 @@ namespace LumenTrail
                 id = "level3",
                 displayName = "第三关 · 高塔",
                 subtitle = "垂直攀登 · 灯塔在塔顶",
-                hint = "灯塔在塔顶，必须爬上最高处",
+                hint = "灯塔在塔顶；在顶层钟印上蹲下蓄满回声，升起屏障",
                 length = 76,
                 unlockCharacter = 3
             };
@@ -547,6 +587,12 @@ namespace LumenTrail
             l.camMinX = 10f; l.camMaxX = 64f;
             l.coopPlates = new Vector2[0];
             l.camMinY = 3f; l.camMaxY = 34f;
+            l.crouchTrial = new CrouchTrialDef
+            {
+                kind = CrouchTrialKind.EchoSeal, name = "回声钟印",
+                hint = "在钟印上按住 S 下蹲 1.2 秒，钟声蓄满后屏障升起",
+                x = 50.55f, floorY = 24.5f, width = 1.2f, gateX = 51.15f
+            };
             return l;
         }
 
@@ -559,7 +605,7 @@ namespace LumenTrail
                 id = "level4",
                 displayName = "第四关 · 裂缝",
                 subtitle = "宽沟 · 需要空中双冲刺",
-                hint = "阿闪（空中冲刺 x2）能飞越最宽的沟",
+                hint = "眠月影桥必须按住 S 蹲行才能凝实；阿闪的空中冲刺 x2 能飞越最宽的沟",
                 length = 92,
                 unlockCharacter = -1
             };
@@ -646,6 +692,12 @@ namespace LumenTrail
             l.camMinX = 10f; l.camMaxX = 78f;
             l.coopPlates = new Vector2[0];
             l.camMinY = 3f; l.camMaxY = 16f;
+            l.crouchTrial = new CrouchTrialDef
+            {
+                kind = CrouchTrialKind.ShadowBridge, name = "眠月影桥",
+                hint = "裂隙上的桥只在压低身形时凝实：必须按住 S 蹲行过桥",
+                x = 39.5f, floorY = 0.5f, width = 4f
+            };
             return l;
         }
 
@@ -658,7 +710,7 @@ namespace LumenTrail
                 id = "level5",
                 displayName = "第五关 · 熔心",
                 subtitle = "终章 · 熔岩地带",
-                hint = "阿萤（+3 生命）能扛住连续伤害",
+                hint = "余烬低语廊必须按住 S 持续下蹲降温，站起来会被热浪灼伤",
                 length = 100,
                 unlockCharacter = -1
             };
@@ -764,6 +816,12 @@ namespace LumenTrail
             l.camMinX = 10f; l.camMaxX = 86f;
             l.coopPlates = new Vector2[0];
             l.camMinY = 3f; l.camMaxY = 22f;
+            l.crouchTrial = new CrouchTrialDef
+            {
+                kind = CrouchTrialKind.EmberHaze, name = "余烬低语",
+                hint = "热浪会灼伤站立者：全程按住 S 下蹲通过，别起身",
+                x = 50.5f, floorY = 0.5f, width = 4.8f
+            };
             return l;
         }
     }
