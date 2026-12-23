@@ -25,6 +25,7 @@ namespace LumenTrail
         float failTimer;
         float pulse;
         float nextHintTime;
+        float nextHazardClear;
         float chaseElapsed;
         float chaseX;
         bool chaseActive;
@@ -38,6 +39,8 @@ namespace LumenTrail
         public float WorldCenterX { get { return worldX; } }
         public float LeftWorldX { get { return leftX; } }
         public float RightWorldX { get { return rightX; } }
+        /// <summary>机关左右各清出的原危险物安全距离（世界格）。</summary>
+        public float ClearMargin { get; private set; }
         public bool ChaseActive { get { return chaseActive; } }
         public float ChaseX { get { return chaseX; } }
         public int BoostCount { get; private set; }
@@ -73,15 +76,23 @@ namespace LumenTrail
 
         void ClearLocalHazards()
         {
-            // 第二关风轨切线的入口原有一枚弹簧、上方有灯蛾、出口有甲虫：
-            // 它们会和必须滑铲的低风区叠在一起，导致从弹簧被弹进风廊/刚出廊撞怪。
-            // 把风轨的进场助跑与出口安全区扩大，清掉这段里的旧弹簧/地刺/甲虫/灯蛾。
-            var margin = def.kind == SlideTrialKind.Launch ? 2f : (def.kind == SlideTrialKind.WindRail ? 4.2f : 0.95f);
+            // 所有必滑机关统一保留“进场助跑 + 机关 + 出门落地/起跳”的完整安全走廊：
+            // 走廊里的旧弹簧/甲虫/灯蛾/地刺全部移除。第二关旧弹簧和出口敌人最多，留 4.2 格；滑索落点后紧接高台，留 4 格。
+            switch (def.kind)
+            {
+                case SlideTrialKind.ThornStrip: ClearMargin = 3.0f; break;
+                case SlideTrialKind.WindRail: ClearMargin = 4.2f; break;
+                case SlideTrialKind.BellTimer: ClearMargin = 3.0f; break;
+                case SlideTrialKind.Launch: ClearMargin = 4.0f; break;
+                case SlideTrialKind.LavaChase: ClearMargin = 3.2f; break;
+                default: ClearMargin = 3.0f; break;
+            }
+            var margin = ClearMargin;
             foreach (var h in FindObjectsOfType<SpikeHazard>())
             {
                 if (h == null) continue;
                 var p = h.transform.position;
-                if (p.x >= leftX - margin && p.x <= rightX + margin && p.y >= def.floorY - 0.8f && p.y <= def.floorY + 2.5f)
+                if (p.x >= leftX - margin && p.x <= rightX + margin)
                     Destroy(h.gameObject);
             }
             foreach (var e in FindObjectsOfType<BeetleEnemy>())
@@ -101,7 +112,7 @@ namespace LumenTrail
             {
                 if (e == null) continue;
                 var p = e.transform.position;
-                if (p.x >= leftX - margin && p.x <= rightX + margin && Mathf.Abs(p.y - def.floorY) < 3f)
+                if (p.x >= leftX - margin && p.x <= rightX + margin)
                     Destroy(e.gameObject);
             }
         }
@@ -207,6 +218,12 @@ namespace LumenTrail
         void Update()
         {
             if (heroes == null || heroes.Length == 0) heroes = FindObjectsOfType<HeroController>();
+            // 巡逻中的甲虫也可能从走廊外走进安全区；持续清理，避免过一会又出现“刚出机关撞怪”。
+            if (Time.time >= nextHazardClear)
+            {
+                nextHazardClear = Time.time + 0.25f;
+                ClearLocalHazards();
+            }
             pulse += Time.deltaTime;
             if (fxSprites.Count > 0)
             {

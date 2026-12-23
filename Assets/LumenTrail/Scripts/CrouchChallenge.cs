@@ -30,6 +30,7 @@ namespace LumenTrail
         float charge;
         float burnTimer;
         float nextHintTime;
+        float nextHazardClear;
         float pulse;
         float worldX;
         float leftX, rightX;
@@ -46,6 +47,8 @@ namespace LumenTrail
         public float WorldCenterX { get { return worldX; } }
         public float LeftWorldX { get { return leftX; } }
         public float RightWorldX { get { return rightX; } }
+        /// <summary>机关左右各清出的原危险物安全距离（世界格）。</summary>
+        public float ClearMargin { get; private set; }
 
         public static CrouchChallenge Build(LevelDef lv, Transform parent)
         {
@@ -78,24 +81,43 @@ namespace LumenTrail
 
         void ClearLocalHazards()
         {
-            // 机关所在路段清掉原有地刺/地面甲虫，避免旧随机摆件破坏“必须蹲”的解法。
-            // 第一关讲解苔帘后方原有一根地刺紧贴出口（x=8），和低崖/禁跳区挤在一起必吃伤害：
-            // 清掉这根刺，保留出口外足够大的落脚/起跳安全区。
-            var margin = def.kind == CrouchTrialKind.ShadowBridge ? 2f :
-                (def.kind == CrouchTrialKind.WindSweep ? 1.2f : (def.kind == CrouchTrialKind.LowTunnel ? 1.6f : 0.9f));
+            // 所有必蹲机关统一保留“进场助跑 + 机关 + 出门落地”的完整安全走廊：
+            // 走廊里的旧弹簧/甲虫/灯蛾/地刺全部移除，避免任何一关出口紧贴旧危险物导致跳不起来或刚出门就挨打。
+            switch (def.kind)
+            {
+                case CrouchTrialKind.LowTunnel: ClearMargin = 3.0f; break;
+                case CrouchTrialKind.WindSweep: ClearMargin = 4.2f; break;
+                case CrouchTrialKind.EchoSeal: ClearMargin = 3.0f; break;
+                case CrouchTrialKind.ShadowBridge: ClearMargin = 4.5f; break;
+                case CrouchTrialKind.EmberHaze: ClearMargin = 3.0f; break;
+                default: ClearMargin = 3.0f; break;
+            }
+            var margin = ClearMargin;
             foreach (var h in FindObjectsOfType<SpikeHazard>())
             {
                 if (h == null) continue;
                 var p = h.transform.position;
-                if (p.x >= leftX - margin && p.x <= rightX + margin && p.y >= def.floorY - 0.8f && p.y <= def.floorY + 2.5f)
+                if (p.x >= leftX - margin && p.x <= rightX + margin)
                     Destroy(h.gameObject);
             }
             foreach (var e in FindObjectsOfType<BeetleEnemy>())
             {
                 if (e == null) continue;
                 var p = e.transform.position;
-                if (p.x >= leftX - margin && p.x <= rightX + margin && Mathf.Abs(p.y - def.floorY) < 3f)
+                if (p.x >= leftX - margin && p.x <= rightX + margin)
                     Destroy(e.gameObject);
+            }
+            foreach (var e in FindObjectsOfType<MothEnemy>())
+            {
+                if (e == null) continue;
+                var p = e.transform.position;
+                if (p.x >= leftX - margin && p.x <= rightX + margin) Destroy(e.gameObject);
+            }
+            foreach (var e in FindObjectsOfType<SpringPad>())
+            {
+                if (e == null) continue;
+                var p = e.transform.position;
+                if (p.x >= leftX - margin && p.x <= rightX + margin) Destroy(e.gameObject);
             }
         }
 
@@ -240,6 +262,12 @@ namespace LumenTrail
         void Update()
         {
             if (heroes == null || heroes.Length == 0) heroes = FindObjectsOfType<HeroController>();
+            // 甲虫会巡逻：起始点刚好在安全走廊外的怪也可能走进来。持续清扫，保证入口/出口安全区始终有效。
+            if (Time.time >= nextHazardClear)
+            {
+                nextHazardClear = Time.time + 0.25f;
+                ClearLocalHazards();
+            }
             pulse += Time.deltaTime;
             var dt = Time.deltaTime;
             if (def.kind == CrouchTrialKind.WindSweep || def.kind == CrouchTrialKind.EmberHaze)
