@@ -852,6 +852,12 @@ namespace LumenTrail
             trialSlideWindUntil = until;
         }
 
+        /// <summary>离开风轨范围立刻停掉残留风压，避免刚滑出右边界又被余风拖回去。</summary>
+        public void ClearSlideTrialWind()
+        {
+            trialSlideWindUntil = 0f;
+        }
+
         /// <summary>裂隙滑索：只有滑铲中才接受弹射加速，并延长本次滑行到足够越过裂隙。</summary>
         public void BoostSlide(float speed, float minimumDuration)
         {

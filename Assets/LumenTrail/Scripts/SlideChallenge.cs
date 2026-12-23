@@ -73,7 +73,10 @@ namespace LumenTrail
 
         void ClearLocalHazards()
         {
-            var margin = def.kind == SlideTrialKind.Launch ? 2f : 0.95f;
+            // 第二关风轨切线的入口原有一枚弹簧、上方有灯蛾、出口有甲虫：
+            // 它们会和必须滑铲的低风区叠在一起，导致从弹簧被弹进风廊/刚出廊撞怪。
+            // 把风轨的进场助跑与出口安全区扩大，清掉这段里的旧弹簧/地刺/甲虫/灯蛾。
+            var margin = def.kind == SlideTrialKind.Launch ? 2f : (def.kind == SlideTrialKind.WindRail ? 4.2f : 0.95f);
             foreach (var h in FindObjectsOfType<SpikeHazard>())
             {
                 if (h == null) continue;
@@ -82,6 +85,19 @@ namespace LumenTrail
                     Destroy(h.gameObject);
             }
             foreach (var e in FindObjectsOfType<BeetleEnemy>())
+            {
+                if (e == null) continue;
+                var p = e.transform.position;
+                if (p.x >= leftX - margin && p.x <= rightX + margin)
+                    Destroy(e.gameObject);
+            }
+            foreach (var e in FindObjectsOfType<MothEnemy>())
+            {
+                if (e == null) continue;
+                var p = e.transform.position;
+                if (p.x >= leftX - margin && p.x <= rightX + margin) Destroy(e.gameObject);
+            }
+            foreach (var e in FindObjectsOfType<SpringPad>())
             {
                 if (e == null) continue;
                 var p = e.transform.position;
@@ -268,6 +284,12 @@ namespace LumenTrail
         void UpdateWindRail()
         {
             var inside = HeroesInX(0f, 0f);
+            foreach (var h in heroes)
+            {
+                if (h == null) continue;
+                var x = h.transform.position.x;
+                if (x < leftX || x > rightX) h.ClearSlideTrialWind();
+            }
             foreach (var h in inside)
             {
                 h.SuppressNonSlideFor(0.12f);
