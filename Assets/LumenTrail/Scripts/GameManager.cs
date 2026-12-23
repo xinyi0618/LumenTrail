@@ -167,6 +167,11 @@ namespace LumenTrail
             var hud = hudGo.AddComponent<GameHud>();
             hud.ShowIntro(levelName);
 
+            // 每关一个"必须下蹲"机关（苔帘低拱 / 风匣低膛 / 回声钟印 / 眠月影桥 / 余烬低语）。
+            var allLevels = LevelCatalog.All();
+            if (allLevels != null && allLevels.Length > 0)
+                CrouchChallenge.Build(allLevels[Mathf.Clamp(levelIndex, 0, allLevels.Length - 1)], transform);
+
             // 第一关新手教学：按键提示气泡 + 方向箭头（纯 UI，不阻挡操作）
             if (levelIndex == 0)
             {

@@ -144,6 +144,9 @@ namespace LumenTrail
         Vector2 baseColSize = new Vector2(0.55f, 1.35f);
         Vector2 baseColOffset = Vector2.zero;
         bool lowProfile;
+        float trialManeuverBlockedUntil;
+        float trialWindX;
+        float trialWindUntil;
         public const float SlideDuration = 0.40f;
         public const float SlideCooldown = 0.85f;
         public const float SlideSpeedMultiplier = 1.75f;
@@ -152,6 +155,8 @@ namespace LumenTrail
         public const float SignatureCooldown = 1.35f;
         public const float LandingDuration = 0.17f;
         public bool IsCrouching { get; private set; }
+        /// <summary>玩家这一帧是否按着下蹲键（不受落地硬直影响；影桥等机关用它维持低姿态）。</summary>
+        public bool CrouchInputHeld { get; private set; }
         public bool IsSliding { get { return slideActive > 0f && IsGrounded; } }
         public bool IsSigning { get { return signatureTimer > 0f && IsGrounded; } }
         public bool IsLanding { get { return landingTimer > 0f && IsGrounded; } }
@@ -319,6 +324,8 @@ namespace LumenTrail
             signatureCooldown = 0f;
             landingTimer = 0f;
             IsCrouching = false;
+            trialManeuverBlockedUntil = 0f;
+            trialWindUntil = 0f;
             signatureBuffUsed = false;
             signatureBuffUntil = 0f;
             signatureBuffDuration = 0f;
@@ -380,6 +387,7 @@ namespace LumenTrail
             }
 
             inputX = move;
+            CrouchInputHeld = crouchHeld;
 
             // ---- 跳跃：按下立即执行，不依赖 FixedUpdate
             if (pressed)
@@ -405,8 +413,16 @@ namespace LumenTrail
             UpdateTimers();
             // 招牌动作期间把移动输入锁住，动作结束后自动恢复玩家原有输入；跳跃/冲刺可提前取消。
             if (signatureTimer > 0f) { inputX = 0f; move = 0f; }
-            IsCrouching = crouchHeld && IsGrounded && dashActive <= 0f && slideActive <= 0f
-                          && signatureTimer <= 0f && hurtTimer <= 0f && landingTimer <= 0f;
+            var canCrouch = IsGrounded && dashActive <= 0f && slideActive <= 0f
+                            && signatureTimer <= 0f && hurtTimer <= 0f && landingTimer <= 0f;
+            if (crouchHeld && canCrouch) IsCrouching = true;
+            else if (lowProfile && slideActive <= 0f && !CanStandUp()) IsCrouching = true; // 头顶有矮檐：松键也不能站起
+            else IsCrouching = false;
+            if (slideActive <= 0f)
+            {
+                if (IsCrouching) SetSlideProfile(true);
+                else if (lowProfile && CanStandUp()) SetSlideProfile(false);
+            }
             ApplyGravityTuning(held);
             UpdateFacing(move);
             UpdateSquash();
@@ -561,6 +577,7 @@ namespace LumenTrail
             if (knockbackLock > 0f) return;
 
             var target = inputX * maxSpeed * (IsCrouching ? 0.48f : 1f) * BuffMoveMultiplier;
+            if (Time.time < trialWindUntil && !IsCrouching) target = trialWindX;
             var cur = body.velocity.x;
             var rate = Mathf.Abs(target) > 0.01f
                 ? (IsGrounded ? accel : airAccel)
@@ -639,6 +656,7 @@ namespace LumenTrail
         /// </summary>
         void TryJump()
         {
+            if (Time.time < trialManeuverBlockedUntil) return;
             // 跳跃可随时取消滑铲/招牌动作；即使跳跃次数用完，也允许用来脱离动作展示。
             StopSlide();
             if (signatureTimer > 0f) signatureTimer = 0f;
@@ -716,6 +734,7 @@ namespace LumenTrail
 
         void TryDash()
         {
+            if (Time.time < trialManeuverBlockedUntil) return;
             if (signatureTimer > 0f) signatureTimer = 0f;
             StopSlide();
             if (dashTimer > 0f) return;
@@ -756,7 +775,48 @@ namespace LumenTrail
         void StopSlide()
         {
             slideActive = 0f;
-            if (lowProfile) SetSlideProfile(false);
+            // 矮檐下面不能把碰撞体弹回站姿；否则会强行卡进天花板。
+            if (lowProfile && !IsCrouching && CanStandUp()) SetSlideProfile(false);
+        }
+
+        /// <summary>站姿胶囊是否会撞到实体（单向平台不算天花板；忽略自己/队友/触发器）。</summary>
+        bool CanStandUp()
+        {
+            if (col == null) return true;
+            var standingCenter = (Vector2)transform.position + baseColOffset;
+            var size = new Vector2(Mathf.Max(0.05f, baseColSize.x - 0.06f), Mathf.Max(0.05f, baseColSize.y - 0.06f));
+            var overlaps = Physics2D.OverlapBoxAll(standingCenter, size, 0f);
+            foreach (var h in overlaps)
+            {
+                if (h == null || h == col || h.isTrigger) continue;
+                if (h.GetComponent<HeroController>() != null) continue;
+                if (h.usedByEffector || h.GetComponent<PlatformEffector2D>() != null) continue;
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 必蹲机关专用：在机关范围内禁止跳跃/冲刺/滑铲/招牌动作（已经起跳或冲刺的也会被压下）。
+        /// 蹲着慢走不受影响；防止用低姿态滑铲或高频冲刺绕过“只能下蹲”的设计。
+        /// </summary>
+        public void SuppressManeuversFor(float seconds)
+        {
+            trialManeuverBlockedUntil = Mathf.Max(trialManeuverBlockedUntil, Time.time + seconds);
+            if (dashActive > 0f) dashActive = 0f;
+            if (signatureTimer > 0f) signatureTimer = 0f;
+            if (slideActive > 0f) StopSlide();
+            jumpBufferTimer = 0f;
+            if (body != null && !IsCrouching && body.velocity.y > 0f)
+                body.velocity = new Vector2(body.velocity.x, 0f);
+        }
+
+        /// <summary>风匣低膛的外加逆风：只作用于没低伏（IsCrouching=false）的站姿。</summary>
+        public void ApplyCrouchTrialWind(float velocityX, float until)
+        {
+            if (IsCrouching) return;
+            trialWindX = velocityX;
+            trialWindUntil = until;
         }
 
         /// <summary>
@@ -765,6 +825,7 @@ namespace LumenTrail
         /// </summary>
         void TryStartSlide()
         {
+            if (Time.time < trialManeuverBlockedUntil) return;
             if (!IsGrounded || hurtTimer > 0f || dashActive > 0f || slideActive > 0f || signatureTimer > 0f) return;
             if (slideCooldown > 0f) return;
 
@@ -788,6 +849,7 @@ namespace LumenTrail
         /// <summary>角色专属招牌动作：短暂站定展示 + 专属光效，动作期间锁住水平输入；跳跃/冲刺/受伤可取消。</summary>
         void TryStartSignature()
         {
+            if (Time.time < trialManeuverBlockedUntil) return;
             if (!IsGrounded || hurtTimer > 0f || dashActive > 0f || slideActive > 0f || signatureTimer > 0f) return;
             if (signatureCooldown > 0f) return;
 
