@@ -55,18 +55,41 @@ namespace LumenTrail
         void Update()
         {
             if (stompCooldown > 0f) stompCooldown -= Time.deltaTime;
-            // 低频兜底：如果上一次踩踏还在冷却时角色就落在头顶并静止（刚体休眠后
-            // OnCollisionStay 不再回调），冷却结束后也要能继续触发下一次踩踏，
-            // 不能出现踩了一下后站在首领头顶却再也踩不动的软锁。
-            if (stompCooldown <= 0f && touchingHero != null)
+
+            if (col == null || GameManager.Instance == null) return;
+
+            // 关键兜底：原先用“最后一次碰撞回调的 collider”当接触对象，但甲虫同时会和
+            // 地面瓦片碰撞，OnCollisionStay 会把它覆盖成 T_xx_y；一旦玩家把甲虫挤到墙/角
+            // 或双方静止休眠，物理不再回调，等无敌结束也不会再触发接触伤害。
+            // 这里每帧用真实的 OverlapBox 看当前是否有 Hero 与甲虫碰撞体重叠，避免
+            // 接触对象被地面覆盖、也避免休眠后漏判；离开后自动清空，不会隔空受伤。
+            var eb = col.bounds;
+            var hits = Physics2D.OverlapBoxAll(new Vector2(eb.center.x, eb.center.y),
+                new Vector2(eb.size.x + 0.08f, eb.size.y + 0.08f), 0f);
+            Collider2D heroCol = null;
+            foreach (var hit in hits)
             {
-                var hero = touchingHero.GetComponent<HeroController>();
-                if (hero != null) Handle(touchingHero, null);
+                if (hit == null) continue;
+                if (hit.GetComponent<HeroController>() == null) continue;
+                heroCol = hit;
+                break;
             }
+            touchingHero = heroCol;
+            if (touchingHero != null && stompCooldown <= 0f) Handle(touchingHero, null);
         }
 
-        void OnCollisionEnter2D(Collision2D c) { touchingHero = c.collider; Handle(c.collider, c.contacts); }
-        void OnCollisionStay2D(Collision2D c) { touchingHero = c.collider; Handle(c.collider, c.contacts); }
+        void OnCollisionEnter2D(Collision2D c)
+        {
+            if (c.collider.GetComponent<HeroController>() == null) return;
+            touchingHero = c.collider;
+            Handle(c.collider, c.contacts);
+        }
+        void OnCollisionStay2D(Collision2D c)
+        {
+            if (c.collider.GetComponent<HeroController>() == null) return;
+            touchingHero = c.collider;
+            Handle(c.collider, c.contacts);
+        }
         void OnCollisionExit2D(Collision2D c) { if (touchingHero == c.collider) touchingHero = null; }
         void OnTriggerEnter2D(Collider2D c) { Handle(c, null); }
         void OnTriggerStay2D(Collider2D c) { Handle(c, null); }
