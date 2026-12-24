@@ -236,7 +236,10 @@ namespace LumenTrail
                 Vector3.zero, new Vector2(def.width + 0.35f, 0.30f), new Color(0.45f, 0.72f, 1f, 0.20f), 3);
             bridgeSolid = MakeSprite(span.transform, "Solid", Art.Get("platform_thin_m"),
                 Vector3.zero, new Vector2(def.width / 1f, 1f), new Color(0.55f, 0.86f, 1f, 0.95f), 4);
-            bridgeSolid.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+            // platform_thin_m 的可见顶面在其中心上方 +0.5 格。此前它放在本机关中心上方
+            // 0.15 格（世界 y=.5 的中心）→ 可见顶面竟在 y=1.0，比两侧地面(.5)和碰撞顶(.5)高半格。
+            // 放到相对 span 的 -0.35 格：中心落在世界 y=0，可见顶面正好 y=.5，与两侧地形顶面/桥碰撞体齐平。
+            bridgeSolid.transform.localPosition = new Vector3(0f, -0.35f, 0f);
             bridgeSolid.enabled = false;
 
             AddWorldLabel(def.name + "\n按住 S 蹲行渡影", new Vector3(0f, 2.7f, 0f), 0.055f, new Color(0.72f, 0.9f, 1f));
