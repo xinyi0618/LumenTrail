@@ -31,6 +31,9 @@ namespace LumenTrail
         float turnCooldown;
         int maxHealth;
 
+        public int CurrentHealth { get { return Mathf.Max(0, health); } }
+        public int MaxHealth { get { return Mathf.Max(1, maxHealth); } }
+
         void Awake()
         {
             body = GetComponent<Rigidbody2D>();

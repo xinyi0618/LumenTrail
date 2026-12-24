@@ -40,6 +40,9 @@ namespace LumenTrail
         float flash;
         int maxHealth;
 
+        public int CurrentHealth { get { return Mathf.Max(0, health); } }
+        public int MaxHealth { get { return Mathf.Max(1, maxHealth); } }
+
         Mode mode = Mode.Drift;
         float modeTimer;
         float cooldownTimer;

@@ -69,6 +69,7 @@ namespace LumenTrail
         Text pipsText;
         Text stateText;
         Text traitText;
+        Image bossHpFill;
         float flashTimer;
         float squash;
         float phase;
@@ -172,8 +173,8 @@ namespace LumenTrail
             tagRoot = new GameObject("BossTag", typeof(RectTransform));
             tagRoot.transform.SetParent(transform, false);
             var rt = (RectTransform)tagRoot.transform;
-            rt.sizeDelta = new Vector2(300f, 136f);
-            rt.localPosition = new Vector3(0f, 1.72f, 0f);
+            rt.sizeDelta = new Vector2(300f, 154f);
+            rt.localPosition = new Vector3(0f, 1.81f, 0f);
             rt.localScale = Vector3.one * 0.0095f;
 
             var canvas = tagRoot.AddComponent<Canvas>();
@@ -207,6 +208,24 @@ namespace LumenTrail
             UiKit.Place(tRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -98f), new Vector2(286f, 26f));
             traitText = UiKit.Label(tRt, TraitLabel, 17, new Color(0.72f, 0.86f, 1f, 0.94f), TextAnchor.MiddleCenter, FontStyle.Normal);
             UiKit.AddOutline(traitText, new Color(0f, 0f, 0f, 0.9f), 1.0f);
+
+            // 首领血条：与菱形耐久读数同样来自 remainingStomps / maxStomps，受击/再生实时变化。
+            var barRt = UiKit.Rect(rt, "HpBar");
+            UiKit.Place(barRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -129f), new Vector2(264f, 13f));
+            var barBg = barRt.gameObject.AddComponent<Image>();
+            barBg.sprite = UiSkins.RoundedPanel;
+            barBg.type = Image.Type.Sliced;
+            barBg.color = new Color(0.035f, 0.045f, 0.07f, 0.95f);
+            barBg.raycastTarget = false;
+            var fillRt = UiKit.Rect(barRt, "Fill");
+            fillRt.anchorMin = new Vector2(0f, 0.19f);
+            fillRt.anchorMax = new Vector2(0f, 0.81f);
+            fillRt.pivot = new Vector2(0f, 0.5f);
+            fillRt.anchoredPosition = new Vector2(2f, 0f);
+            fillRt.sizeDelta = new Vector2(260f, 0f);
+            bossHpFill = fillRt.gameObject.AddComponent<Image>();
+            bossHpFill.color = new Color(1f, 0.38f, 0.31f, 1f);
+            bossHpFill.raycastTarget = false;
         }
 
         void UpdatePips()
@@ -222,6 +241,8 @@ namespace LumenTrail
                 s += i < remainingStomps ? "◆" : "◇";
             }
             pipsText.text = "踩踏 " + s;
+            if (bossHpFill != null)
+                bossHpFill.rectTransform.sizeDelta = new Vector2(Mathf.Max(1f, 260f * Mathf.Clamp01((float)remainingStomps / Mathf.Max(1, maxStomps))), 0f);
             if (stateText != null)
             {
                 if (IsDefeated) stateText.text = "";

@@ -50,6 +50,9 @@ namespace LumenTrail
         void Awake()
         {
             col = GetComponent<Collider2D>();
+            // 普通怪物靠近显示名字+血条；首领已有更完整的专属状态牌（BossEnemy.BuildTag 里加血条）。
+            if (GetComponent<BossEnemy>() == null && GetComponent<EnemyNameplate>() == null)
+                gameObject.AddComponent<EnemyNameplate>();
         }
 
         void Update()
