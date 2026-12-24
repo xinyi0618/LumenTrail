@@ -68,6 +68,7 @@ namespace LumenTrail
         Text nameText;
         Text pipsText;
         Text stateText;
+        Text traitText;
         float flashTimer;
         float squash;
         float phase;
@@ -82,6 +83,29 @@ namespace LumenTrail
         float hitGuardTimer;
         float blockedNoticeAt;
         string pipsSignature;
+        float mossNoHitTimer;
+        float windGustTimer;
+        float blinkTimer;
+        float blinkHoldUntil;
+        float blinkTargetX;
+        float traitNoticeAt;
+
+        /// <summary>本场首领专属特性的触发次数，便于 HUD 调试与自动验证。</summary>
+        public int TraitCount { get; private set; }
+        public string TraitLabel
+        {
+            get
+            {
+                switch (themeIndex)
+                {
+                    case 0: return "苔甲再生 · 7秒未受击回1◆";
+                    case 1: return "阵风压制 · 下蹲可稳住";
+                    case 2: return "星辉反震 · 护体贪踩会受伤";
+                    case 3: return "裂隙闪现 · 周期性换位";
+                    default: return "熔火报复 · 受击后落下熔池弹";
+                }
+            }
+        }
 
         /// <summary>0=完整，1=压低血量，2=最后一下前的狂怒。</summary>
         public int PhaseIndex
@@ -134,6 +158,10 @@ namespace LumenTrail
             hitFxKey = BossCatalog.Get(themeIndex).hitFxKey;
             remainingStomps = maxStomps;
             attackTimer = 1.15f + themeIndex * 0.10f;
+            mossNoHitTimer = 7f;
+            windGustTimer = 3.6f;
+            blinkTimer = 3.2f;
+            TraitCount = 0;
             BuildTag();
             UpdatePips();
         }
@@ -144,8 +172,8 @@ namespace LumenTrail
             tagRoot = new GameObject("BossTag", typeof(RectTransform));
             tagRoot.transform.SetParent(transform, false);
             var rt = (RectTransform)tagRoot.transform;
-            rt.sizeDelta = new Vector2(300f, 112f);
-            rt.localPosition = new Vector3(0f, 1.63f, 0f);
+            rt.sizeDelta = new Vector2(300f, 136f);
+            rt.localPosition = new Vector3(0f, 1.72f, 0f);
             rt.localScale = Vector3.one * 0.0095f;
 
             var canvas = tagRoot.AddComponent<Canvas>();
@@ -174,6 +202,11 @@ namespace LumenTrail
             UiKit.Place(sRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -68f), new Vector2(286f, 28f));
             stateText = UiKit.Label(sRt, "", 20, accent, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiKit.AddOutline(stateText, new Color(0f, 0f, 0f, 0.9f), 1.0f);
+
+            var tRt = UiKit.Rect(rt, "Trait");
+            UiKit.Place(tRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -98f), new Vector2(286f, 26f));
+            traitText = UiKit.Label(tRt, TraitLabel, 17, new Color(0.72f, 0.86f, 1f, 0.94f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            UiKit.AddOutline(traitText, new Color(0f, 0f, 0f, 0.9f), 1.0f);
         }
 
         void UpdatePips()
@@ -209,7 +242,7 @@ namespace LumenTrail
                 if (d < 8.5f)
                 {
                     announced = true;
-                    gm.Toast("守塔首领「" + displayName + "」：看准破绽踩头 " + maxStomps + " 下！踩后会立刻反击，贪踩无效");
+                    gm.Toast("守塔首领「" + displayName + "」：" + TraitLabel + "。看准破绽踩头 " + maxStomps + " 下！");
                 }
             }
 
@@ -241,11 +274,13 @@ namespace LumenTrail
             }
 
             UpdatePips();
-            if (gm == null || gm.hero == null || gm.IsGameOver || gm.IsLevelComplete || casting) return;
+            if (gm == null || gm.hero == null || gm.IsGameOver || gm.IsLevelComplete) return;
             // 锁定只看横向是否进入场地范围；玩家站在更高的台阶/平台上（纵向差几格甚至十几格）
             // 仍然会出招并按其真实高度瞄准，不能再靠高低差安全站桩。
             var dx = Mathf.Abs(gm.hero.transform.position.x - transform.position.x);
             var dy = Mathf.Abs(gm.hero.transform.position.y - transform.position.y);
+            UpdateTraits(Time.deltaTime, gm, dx, dy);
+            if (casting) return;
             if (dx < 13f && dy < 30f)
             {
                 attackTimer -= Time.deltaTime;
@@ -258,12 +293,111 @@ namespace LumenTrail
             else attackTimer = Mathf.Max(attackTimer, 1.3f);
         }
 
+        /// <summary>
+        /// 五个首领各有一个改变打法的专属特性（不是只换弹幕贴图）：
+        ///   0 苔冠王虫 苔甲再生：7 秒没有有效踩中会恢复 1 点（把“拖时间”变成代价）
+        ///   1 逐风枭王 阵风压制：周期性把站立 Hero 横向吹离（按住 S 下蹲可稳住）
+        ///   2 星辉石像 星辉反震：护体期间的贪踩不仅无效，还会反震 1 心并击退
+        ///   3 裂晶蛛后 裂隙闪现：破绽期间周期性从场地一端瞬移到另一端（需要追位）
+        ///   4 岩浆怪王 熔火报复：每次有效踩中立刻在 Hero 脚下迫降一发岩浆池弹
+        /// </summary>
+        void UpdateTraits(float dt, GameManager gm, float dx, float dy)
+        {
+            var h = gm.hero;
+            if (themeIndex == 0 && announced && remainingStomps < maxStomps)
+            {
+                mossNoHitTimer -= dt;
+                if (mossNoHitTimer <= 0f)
+                {
+                    mossNoHitTimer = 7f;
+                    remainingStomps = Mathf.Min(maxStomps, remainingStomps + 1);
+                    TraitCount++;
+                    UpdatePips();
+                    BossFx.Spawn("ring", transform.position + Vector3.up * 0.3f, new Vector2(0.4f, 0.3f), new Vector2(2.1f, 1.3f), 0.5f,
+                        new Color(0.55f, 1f, 0.62f, 0.75f), 0f, 0f, 1f);
+                    Sound.Play("lucky_reveal");
+                    gm.Toast("苔冠王虫·苔甲再生：7秒没被踩住，恢复了1点踩踏耐久！");
+                }
+            }
+            else if (themeIndex == 1 && announced && dx < 12.5f && dy < 24f)
+            {
+                windGustTimer -= dt;
+                if (windGustTimer <= 0f)
+                {
+                    windGustTimer = 4.6f;
+                    if (!h.IsCrouching)
+                    {
+                        var dir = h.transform.position.x >= transform.position.x ? 1f : -1f;
+                        h.ApplyCrouchTrialWind(dir * 8.5f, Time.time + 0.62f);
+                        TraitCount++;
+                        BossFx.Spawn("bossfx_wind", h.transform.position + new Vector3(0f, 0.35f, 0f),
+                            new Vector2(0.35f, 0.35f), new Vector2(1.1f, 0.9f), 0.42f, new Color(0.62f, 1f, 0.98f, 0.8f), 0f, 0f, 1f);
+                        if (Time.time >= traitNoticeAt)
+                        {
+                            traitNoticeAt = Time.time + 3f;
+                            gm.Toast("逐风枭王·阵风压制：站着会被吹离场地，按住 S 下蹲可稳住！");
+                        }
+                    }
+                }
+            }
+            else if (themeIndex == 3 && announced && !casting && hitGuardTimer <= 0f && dx < 13f && dy < 30f)
+            {
+                blinkTimer -= dt;
+                if (blinkTimer <= 0f)
+                {
+                    blinkTimer = PhaseIndex == 2 ? 2.6f : 4.0f;
+                    BlinkCrystal();
+                }
+            }
+        }
+
+        void BlinkCrystal()
+        {
+            var cur = transform.position.x;
+            var tx = Mathf.Abs(cur - moveMinX) > Mathf.Abs(cur - moveMaxX) ? moveMinX : moveMaxX;
+            if (Mathf.Abs(tx - cur) < 0.2f) tx = cur < (moveMinX + moveMaxX) * 0.5f ? moveMaxX : moveMinX;
+            if (Mathf.Abs(tx - cur) < 0.15f) return;
+            var old = transform.position;
+            blinkTargetX = tx;
+            blinkHoldUntil = Time.time + 0.45f;
+            transform.position = new Vector3(tx, old.y, old.z);
+            if (body != null) body.position = new Vector2(tx, homeY);
+            TraitCount++;
+            BossFx.Spawn("ring", old + Vector3.up * 0.2f, new Vector2(0.3f, 0.25f), new Vector2(1.5f, 1.1f), 0.32f,
+                new Color(accent.r, accent.g, accent.b, 0.82f), 0f, 0f, 1f);
+            BossFx.Spawn("bossfx_crystal", new Vector3(tx, old.y + 0.25f, old.z), new Vector2(0.25f, 0.25f), new Vector2(0.85f, 0.85f), 0.36f,
+                new Color(0.62f, 1f, 0.94f, 0.85f), 0.25f, 160f, 1f);
+        }
+
+        void DropMagmaRetaliation(HeroController hero)
+        {
+            if (hero == null) return;
+            var baseX = LevelCatalog.OriginX;
+            var len = LevelCatalog.All()[Mathf.Clamp(themeIndex, 0, 4)].length;
+            var tx = Mathf.Clamp(hero.transform.position.x, baseX + 1.2f, baseX + len - 1.5f);
+            float gy;
+            if (!BossFx.TryGroundY(tx, Mathf.Max(transform.position.y, hero.transform.position.y) + 2f, 26f, out gy)) return;
+            var origin = (Vector2)transform.position + new Vector2(0f, 0.32f);
+            const float T = 0.68f;
+            const float g = 20f;
+            var vel = new Vector2((tx - origin.x) / T, (gy + 0.26f - origin.y + 0.5f * g * T * T) / T);
+            BossProjectile.SpawnMagmaBomb(origin, vel, gy);
+            TraitCount++;
+            BossFx.Spawn("ring", new Vector3(tx, gy + 0.06f, 0f), new Vector2(0.25f, 0.16f), new Vector2(1.0f, 0.52f), 0.38f,
+                new Color(1f, 0.52f, 0.2f, 0.8f), 0f, 0f, 1f);
+        }
+
         void FixedUpdate()
         {
             if (IsDefeated || body == null || casting) return;
             var gm = GameManager.Instance;
             if (gm != null && (gm.IsGameOver || gm.IsLevelComplete)) return;
 
+            if (themeIndex == 3 && Time.time < blinkHoldUntil)
+            {
+                body.MovePosition(new Vector2(blinkTargetX, homeY));
+                return;
+            }
             moveClock += Time.fixedDeltaTime * MovePace;
             if (themeIndex == 1)
             {
@@ -496,6 +630,14 @@ namespace LumenTrail
                 flashTimer = Mathf.Max(flashTimer, 0.07f);
                 BossFx.Spawn("ring", transform.position + Vector3.up * 0.35f, new Vector2(0.35f, 0.3f), new Vector2(1.5f, 1.15f), 0.2f,
                     new Color(1f, 0.82f, 0.36f, 0.78f), 0f, 0f, 1f);
+                // 星辉石像专属：护体时贪踩不只是无效，还会被石刺反震掉 1 心并击退。
+                if (themeIndex == 2 && hero != null && GameManager.Instance != null && !GameManager.Instance.IsInvulnerable)
+                {
+                    var rdir = hero.transform.position.x >= transform.position.x ? 1f : -1f;
+                    hero.ApplyKnockback(rdir * 7.5f, 8.5f);
+                    TraitCount++;
+                    GameManager.Instance.DamageHero(1, "星辉石像·星辉反震：护体反击期间不能贪踩");
+                }
                 return false;
             }
 
@@ -503,6 +645,8 @@ namespace LumenTrail
             flashTimer = 0.24f;
             squash = 1f;
             hitGuardTimer = GuardDuration;
+            mossNoHitTimer = 7f;
+            if (themeIndex == 3) blinkTimer = Mathf.Max(blinkTimer, 0.8f);
             UpdatePips();
 
             var fx = ParticleFx.Instance;
@@ -521,6 +665,8 @@ namespace LumenTrail
                 // 不 StopAllCoroutines：原来踩一下就能打断所有出招，玩家连续弹跳五下时攻击永远放不出来。
                 // 正在施放的招继续生效；若当前空闲，则短蓄力后立刻以反击招回应这一脚。
                 if (!casting) attackTimer = Mathf.Min(attackTimer, CounterDelay);
+                // 岩浆怪王专属：被踩中立刻在 Hero 脚下落一发熔池弹，逼玩家踩完就换位。
+                if (themeIndex == 4) DropMagmaRetaliation(hero);
                 if (gm != null) gm.Toast("守塔首领「" + displayName + "」还剩 " + remainingStomps + " 次踩踏！它已开始反击，先躲招再踩");
                 return true;
             }
