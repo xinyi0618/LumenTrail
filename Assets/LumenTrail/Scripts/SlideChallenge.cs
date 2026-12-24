@@ -120,6 +120,7 @@ namespace LumenTrail
         // ------------------------------------------------------------ 五种独立机关的场景搭建
         void BuildThornStrip()
         {
+            FlattenThornApproach();
             MakeSprite(transform, "ThornSlickBand", Art.Get("particle"), new Vector3(0f, 0.06f, 0f),
                 new Vector2(def.width, 0.14f), new Color(0.28f, 0.7f, 0.5f, 0.42f), 3);
             var count = Mathf.CeilToInt(def.width / 0.58f);
@@ -130,6 +131,40 @@ namespace LumenTrail
                     new Vector2(0.54f, 0.54f), i % 2 == 0 ? new Color(0.5f, 0.95f, 0.66f, 1f) : new Color(0.82f, 0.55f, 0.95f, 1f), 4);
             }
             AddWorldLabel(def.name + "\n按住 C 滑铲滑过去", new Vector3(0f, 2.65f, 0f), 0.055f, new Color(0.72f, 1f, 0.78f));
+        }
+
+        /// <summary>
+        /// 第一关滑道起点原来贴着 34~37 列的一格高台：从台上走下来会先落到 x≈39，
+        /// 而棘苔从 38.1 就开始了，几乎一落地就踩刺。这里把 34~37 列的顶层地块 +
+        /// 高台上的装饰去掉，给滑道前留出连续的平地站立/助跑区（不再需要先掉一个台阶）。
+        /// </summary>
+        void FlattenThornApproach()
+        {
+            var terrain = GameObject.Find("Level/Terrain");
+            if (terrain != null)
+            {
+                foreach (Transform child in terrain.transform)
+                {
+                    var parts = child.name.Split('_');
+                    int c, r;
+                    if (parts.Length < 3 || !int.TryParse(parts[1], out c) || !int.TryParse(parts[2], out r)) continue;
+                    if (c >= 34 && c <= 37 && r == 1) child.gameObject.SetActive(false);
+                }
+            }
+
+            // 高台顶上的小树/草等会悬在新地面之上，一并隐藏；收集品/灯芯在别的分组，不受影响。
+            var decor = GameObject.Find("Level/Decorations");
+            if (decor != null)
+            {
+                var leftGrid = def.x - def.width * 0.5f;
+                foreach (var sr0 in decor.GetComponentsInChildren<SpriteRenderer>())
+                {
+                    var gridX = sr0.transform.position.x - LevelCatalog.OriginX;
+                    if (gridX >= 33.5f && gridX <= leftGrid - 0.05f && sr0.transform.position.y <= def.floorY + 4f)
+                        sr0.gameObject.SetActive(false);
+                }
+            }
+            Physics2D.SyncTransforms();
         }
 
         void BuildWindRail()
