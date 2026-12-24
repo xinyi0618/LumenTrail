@@ -36,6 +36,8 @@ namespace LumenTrail
 
     /// <summary>
     /// 每关终点的守塔首领：从上方踩踏 5 下才会被打倒；侧面碰到会受伤。
+    /// 踩中不会打断出招：每次有效踩踏后首领短暂护体并立刻反击，剩余踩踏越少越狂怒。
+    /// 护体期间贪踩只会被弹开，不扣首领血量；玩家必须先躲招，等“破绽”再踩。
     /// 不进入对象池，不随普通敌人复活；玩家在检查点复活时，已造成的踩踏进度保留。
     /// 未击败前 GameManager.ReachGoal 会拒绝通关。
     /// </summary>
@@ -65,6 +67,7 @@ namespace LumenTrail
         GameObject tagRoot;
         Text nameText;
         Text pipsText;
+        Text stateText;
         float flashTimer;
         float squash;
         float phase;
@@ -76,6 +79,30 @@ namespace LumenTrail
         float attackTimer = 1.6f;
         bool casting;
         string hitFxKey = "sparkle";
+        float hitGuardTimer;
+        float blockedNoticeAt;
+        string pipsSignature;
+
+        /// <summary>0=完整，1=压低血量，2=最后一下前的狂怒。</summary>
+        public int PhaseIndex
+        {
+            get
+            {
+                if (remainingStomps <= 1) return 2;
+                if (remainingStomps <= 3) return 1;
+                return 0;
+            }
+        }
+        public bool IsGuarding { get { return !IsDefeated && hitGuardTimer > 0f; } }
+        public float GuardRemaining { get { return Mathf.Max(0f, hitGuardTimer); } }
+        /// <summary>护体结束后才有新的踩踏破绽窗口。</summary>
+        public bool CanBeStomped { get { return !IsDefeated && hitGuardTimer <= 0f; } }
+
+        float CounterDelay { get { return PhaseIndex == 2 ? 0.12f : PhaseIndex == 1 ? 0.22f : 0.30f; } }
+        float GuardDuration { get { return PhaseIndex == 2 ? 0.82f : PhaseIndex == 1 ? 1.04f : 1.24f; } }
+        float WindupScale { get { return PhaseIndex == 2 ? 0.72f : PhaseIndex == 1 ? 0.86f : 1f; } }
+        float RepeatIntervalScale { get { return PhaseIndex == 2 ? 0.64f : PhaseIndex == 1 ? 0.82f : 1f; } }
+        float MovePace { get { return PhaseIndex == 2 ? 1.30f : PhaseIndex == 1 ? 1.12f : 1f; } }
 
         void Awake()
         {
@@ -117,8 +144,8 @@ namespace LumenTrail
             tagRoot = new GameObject("BossTag", typeof(RectTransform));
             tagRoot.transform.SetParent(transform, false);
             var rt = (RectTransform)tagRoot.transform;
-            rt.sizeDelta = new Vector2(300f, 84f);
-            rt.localPosition = new Vector3(0f, 1.52f, 0f);
+            rt.sizeDelta = new Vector2(300f, 112f);
+            rt.localPosition = new Vector3(0f, 1.63f, 0f);
             rt.localScale = Vector3.one * 0.0095f;
 
             var canvas = tagRoot.AddComponent<Canvas>();
@@ -142,11 +169,19 @@ namespace LumenTrail
             UiKit.Place(pRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(286f, 32f));
             pipsText = UiKit.Label(pRt, "", 23, accent, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiKit.AddOutline(pipsText, new Color(0f, 0f, 0f, 0.9f), 1.0f);
+
+            var sRt = UiKit.Rect(rt, "State");
+            UiKit.Place(sRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -68f), new Vector2(286f, 28f));
+            stateText = UiKit.Label(sRt, "", 20, accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.AddOutline(stateText, new Color(0f, 0f, 0f, 0.9f), 1.0f);
         }
 
         void UpdatePips()
         {
             if (pipsText == null) return;
+            var sig = remainingStomps + "|" + IsGuarding + "|" + casting + "|" + IsDefeated;
+            if (sig == pipsSignature) return;
+            pipsSignature = sig;
             var s = "";
             for (var i = 0; i < maxStomps; i++)
             {
@@ -154,6 +189,13 @@ namespace LumenTrail
                 s += i < remainingStomps ? "◆" : "◇";
             }
             pipsText.text = "踩踏 " + s;
+            if (stateText != null)
+            {
+                if (IsDefeated) stateText.text = "";
+                else if (IsGuarding) stateText.text = "反击中 · 踩踏无效";
+                else stateText.text = casting ? "出招中 · 蓄力" : "破绽 · 可踩踏";
+                stateText.color = IsGuarding ? new Color(1f, 0.78f, 0.36f) : accent;
+            }
         }
 
         void Update()
@@ -167,16 +209,27 @@ namespace LumenTrail
                 if (d < 8.5f)
                 {
                     announced = true;
-                    gm.Toast("守塔首领「" + displayName + "」：从头顶踩 " + maxStomps + " 下才能击败！");
+                    gm.Toast("守塔首领「" + displayName + "」：看准破绽踩头 " + maxStomps + " 下！踩后会立刻反击，贪踩无效");
                 }
             }
 
             if (flashTimer > 0f) flashTimer -= Time.deltaTime;
             if (squash > 0f) squash = Mathf.Max(0f, squash - Time.deltaTime * 6f);
+            if (hitGuardTimer > 0f)
+            {
+                hitGuardTimer -= Time.deltaTime;
+                if (hitGuardTimer <= 0f)
+                {
+                    hitGuardTimer = 0f;
+                    UpdatePips();
+                }
+            }
 
             if (sr != null)
             {
-                sr.color = flashTimer > 0f ? new Color(1f, 0.55f, 0.45f, 1f) : baseVisualColor;
+                var guardTint = Color.Lerp(baseVisualColor, new Color(1f, 0.82f, 0.36f, 1f), 0.42f);
+                sr.color = flashTimer > 0f ? new Color(1f, 0.55f, 0.45f, 1f)
+                    : (IsGuarding ? guardTint : baseVisualColor);
                 if (gm != null && gm.hero != null) sr.flipX = gm.hero.transform.position.x < transform.position.x;
             }
             if (visual != null && visual != transform)
@@ -187,6 +240,7 @@ namespace LumenTrail
                 visual.localScale = new Vector3(1f + squash * 0.07f, 1f - squash * 0.11f, 1f);
             }
 
+            UpdatePips();
             if (gm == null || gm.hero == null || gm.IsGameOver || gm.IsLevelComplete || casting) return;
             // 锁定只看横向是否进入场地范围；玩家站在更高的台阶/平台上（纵向差几格甚至十几格）
             // 仍然会出招并按其真实高度瞄准，不能再靠高低差安全站桩。
@@ -210,7 +264,7 @@ namespace LumenTrail
             var gm = GameManager.Instance;
             if (gm != null && (gm.IsGameOver || gm.IsLevelComplete)) return;
 
-            moveClock += Time.fixedDeltaTime;
+            moveClock += Time.fixedDeltaTime * MovePace;
             if (themeIndex == 1)
             {
                 // 风廊：枭王在灯塔高台上空来回滑翔，并上下浮动（不是站桩）。
@@ -251,10 +305,11 @@ namespace LumenTrail
                 default: yield return AttackMagma(); break;
             }
             casting = false;
-            if (!IsDefeated) attackTimer = attackInterval;
+            if (!IsDefeated) attackTimer = attackInterval * RepeatIntervalScale;
+            UpdatePips();
         }
 
-        // ---- 苔径：孢子团弹（蓄力 + 三发会落地弹跳的孢子球）
+        // ---- 苔径：孢子团弹（蓄力 + 会落地弹跳的扇形孢子球；血量越低扇面越宽）
         IEnumerator AttackMoss()
         {
             var gm = GameManager.Instance;
@@ -269,7 +324,7 @@ namespace LumenTrail
                     new Vector2(0.38f, 0.38f), new Vector2(0.06f, 0.06f), 0.5f,
                     new Color(0.62f, 1f, 0.64f, 0.8f), 0.45f, 0f, 1f);
             }
-            yield return new WaitForSeconds(0.55f);
+            yield return new WaitForSeconds(0.55f * WindupScale);
             if (!AliveForAttack(gm) || IsDefeated) yield break;
             var dir = gm.hero.transform.position.x >= transform.position.x ? 1 : -1;
             var origin = (Vector2)transform.position + new Vector2(dir * 0.95f, 0.28f);
@@ -278,12 +333,13 @@ namespace LumenTrail
             var hc = gm.hero.GetComponent<Collider2D>();
             var target = (Vector2)(hc != null ? hc.bounds.center : gm.hero.transform.position);
             const float g = 18f;
-            for (var i = 0; i < 3; i++)
+            var shots = PhaseIndex == 0 ? 3 : PhaseIndex == 1 ? 4 : 5;
+            for (var i = 0; i < shots; i++)
             {
-                var fan = i - 1;
+                var fan = i - (shots - 1) * 0.5f;
                 var tx = target.x + fan * 0.58f;
                 var ty = target.y + Mathf.Abs(fan) * 0.12f;
-                var T = Mathf.Clamp(Mathf.Abs(tx - origin.x) / 4.4f, 0.58f, 1.15f) + i * 0.055f;
+                var T = Mathf.Clamp(Mathf.Abs(tx - origin.x) / 4.4f, 0.58f, 1.15f) + i * 0.04f;
                 var vx = (tx - origin.x) / T;
                 var vy = (ty - origin.y + 0.5f * g * T * T) / T;
                 BossProjectile.SpawnSpore(origin + new Vector2(0f, 0.05f * fan), new Vector2(vx, vy));
@@ -303,12 +359,17 @@ namespace LumenTrail
                 new Vector2(0.35f, 0.35f), new Vector2(0.85f, 0.75f), 0.45f, new Color(1f, 0.8f, 0.55f, 0.8f), 0f, 0f, 1f);
             BossFx.Spawn("bossfx_wind", transform.position + new Vector3(dir * 0.85f, -0.05f, 0f),
                 new Vector2(0.35f, 0.35f), new Vector2(0.85f, 0.75f), 0.45f, new Color(0.72f, 1f, 0.98f, 0.85f), 0f, 0f, 1f);
-            yield return new WaitForSeconds(0.55f);
+            yield return new WaitForSeconds(0.55f * WindupScale);
             if (!AliveForAttack(gm) || IsDefeated) yield break;
             var hc = gm.hero.GetComponent<Collider2D>();
             var targetY = hc != null ? hc.bounds.center.y : gm.hero.transform.position.y;
             var origin = new Vector2(transform.position.x + dir * 1.0f, targetY);
-            BossProjectile.SpawnWindBlade(origin, dir);
+            var blades = PhaseIndex == 0 ? 1 : PhaseIndex == 1 ? 2 : 3;
+            for (var i = 0; i < blades; i++)
+            {
+                var off = blades == 1 ? 0f : (i - (blades - 1) * 0.5f) * 0.86f;
+                BossProjectile.SpawnWindBlade(origin + new Vector2(0f, off), dir);
+            }
         }
 
         // ---- 高塔：星辉坠雨（三道地面星纹预警后，垂直落下星箭）
@@ -327,7 +388,9 @@ namespace LumenTrail
             var hx = gm.hero.transform.position.x;
             var baseX = LevelCatalog.OriginX;
             var len = LevelCatalog.All()[Mathf.Clamp(themeIndex, 0, 4)].length;
-            var offsets = new[] { -1.8f, 0f, 1.8f };
+            var offsets = PhaseIndex == 0 ? new[] { -1.8f, 0f, 1.8f }
+                : PhaseIndex == 1 ? new[] { -2.4f, -1.2f, 0f, 1.2f, 2.4f }
+                : new[] { -3f, -1.5f, 0f, 1.5f, 3f };
             for (var i = 0; i < offsets.Length; i++)
             {
                 var tx = Mathf.Clamp(hx + offsets[i], baseX + 1.2f, baseX + len - 1.5f);
@@ -340,7 +403,7 @@ namespace LumenTrail
                 BossFx.Spawn("ring", new Vector3(tx, gy + 0.07f), new Vector2(0.35f, 0.2f), new Vector2(1.25f, 0.72f), 0.85f, new Color(1f, 0.82f, 0.48f, 0.8f), 0f, 0f, 1f);
                 BossFx.Spawn("sparkle", new Vector3(tx, gy + 0.28f), new Vector2(0.7f, 0.7f), new Vector2(1.9f, 1.9f), 0.85f, new Color(0.82f, 0.82f, 1f, 0.8f), 0.35f, 120f, 1f);
             }
-            yield return new WaitForSeconds(0.85f);
+            yield return new WaitForSeconds(0.85f * WindupScale);
             if (!AliveForAttack(gm) || IsDefeated) yield break;
             foreach (var t in targets)
                 BossProjectile.SpawnStarBolt(new Vector2(t.x, t.y + 8f), t.y);
@@ -355,7 +418,7 @@ namespace LumenTrail
             Sound.Play("lucky_hit");
             BossFx.Spawn("ring", transform.position + new Vector3(0f, 0.3f, 0f), new Vector2(0.45f, 0.3f), new Vector2(2.1f, 1.2f), 0.45f, new Color(0.38f, 1f, 0.88f, 0.7f), 0f, 0f, 1f);
             BossFx.Spawn("bossfx_crystal", transform.position + new Vector3(0f, 0.15f, 0f), new Vector2(0.25f, 0.25f), new Vector2(0.6f, 0.6f), 0.42f, new Color(0.55f, 1f, 0.93f, 0.8f), 0.3f, 180f, 1f);
-            yield return new WaitForSeconds(0.45f);
+            yield return new WaitForSeconds(0.45f * WindupScale);
             if (!AliveForAttack(gm) || IsDefeated) yield break;
             var dir = gm.hero.transform.position.x >= transform.position.x ? 1 : -1;
             var hx = gm.hero.transform.position.x;
@@ -365,7 +428,9 @@ namespace LumenTrail
             var fromY = Mathf.Max(gm.hero.transform.position.y, transform.position.y) + 2f;
             var baseX = LevelCatalog.OriginX;
             var len = LevelCatalog.All()[Mathf.Clamp(themeIndex, 0, 4)].length;
-            for (var i = 0; i < 7; i++)
+            var spires = PhaseIndex == 0 ? 7 : PhaseIndex == 1 ? 9 : 11;
+            var stepDelay = PhaseIndex == 2 ? 0.072f : 0.09f;
+            for (var i = 0; i < spires; i++)
             {
                 var x = startX + dir * i * 1.10f;
                 if (x < baseX + 1.2f || x > baseX + len - 1.5f) continue;
@@ -375,7 +440,7 @@ namespace LumenTrail
                     BossProjectile.SpawnCrystalSpire(new Vector2(x, gy));
                     BossFx.Spawn("ring", new Vector3(x, gy + 0.05f), new Vector2(0.2f, 0.12f), new Vector2(0.85f, 0.45f), 0.25f, new Color(0.35f, 1f, 0.88f, 0.75f), 0f, 0f, 1f);
                 }
-                yield return new WaitForSeconds(0.09f);
+                yield return new WaitForSeconds(stepDelay);
                 if (IsDefeated) yield break;
             }
         }
@@ -389,13 +454,15 @@ namespace LumenTrail
             Sound.Play("lucky_roll");
             BossFx.Spawn("ring", transform.position + new Vector3(0f, 0.2f, 0f), new Vector2(0.5f, 0.35f), new Vector2(2.2f, 1.3f), 0.55f, new Color(1f, 0.5f, 0.2f, 0.75f), 0f, 0f, 1f);
             BossFx.Spawn("bossfx_magma", transform.position + new Vector3(0f, 0.45f, 0f), new Vector2(0.3f, 0.3f), new Vector2(1.0f, 1.0f), 0.5f, new Color(1f, 0.85f, 0.5f, 0.85f), 0.45f, 140f, 1f);
-            yield return new WaitForSeconds(0.6f);
+            yield return new WaitForSeconds(0.6f * WindupScale);
             if (!AliveForAttack(gm) || IsDefeated) yield break;
 
             var hx = gm.hero.transform.position.x;
             var baseX = LevelCatalog.OriginX;
             var len = LevelCatalog.All()[Mathf.Clamp(themeIndex, 0, 4)].length;
-            var offsets = new[] { -1.55f, 0f, 1.55f };
+            var offsets = PhaseIndex == 0 ? new[] { -1.55f, 0f, 1.55f }
+                : PhaseIndex == 1 ? new[] { -2.3f, -0.77f, 0.77f, 2.3f }
+                : new[] { -3f, -1.5f, 0f, 1.5f, 3f };
             var origin = (Vector2)transform.position + new Vector2(0f, 0.32f);
             const float g = 20f;
             for (var i = 0; i < offsets.Length; i++)
@@ -414,20 +481,28 @@ namespace LumenTrail
             }
         }
 
-        /// <summary>由 EnemyContact 的踩踏判定调用：每次有效踩踏扣除 1 点；第 3 次击败并解除灯塔封锁。</summary>
-        public void TakeStomp(HeroController hero)
+        /// <summary>由 EnemyContact 的踩踏判定调用。护体中返回 false（不扣血、不打断出招）。</summary>
+        public bool TakeStomp(HeroController hero)
         {
-            if (IsDefeated) return;
-
-            // 每次踩踏都打断当前蓄力/施法，首领短暂停顿，给玩家调整落点的操作窗口。
-            var wasCasting = casting;
-            StopAllCoroutines();
-            casting = false;
-            attackTimer = wasCasting ? 1.55f : Mathf.Max(attackTimer, 1.25f);
+            if (IsDefeated) return false;
+            if (hitGuardTimer > 0f)
+            {
+                // 护体反击中贪踩：照样被弹开，但首领不受伤、正在蓄的招也绝不会被打断。
+                if (Time.time >= blockedNoticeAt && GameManager.Instance != null)
+                {
+                    blockedNoticeAt = Time.time + 1.25f;
+                    GameManager.Instance.Toast("首领护体反击中——踩踏无效！躲完这招，等它露出破绽再踩");
+                }
+                flashTimer = Mathf.Max(flashTimer, 0.07f);
+                BossFx.Spawn("ring", transform.position + Vector3.up * 0.35f, new Vector2(0.35f, 0.3f), new Vector2(1.5f, 1.15f), 0.2f,
+                    new Color(1f, 0.82f, 0.36f, 0.78f), 0f, 0f, 1f);
+                return false;
+            }
 
             remainingStomps = Mathf.Max(0, remainingStomps - 1);
             flashTimer = 0.24f;
             squash = 1f;
+            hitGuardTimer = GuardDuration;
             UpdatePips();
 
             var fx = ParticleFx.Instance;
@@ -443,11 +518,15 @@ namespace LumenTrail
             if (remainingStomps > 0)
             {
                 Sound.Play("stomp");
-                if (gm != null) gm.Toast("守塔首领「" + displayName + "」还剩 " + remainingStomps + " 次踩踏！");
-                return;
+                // 不 StopAllCoroutines：原来踩一下就能打断所有出招，玩家连续弹跳五下时攻击永远放不出来。
+                // 正在施放的招继续生效；若当前空闲，则短蓄力后立刻以反击招回应这一脚。
+                if (!casting) attackTimer = Mathf.Min(attackTimer, CounterDelay);
+                if (gm != null) gm.Toast("守塔首领「" + displayName + "」还剩 " + remainingStomps + " 次踩踏！它已开始反击，先躲招再踩");
+                return true;
             }
 
             Die();
+            return true;
         }
 
         void Die()

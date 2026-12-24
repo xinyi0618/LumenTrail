@@ -168,8 +168,9 @@ namespace LumenTrail
             var boss = GetComponent<BossEnemy>();
             if (boss != null)
             {
-                TutorialGuide.NotifyEnemyStomped();
-                boss.TakeStomp(hero);
+                // 护体反击中的贪踩不算一次有效踩踏：不推进教学、不扣首领血；
+                // EnemyContact 仍先给了弹跳，所以玩家会从头顶被弹开而不是卡在首领身上。
+                if (boss.TakeStomp(hero)) TutorialGuide.NotifyEnemyStomped();
                 return;
             }
 
