@@ -141,9 +141,10 @@ namespace LumenTrail
             int frame;
             if (TryParseHero(key, out cdef, out pose, out frame))
             {
-                // 月相商店角色：48x60；授权参照重绘的霜绯使用 96x120 / PPU96，物理大小仍为 1.0x1.25。
-                w = cdef.id == "shuangfei" ? 96 : (cdef.premium ? 48 : 32);
-                h = cdef.id == "shuangfei" ? 120 : (cdef.premium ? 60 : 40);
+                // 霜绯 96x120；琳奈/心月狐/清宵为参考官方正脸/全身资料后重制成的 192x240 限色 2D 像素画（见 ArtBaker 保留清单）。
+                if (cdef.id == "shuangfei") { w = 96; h = 120; }
+                else if (cdef.premium) { w = 192; h = 240; }
+                else { w = 32; h = 40; }
                 px = HeroPixels(cdef, pose, frame);
             }
             else

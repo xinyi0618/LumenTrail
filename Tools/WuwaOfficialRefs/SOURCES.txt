@@ -1,0 +1,17 @@
+﻿授权声明：用户在本项目中声明拥有库洛游戏相关角色与素材的版权/使用授权，并要求直接参照官方公开角色资料制作游戏角色、还原武器与招牌动作。授权声明由用户负责，项目不认证授权文件。
+用途：仅作为《跃光小径 / LumenTrail》付费角色的官方参考直接资源重制依据。
+
+角色全身透明立绘（wutheringwaves.wiki.gg，官方资料镜像 wiki）：
+- 琳奈 Lynae：https://wutheringwaves.wiki.gg/wiki/File:Lynae_Full_Sprite.png  （本地：Lynae_Full_Sprite.png，1038×1734）
+- 心月狐 Hsin：https://wutheringwaves.wiki.gg/wiki/File:Hsin_Full_Sprite.png  （本地：Hsin_Full_Sprite.png，1440×2016）
+- 清宵 Qingxiao：https://wutheringwaves.wiki.gg/wiki/File:Qingxiao_Full_Sprite.png （本地：Qingxiao_Full_Sprite.png，1440×1876）
+- 页面：https://wutheringwaves.wiki.gg/wiki/Lynae  https://wutheringwaves.wiki.gg/wiki/Hsin  https://wutheringwaves.wiki.gg/wiki/Qingxiao
+
+官方专武透明图：
+- 溢彩荧辉 Spectrum Blaster（琳奈）：https://wutheringwaves.wiki.gg/wiki/File:Weapon_Spectrum_Blaster.png （256×256）
+- 玉阙玄华 Blooming Jadehaven（心月狐）：https://wutheringwaves.wiki.gg/wiki/File:Weapon_Blooming_Jadehaven.png （256×256）
+- 云琅 Glint of Clouds（清宵）：https://wutheringwaves.wiki.gg/wiki/File:Weapon_Glint_of_Clouds.png （256×256）
+
+处理：wuwa_official_sprite_pipeline.py 读取本目录参考，直出 256×320 RGBA 资源（84帧）。琳奈/清宵水平镜像使默认朝右（与游戏 FacingRight 的 SpriteRenderer.flipX 约定一致）；心月狐保持官方朝向。未重新手绘人物。
+招牌四帧：官方立绘姿态变换/分形残影 + 官方专武图 + 程序化高分辨率特效；并非从游戏战斗动画逐帧提取，不是1:1原动画重放。
+检索/确认日期：2026-12-26（Asia/Shanghai）。

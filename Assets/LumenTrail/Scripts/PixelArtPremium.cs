@@ -3,9 +3,8 @@ using UnityEngine;
 namespace LumenTrail
 {
     /// <summary>
-    /// 月相商城角色高精度像素美术（48×60，PPU48，保持 1.0×1.25 世界格大小）。
-    /// 星绒＝月兔绒偶；露汐＝珍珠海螺八音盒；夜祈＝梦貘星偶（内部兼容 id：feiye）。
-    /// 三位都不再提灯：挥手/抱偶/旋舞/祝眠等招牌动作均为专属四帧。
+    /// 月相商城角色美术：霜绯仍为 96×120 手绘；琳奈/心月狐/清宵改用参考后重制的 2D 限色像素画 192×240，
+    /// 由 Tools/wuwa_official_sprite_pipeline.py 烘焙，ArtBaker 不会用程序化像素覆盖它们。
     /// </summary>
     public static partial class PixelArt
     {
@@ -16,7 +15,8 @@ namespace LumenTrail
         public static float PPUForKey(string key)
         {
             CharacterDef c; string pose; int f;
-            if (TryParseHero(key, out c, out pose, out f) && c.premium) return c.id == "shuangfei" ? SwordPPU : PremiumPPU;
+            if (TryParseHero(key, out c, out pose, out f) && c.premium)
+                return c.id == "shuangfei" ? SwordPPU : 192f;
             return PPU;
         }
 
@@ -62,24 +62,8 @@ namespace LumenTrail
         static Color32[] PremiumHeroPixels(CharacterDef d, string pose, int frame)
         {
             if (d.id == "shuangfei") return PSwordHeroPixels(d, pose, frame);
-            var f = ((frame % 6) + 6) % 6;
-            switch (pose)
-            {
-                case "run": return PBuild(d, f, 0, false);
-                case "jump": return PBuild(d, -1, 1, false);
-                case "fall": return PBuild(d, -1, 2, false);
-                case "wall": return PBuild(d, -1, 3, false);
-                case "dash": return PBuild(d, -1, 4, false);
-                case "idle": return PIdle(d, frame % 2 == 1, false);
-                case "crouch": return PSquash(PBuild(d, -1, 0, false), 0.76f, 2);
-                case "crouchwalk": return PSquash(PBuild(d, Mathf.Clamp(frame, 0, 5), 0, false), 0.76f, 2);
-                case "slide": return PSlide(d, frame);
-                case "landing": return PSquash(PBuild(d, -1, 0, false), 0.88f, 1);
-                case "signature": return PSignature(d, frame);
-                case "hurt": return PTint(PBuild(d, -1, 2, false), false);
-                case "dead": return PTint(PBuild(d, -1, 2, false), true);
-                default: return PBuild(d, -1, 0, false);
-            }
+            // 这三位已转入独立的 2D 像素重绘资源（Resources/LumenTrail/hero_{id}_{pose}.png）。
+            return null;
         }
 
         static Color32[] PIdle(CharacterDef d, bool breathe, bool wink)

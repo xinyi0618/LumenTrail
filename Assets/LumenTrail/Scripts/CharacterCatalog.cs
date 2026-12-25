@@ -205,22 +205,23 @@ namespace LumenTrail
                 },
 
                 // ======================= 月相商城角色（四位原创风格女性，独立非提灯道具） =======================
-                // 6元首充赠礼：星绒。四心；专属「绒兔护心」周期挡伤，招牌首次 Buff 进一步缩短护心冷却并回血。
+                // 6元首充赠礼：琳奈（内部 id xingrong 兼容旧购买/首充标记）。四心；衍射佩枪「溢彩荧辉」，
+                // 专属「本色取样」积【本色】给普通敌人挂【折光】易伤，首次招牌「本色协奏」强化折光。
                 new CharacterDef
                 {
                     id = "xingrong",
-                    displayName = "星绒",
-                    title = "绒月偶师",
-                    description = "抱着月兔绒偶的守护偶师。4心；绒兔每14秒替你挡一次伤，招牌期间挡伤还回1心。三段跳、空中双冲刺。",
-                    skin = new Color32(0xFF, 0xE3, 0xCF, 0xFF),
-                    skinShade = new Color32(0xE8, 0xBA, 0xA4, 0xFF),
-                    hair = new Color32(0xC8, 0x8F, 0xD8, 0xFF),
-                    hairLight = new Color32(0xF5, 0xCB, 0xF3, 0xFF),
-                    cloak = new Color32(0xF6, 0xC8, 0xDD, 0xFF),
-                    cloakShade = new Color32(0xB8, 0x98, 0xD0, 0xFF),
-                    pants = new Color32(0x6E, 0x5D, 0x9E, 0xFF),
-                    lampGlow = new Color32(0xF7, 0xE6, 0xFF, 0xFF),
-                    accent = new Color32(0xFF, 0xE7, 0x9E, 0xFF),
+                    displayName = "琳奈",
+                    title = "折光溢彩",
+                    description = "星炬学院预科生，驰骋街头的衍射佩枪少女。4心；二/三段跳积【本色】，满3层为附近敌人附加【折光】（每次受伤+1）。三段跳、空中双冲刺。",
+                    skin = new Color32(0xF9, 0xDF, 0xD3, 0xFF),
+                    skinShade = new Color32(0xDD, 0xB2, 0xA8, 0xFF),
+                    hair = new Color32(0xE5, 0xCA, 0xBB, 0xFF),
+                    hairLight = new Color32(0xFF, 0xF3, 0xE8, 0xFF),
+                    cloak = new Color32(0x57, 0xDC, 0xD7, 0xFF),
+                    cloakShade = new Color32(0x24, 0x8E, 0x9F, 0xFF),
+                    pants = new Color32(0x2B, 0x24, 0x33, 0xFF),
+                    lampGlow = new Color32(0xB8, 0xFF, 0xF7, 0xFF),
+                    accent = new Color32(0xFF, 0x8A, 0xC8, 0xFF),
                     speedMultiplier = 1.20f,
                     jumpMultiplier = 1.16f,
                     jumpCount = 3,
@@ -229,27 +230,28 @@ namespace LumenTrail
                     airDashCount = 2,
                     bonusHearts = 1,
                     premium = true, firstRechargeGift = true, pricePoints = 0,
-                    heldPropName = "月兔绒偶", signatureName = "绒兔抱抱",
-                    traitName = "绒兔护心", traitDesc = "绒兔护心：每14秒自动挡下一次伤害（不扣心）；首次招牌「绒月暖绒」10秒内护心冷却缩短为4秒，每次挡伤回复1心，发动时立刻回复1心。",
-                    shopBlurb = "4心 · 绒兔护心 · 首充 6 元档即送"
+                    heldPropName = "溢彩荧辉", signatureName = "折光溢彩",
+                    traitName = "本色取样", traitDesc = "本色取样：二/三段跳每次积1层【本色】；满3层自动为6格内最近普通敌人附加【折光】6秒（期间每次受伤+1，不直接扣血）。首次招牌「本色协奏」10秒内每次空中跳都附加折光（期间每次受伤+2），每满3层刷新冲刺冷却。",
+                    shopBlurb = "4心 · 本色取样 · 首充 6 元档即送"
                 },
 
-                // 18.8元 / 188月相：露汐。四心；专属「潮音回响」冲刺留泡，回身拾取刷新冲刺并补回空中机动。
+                // 18.8元 / 188月相：心月狐（内部 id luxi 保持旧角色/SKU 兼容）。导电音感仪「玉阙玄华」。
+                // 专属「万相分形」：冲刺起点狐影延迟分形雷；首次招牌「照心」让狐影双雷更强。
                 new CharacterDef
                 {
                     id = "luxi",
-                    displayName = "露汐",
-                    title = "潮音歌姬",
-                    description = "轻摇海螺八音盒的潮音歌姬。4心；冲刺留下潮音泡，回身拾取可刷新冲刺并补回空中跳/空冲。极速三段跳、双空冲。",
-                    skin = new Color32(0xFF, 0xE5, 0xD7, 0xFF),
-                    skinShade = new Color32(0xE6, 0xB7, 0xA6, 0xFF),
-                    hair = new Color32(0x45, 0xA8, 0xBE, 0xFF),
-                    hairLight = new Color32(0xAE, 0xEF, 0xE8, 0xFF),
-                    cloak = new Color32(0x9F, 0xE7, 0xDE, 0xFF),
-                    cloakShade = new Color32(0x3E, 0x9A, 0xB2, 0xFF),
-                    pants = new Color32(0x42, 0x6F, 0x9C, 0xFF),
-                    lampGlow = new Color32(0xE9, 0xFF, 0xFB, 0xFF),
-                    accent = new Color32(0xFF, 0xE2, 0xB0, 0xFF),
+                    displayName = "心月狐",
+                    title = "万相岁主",
+                    description = "梦州文明的引导者、岁主心月狐。4心；冲刺原地留下狐影分相，延迟化分形雷击附近普通敌人。极速三段跳、极速冲刺、双空冲。",
+                    skin = new Color32(0xFB, 0xEA, 0xE1, 0xFF),
+                    skinShade = new Color32(0xE6, 0xC2, 0xAE, 0xFF),
+                    hair = new Color32(0xF5, 0xDC, 0xA0, 0xFF),
+                    hairLight = new Color32(0xFF, 0xF8, 0xD7, 0xFF),
+                    cloak = new Color32(0xF7, 0xEF, 0xE3, 0xFF),
+                    cloakShade = new Color32(0xB5, 0x3A, 0x4E, 0xFF),
+                    pants = new Color32(0x2A, 0x1B, 0x25, 0xFF),
+                    lampGlow = new Color32(0xFF, 0xE9, 0xA8, 0xFF),
+                    accent = new Color32(0xE8, 0xBD, 0x68, 0xFF),
                     speedMultiplier = 1.32f,
                     jumpMultiplier = 1.18f,
                     jumpCount = 3,
@@ -258,27 +260,28 @@ namespace LumenTrail
                     airDashCount = 2,
                     bonusHearts = 1,
                     premium = true, pricePoints = 188,
-                    heldPropName = "珍珠海螺八音盒", signatureName = "潮音旋舞",
-                    traitName = "潮音回响", traitDesc = "潮音回响：每次冲刺在原地留下潮音泡（4秒，不伤害敌人）；回身碰到后立刻刷新冲刺冷却，并补回1次已用的空中跳跃/空中冲刺。首次招牌「潮音共鸣」10秒内每次留下双生潮音泡（8秒），可分别拾取回响。",
-                    shopBlurb = "4心 · 潮音回响 · 188 月相"
+                    heldPropName = "玉阙玄华", signatureName = "万相照心",
+                    traitName = "万相分形", traitDesc = "万相分形：每次冲刺起点留下狐影分相，0.55秒后化分形雷，对4.5格内普通敌人各造成1点（不伤首领）。首次招牌「照心」10秒：狐影0.40秒即动，分形雷扩至5.2格/2点，0.7秒后再补一道（每道共2次）。",
+                    shopBlurb = "4心 · 万相分形 · 188 月相"
                 },
 
-                // 18.8元 / 188月相：夜祈。四心；专属「夜星入梦」空中跳跃召眠星，使普通敌人入眠（非伤害）。
+                // 18.8元 / 188月相：清宵（内部 id feiye 保持旧角色/SKU 兼容）。气动迅刀「云琅」。
+                // 专属「护体剑光」：空中跳凝剑光挡伤；首次招牌「天地弦心剑」加层、破光反伤心剑。
                 new CharacterDef
                 {
                     id = "feiye",
-                    displayName = "夜祈",
-                    title = "星愿偶师",
-                    description = "怀抱梦貘星偶的祈愿偶师。4心；二/三段跳召眠星，让附近普通敌人原地入眠而不造成伤害。高跳三段跳、轻盈双空冲。",
-                    skin = new Color32(0xFF, 0xDE, 0xCB, 0xFF),
-                    skinShade = new Color32(0xE0, 0xAF, 0x9C, 0xFF),
-                    hair = new Color32(0x7C, 0x2D, 0x58, 0xFF),
-                    hairLight = new Color32(0xE0, 0x8A, 0xB2, 0xFF),
-                    cloak = new Color32(0xD8, 0x4F, 0x79, 0xFF),
-                    cloakShade = new Color32(0x7B, 0x2E, 0x5A, 0xFF),
-                    pants = new Color32(0x4B, 0x2C, 0x55, 0xFF),
-                    lampGlow = new Color32(0xFF, 0xE4, 0xF0, 0xFF),
-                    accent = new Color32(0xFF, 0xD1, 0x82, 0xFF),
+                    displayName = "清宵",
+                    title = "云隐剑仙",
+                    description = "清冷疏离的玄方剑仙，琴剑双绝，执迅刀「云琅」护佑山河。4心；空中跳凝护体剑光，每层替你完全挡下一次伤害。高跳三段跳、双空冲。",
+                    skin = new Color32(0xFA, 0xED, 0xE7, 0xFF),
+                    skinShade = new Color32(0xD9, 0xBD, 0xBE, 0xFF),
+                    hair = new Color32(0x86, 0xAD, 0xE8, 0xFF),
+                    hairLight = new Color32(0xCD, 0xEB, 0xFF, 0xFF),
+                    cloak = new Color32(0xF3, 0xF9, 0xFF, 0xFF),
+                    cloakShade = new Color32(0x4D, 0x70, 0xBA, 0xFF),
+                    pants = new Color32(0x2B, 0x3F, 0x5C, 0xFF),
+                    lampGlow = new Color32(0xB8, 0xFF, 0xF3, 0xFF),
+                    accent = new Color32(0xC9, 0xEF, 0xFF, 0xFF),
                     speedMultiplier = 1.26f,
                     jumpMultiplier = 1.24f,
                     jumpCount = 3,
@@ -287,9 +290,9 @@ namespace LumenTrail
                     airDashCount = 2,
                     bonusHearts = 1,
                     premium = true, pricePoints = 188,
-                    heldPropName = "梦貘星偶", signatureName = "星愿晚安",
-                    traitName = "夜星入梦", traitDesc = "夜星入梦：二/三段跳召眠星，让6格内最近普通敌人入眠2.2秒（不造成伤害，受击会醒）；首次招牌「星愿夜想」10秒内每次空中跳让最多2名普通敌人入眠约4秒，索敌8格、间隔0.22秒。",
-                    shopBlurb = "4心 · 夜星入梦 · 188 月相"
+                    heldPropName = "云琅", signatureName = "天地弦心剑",
+                    traitName = "护体剑光", traitDesc = "护体剑光：二/三段跳每次凝1道护体剑光（最多3层）；每层可完全挡下一次伤害且不扣心，不绕过必蹲/必滑/坠落等强制判定。首次招牌「天地弦心剑」10秒：立即添3层、上限升5层，每次空中跳另添2层；剑光挡伤破碎时凝出心剑反击最近普通敌人1点。",
+                    shopBlurb = "4心 · 护体剑光 · 188 月相"
                 },
 
                 // 18.8元 / 188月相：霜绯。按用户声明已获授权及公开立绘参考重绘：银白高马尾、红白渐变大刀、绯色长裙。

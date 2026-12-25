@@ -39,6 +39,8 @@ namespace LumenTrail
         bool dead;
         float flash;
         float sleepTimer;
+        float fractureUntil;
+        int fractureBonus;
         int maxHealth;
 
         public int CurrentHealth { get { return Mathf.Max(0, health); } }
@@ -46,6 +48,7 @@ namespace LumenTrail
         /// <summary>夜祈夜星命中后的入眠剩余秒数（不扣血；受击会醒）。</summary>
         public float SleepRemaining { get { return Mathf.Max(0f, sleepTimer); } }
         public bool IsAsleep { get { return sleepTimer > 0f && !dead; } }
+        public bool IsFractured { get { return Time.time < fractureUntil && !dead; } }
 
         Mode mode = Mode.Drift;
         float modeTimer;
@@ -89,6 +92,7 @@ namespace LumenTrail
                 var s = Art.Get("moth_" + f);
                 if (s != null) sr.sprite = s;
             }
+            if (sr != null && flash <= 0f) sr.color = IsFractured ? new Color(1f, 0.88f, 0.59f, 1f) : Color.white;
         }
 
         void FixedUpdate()
@@ -201,6 +205,7 @@ namespace LumenTrail
         {
             if (dead) return;
 
+            if (Time.time < fractureUntil) amount += fractureBonus;
             health -= amount;
             flash = 0.2f;
             sleepTimer = 0f; // 受到伤害会惊醒
@@ -218,10 +223,20 @@ namespace LumenTrail
             if (body != null) body.velocity = Vector2.zero;
         }
 
+        /// <summary>琳奈【折光】：不直接扣血，只让本目标在一段时间内受到的每次伤害增加 bonus。</summary>
+        public void MarkFracture(float seconds, int bonus)
+        {
+            if (dead) return;
+            if (Time.time >= fractureUntil) fractureBonus = 0;
+            fractureUntil = Mathf.Max(fractureUntil, Time.time + seconds);
+            fractureBonus = Mathf.Max(fractureBonus, bonus);
+        }
+
         void Die()
         {
             dead = true;
             sleepTimer = 0f;
+            fractureUntil = 0f; fractureBonus = 0;
 
             var fx = ParticleFx.Instance;
             if (fx != null)
@@ -245,6 +260,7 @@ namespace LumenTrail
             health = maxHealth;
             flash = 0f;
             sleepTimer = 0f;
+            fractureUntil = 0f; fractureBonus = 0;
             mode = Mode.Drift;
             modeTimer = Random.Range(0.5f, 2f);
             cooldownTimer = 0f;

@@ -23,6 +23,7 @@ namespace LumenTrail.EditorTools
             CharacterCatalog.RefreshCache();
             Debug.Log("[PremiumSetup] CharacterDatabase synced: " + db.characters.Length + " characters");
             ArtBaker.BakeAll(false);
+            ArtBaker.ConfigureWuwaReferenceSprites();
             AnimatorBuilder.BuildPremiumOverrides();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

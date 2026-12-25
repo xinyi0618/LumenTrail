@@ -204,19 +204,20 @@ namespace LumenTrail
         float wispPulseTimer;
         float shuangfeiPulseTimer;
         // 付费角色各自独立的常驻特性触发计时/计数（不是数值倍率）。
-        float xingrongWardReadyAt;
-        float yeqiStarReadyAt;
         float shuangfeiButterflyReadyAt;
-        int xingrongWardCount, luxiEchoSpawnCount, luxiEchoPickupCount, yeqiStarCount, shuangfeiButterflyCount;
-        public int XingrongWardCount { get { return xingrongWardCount; } }
-        public int LuxiEchoSpawnCount { get { return luxiEchoSpawnCount; } }
-        public int LuxiEchoPickupCount { get { return luxiEchoPickupCount; } }
-        public int YeqiStarCount { get { return yeqiStarCount; } }
+        int linnaColorStacks, linnaMarkCount, foxShadowSpawnCount, foxShadowBurstCount;
+        int qingxiaoSwordLayers, qingxiaoSwordBlockCount, qingxiaoCounterCount;
+        int shuangfeiButterflyCount;
+        public int LinnaColorStacks { get { return linnaColorStacks; } }
+        public int LinnaMarkCount { get { return linnaMarkCount; } }
+        public int FoxShadowSpawnCount { get { return foxShadowSpawnCount; } }
+        public int FoxShadowBurstCount { get { return foxShadowBurstCount; } }
+        public int QingxiaoSwordLayers { get { return qingxiaoSwordLayers; } }
+        public int QingxiaoSwordMax { get { return ActiveBuffId == "feiye" ? 5 : 3; } }
+        public int QingxiaoSwordBlockCount { get { return qingxiaoSwordBlockCount; } }
+        public int QingxiaoCounterCount { get { return qingxiaoCounterCount; } }
         public int ShuangfeiButterflyCount { get { return shuangfeiButterflyCount; } }
-        // 兼容旧报告字段名，不再表示伤害次数。
-        public int LuxiWaveCount { get { return luxiEchoSpawnCount; } }
-        public int ShuangfeiSlashCount { get { return shuangfeiButterflyCount; } }
-        public int PaidTraitProcCount { get { return xingrongWardCount + luxiEchoPickupCount + yeqiStarCount + shuangfeiButterflyCount; } }
+        public int PaidTraitProcCount { get { return linnaMarkCount + foxShadowBurstCount + qingxiaoSwordBlockCount + shuangfeiButterflyCount; } }
         int wispPulseCount;
         int afterimageBurstCount;
         int cloudStepsCreated;
@@ -360,8 +361,10 @@ namespace LumenTrail
             signatureBuffName = "";
             signatureBuffDesc = "";
             ResetSignatureEffects();
-            xingrongWardReadyAt = 0f; yeqiStarReadyAt = 0f; shuangfeiButterflyReadyAt = 0f;
-            xingrongWardCount = luxiEchoSpawnCount = luxiEchoPickupCount = yeqiStarCount = shuangfeiButterflyCount = 0;
+            shuangfeiButterflyReadyAt = 0f;
+            linnaColorStacks = linnaMarkCount = foxShadowSpawnCount = foxShadowBurstCount = 0;
+            qingxiaoSwordLayers = 0; qingxiaoSwordBlockCount = qingxiaoCounterCount = 0;
+            shuangfeiButterflyCount = 0;
 
             ApplyAnimator(Character);
             RefreshSprite();
@@ -755,7 +758,7 @@ namespace LumenTrail
                 squash = new Vector2(0.85f, 1.18f);
                 if (fx != null) fx.Ring(transform.position);
                 SpawnCloudStepIfBuff();
-                TriggerYeqiStarOnAirJump();
+                TriggerAirJumpTrait();
                 Sound.Play(which == 1 ? "doublejump" : "walljump");
                 return;
             }
@@ -789,7 +792,7 @@ namespace LumenTrail
             dashTimer = dashCooldown;
             body.velocity = new Vector2(FacingSign * dashSpeed, 0f);
             SpawnWindScarIfBuff();
-            SpawnLuxiTideEchoes();
+            SpawnXinyuehuFoxShadow();
 
             if (trail != null) trail.enabled = true;
             if (fx != null) fx.Trail(transform.position, FacingSign);
@@ -980,23 +983,23 @@ namespace LumenTrail
                     signatureBuffDesc = "10秒 灯灵替你挡下一次致命伤：保留1心并释放净焰，击败附近普通敌人";
                     break;
                 case "xingrong":
-                    signatureBuffName = "绒月暖绒";
+                    signatureBuffName = "本色协奏";
                     signatureBuffDuration = 10f;
-                    signatureBuffDesc = "10秒 绒兔护心冷却缩至4秒，每次挡伤回复1心；发动时立刻回复1心";
-                    xingrongWardReadyAt = Time.time;
-                    if (GameManager.Instance != null) GameManager.Instance.RestoreHearts(1);
+                    signatureBuffDesc = "10秒 二/三段跳每次为最近普通敌人附加【折光】6秒（期间每次受伤+2）；每积满3层本色刷新冲刺冷却";
+                    linnaColorStacks = 0;
+                    dashTimer = Mathf.Min(dashTimer, 0.18f);
                     break;
                 case "luxi":
-                    signatureBuffName = "潮音共鸣";
+                    signatureBuffName = "照心";
                     signatureBuffDuration = 10f;
-                    signatureBuffDesc = "10秒 每次冲刺留下双生潮音泡（8秒）；拾取刷新冲刺并各补回1次空中跳/空冲";
+                    signatureBuffDesc = "10秒 进入照心：冲刺狐影0.40秒即分形雷击（5.2格、2点），0.7秒后再补一道；每道持续2.65秒";
                     dashTimer = Mathf.Min(dashTimer, 0.18f);
                     break;
                 case "feiye":
-                    signatureBuffName = "星愿夜想";
+                    signatureBuffName = "心剑归宗";
                     signatureBuffDuration = 10f;
-                    signatureBuffDesc = "10秒 每次空中跳跃召来2枚眠星，令最多2名普通敌人入眠约4秒；索敌8格";
-                    yeqiStarReadyAt = Time.time;
+                    signatureBuffDesc = "10秒 立即凝3道护体剑光，上限升5层；每次空中跳添2层；剑光挡伤时飞剑反击附近普通敌人1点";
+                    qingxiaoSwordLayers = Mathf.Min(5, qingxiaoSwordLayers + 3);
                     break;
                 case "shuangfei":
                     signatureBuffName = "霜华蝶引";
@@ -1143,110 +1146,141 @@ namespace LumenTrail
             if (moth != null) moth.TakeDamage(amount, dir);
         }
 
-        /// <summary>夜祈的眠星：只施加沉睡计时，绝不扣血；受到任意伤害会惊醒。</summary>
-        void SleepNormalTarget(GameObject target, float seconds)
-        {
-            if (target == null) return;
-            var beetle = target.GetComponent<BeetleEnemy>();
-            if (beetle != null) { beetle.Sleep(seconds); return; }
-            var moth = target.GetComponent<MothEnemy>();
-            if (moth != null) moth.Sleep(seconds);
-        }
-
         // ============================================================
         // 付费角色常驻特性（各自独立触发规则，不是移速/跳高数值加点）
         // ============================================================
 
-        /// <summary>星绒「绒兔护心」：每14秒由月兔绒偶替挡一次伤害；招牌「绒月暖绒」期间4秒一轮且挡伤后回1心。</summary>
-        public bool TryAbsorbHitWithRabbit()
+        /// <summary>
+        /// 琳奈「折光取样」：二/三段跳积【本色】；满3层或照心 Buff 中把最近普通敌人标记【折光】。
+        /// 折光只增加该目标后续受到的伤害（mark），不直接造成伤害。
+        /// </summary>
+        void MarkNormalTarget(GameObject target, float seconds, int bonus)
         {
-            if (Character == null || Character.id != "xingrong") return false;
-            if (Time.time < xingrongWardReadyAt) return false;
-            var buff = ActiveBuffId == "xingrong";
-            xingrongWardReadyAt = Time.time + (buff ? 4f : 14f);
-            xingrongWardCount++;
-            var p = transform.position + Vector3.up * 0.35f;
-            if (fx != null) { fx.Ring(p); fx.Sparkle(p + Vector3.up * 0.35f); }
-            BossFx.Spawn("ring", p, new Vector2(0.32f, 0.24f), new Vector2(buff ? 2.3f : 1.65f, buff ? 1.15f : 0.88f), 0.46f,
-                buff ? new Color(1f, 0.62f, 0.78f, 0.92f) : new Color(1f, 0.78f, 0.87f, 0.82f), 0f, 150f, 1f);
-            for (var i = 0; i < 4; i++)
-            {
-                var a = (i * 90f + 35f) * Mathf.Deg2Rad;
-                BossFx.Spawn("sparkle", p + new Vector3(Mathf.Cos(a) * 0.62f, Mathf.Sin(a) * 0.52f + 0.1f, 0f),
-                    new Vector2(0.35f, 0.35f), new Vector2(1.05f, 1.05f), 0.48f, new Color(1f, 0.85f, 0.92f, 0.95f), 0.04f * i, 80f, 1f);
-            }
-            if (buff && GameManager.Instance != null) GameManager.Instance.RestoreHearts(1);
-            return true;
+            if (target == null) return;
+            var beetle = target.GetComponent<BeetleEnemy>();
+            if (beetle != null) beetle.MarkFracture(seconds, bonus);
+            else { var moth = target.GetComponent<MothEnemy>(); if (moth != null) moth.MarkFracture(seconds, bonus); }
+            linnaMarkCount++;
+            var pos = target.transform.position + Vector3.up * 0.35f;
+            if (fx != null) fx.Sparkle(pos);
+            BossFx.Spawn("ring", pos, new Vector2(0.28f, 0.20f), new Vector2(1.15f, 0.66f), 0.42f,
+                new Color(1f, 0.86f, 0.52f, 0.9f), 0f, 120f, 1f);
+            BossFx.Spawn("sparkle", pos + Vector3.up * 0.25f, new Vector2(0.32f, 0.32f), new Vector2(0.95f, 0.95f), 0.48f,
+                new Color(0.48f, 0.92f, 1f, 0.92f), 0.03f, 0f, 1f);
         }
 
-        /// <summary>露汐「潮音回响」：每次冲刺留下海沫音泡（不伤害）；回身碰到可刷新冲刺并补回空中机动。</summary>
-        void SpawnLuxiTideEchoes()
+        void TriggerAirJumpTrait()
+        {
+            if (Character == null) return;
+            if (Character.id == "xingrong") TriggerLinnaAirJump();
+            else if (Character.id == "feiye") AddQingxiaoSwordLight(ActiveBuffId == "feiye" ? 2 : 1);
+        }
+
+        void TriggerLinnaAirJump()
+        {
+            if (Character == null || Character.id != "xingrong") return;
+            var buff = ActiveBuffId == "xingrong";
+            linnaColorStacks = Mathf.Min(3, linnaColorStacks + 1);
+            if (buff)
+            {
+                var target = FindNearestNormalEnemy(6f);
+                if (target != null) MarkNormalTarget(target, 6f, 2);
+                if (linnaColorStacks >= 3)
+                {
+                    linnaColorStacks = 0;
+                    dashTimer = 0f;
+                    if (fx != null) fx.Ring(transform.position + Vector3.up * 0.4f);
+                    BossFx.Spawn("ring", transform.position + Vector3.up * 0.4f, new Vector2(0.5f, 0.35f), new Vector2(2.0f, 1.2f), 0.5f,
+                        new Color(0.55f, 0.94f, 1f, 0.85f), 0f, 90f, 1f);
+                }
+            }
+            else if (linnaColorStacks >= 3)
+            {
+                var target = FindNearestNormalEnemy(6f);
+                if (target != null)
+                {
+                    MarkNormalTarget(target, 6f, 1);
+                    linnaColorStacks = 0;
+                }
+            }
+        }
+
+        /// <summary>心月狐「万相分形」：冲刺起点留下狐影分相，延迟化为金色分形雷；照心时双雷。</summary>
+        void SpawnXinyuehuFoxShadow()
         {
             if (Character == null || Character.id != "luxi") return;
             var buff = ActiveBuffId == "luxi";
-            var count = buff ? 2 : 1;
-            var center = (Vector2)transform.position + Vector2.up * 0.42f;
-            for (var i = 0; i < count; i++)
-            {
-                var xOff = count == 1 ? 0f : (i == 0 ? -0.62f : 0.62f);
-                TideEcho.Create(this, center + new Vector2(xOff, 0f), buff ? 8f : 4f, buff);
-                luxiEchoSpawnCount++;
-            }
-            if (fx != null) fx.Ring(center);
-            BossFx.Spawn("ring", center, new Vector2(0.30f, 0.22f), new Vector2(buff ? 1.5f : 1.05f, buff ? 0.88f : 0.68f), 0.38f,
-                buff ? new Color(0.82f, 1f, 0.98f, 0.9f) : new Color(0.36f, 0.91f, 1f, 0.82f), 0f, 140f, 1f);
+            var pos = (Vector2)transform.position + Vector2.up * 0.42f;
+            FoxShadow.Create(this, pos, buff);
+            foxShadowSpawnCount++;
+            BossFx.Spawn("ring", pos, new Vector2(0.32f, 0.24f), new Vector2(buff ? 1.55f : 1.1f, buff ? 0.85f : 0.6f), 0.38f,
+                buff ? new Color(1f, 0.86f, 0.45f, 0.9f) : new Color(0.84f, 0.62f, 1f, 0.82f), 0f, 150f, 1f);
         }
 
-        /// <summary>露汐回身拾取潮音泡：只补充冲刺/跳跃资源，不对敌人造成伤害。</summary>
-        public void OnLuxiTideEchoPicked(bool buffEcho)
+        /// <summary>由 FoxShadow 到时调用：万相分形雷落点只伤普通敌人，不伤首领；第二道由照心追加。</summary>
+        public void ApplyFoxShadowBurst(Vector3 pos, float radius, int damage, bool buffEcho)
         {
             if (Character == null || Character.id != "luxi") return;
-            luxiEchoPickupCount++;
-            dashTimer = 0f;
-            jumpsUsed = Mathf.Max(0, jumpsUsed - 1);
-            airDashUsed = Mathf.Max(0, airDashUsed - 1);
-            if (fx != null)
+            if (GameManager.Instance == null || GameManager.Instance.IsGameOver) return;
+            foxShadowBurstCount++;
+            BuffAreaDamage(pos, radius, damage);
+            BossFx.Spawn("ring", pos, new Vector2(0.40f, 0.24f), new Vector2(radius * 0.50f, radius * 0.30f), 0.44f,
+                new Color(1f, 0.80f, 0.34f, 0.92f), 0f, 155f, 1f);
+            BossFx.Spawn("ring", pos + Vector3.up * 0.16f, new Vector2(0.27f, 0.18f), new Vector2(radius * 0.35f, radius * 0.20f), 0.48f,
+                new Color(0.76f, 0.55f, 1f, 0.86f), 0.04f, -180f, 1f);
+            for (var i = 0; i < 5; i++)
             {
-                fx.Ring(transform.position + Vector3.up * 0.35f);
-                fx.Trail(transform.position, FacingSign);
+                var a = (i * 72f + 24f) * Mathf.Deg2Rad;
+                BossFx.Spawn("sparkle", pos + new Vector3(Mathf.Cos(a) * radius * 0.40f, Mathf.Sin(a) * radius * 0.28f, 0f),
+                    new Vector2(0.36f, 0.36f), new Vector2(0.08f, 0.08f), 0.42f,
+                    i % 2 == 0 ? new Color(1f, 0.84f, 0.42f, 0.95f) : new Color(0.95f, 0.55f, 0.92f, 0.92f), 0.03f * i, 0f, 1f);
             }
-            Sound.Play("doublejump");
-            if (GameManager.Instance != null)
-                GameManager.Instance.Toast(buffEcho
-                    ? "潮音共鸣：返回冲刺点已刷新，并补回1次空中跳/空冲"
-                    : "潮音回响：冲刺冷却已刷新，并补回1次空中跳/空冲");
+            if (fx != null) fx.Ring(pos);
         }
 
-        /// <summary>夜祈「夜星入梦」：二/三段跳召眠星，让普通敌人原地睡着（不扣血）；招牌夜想可同时眠2人。</summary>
-        void TriggerYeqiStarOnAirJump()
+        /// <summary>清宵「护体剑光」：每次二/三段跳凝聚剑光；心剑归宗时每次添2层、上限5，且破光反击。</summary>
+        void AddQingxiaoSwordLight(int amount)
         {
-            if (Character == null || Character.id != "feiye" || Time.time < yeqiStarReadyAt) return;
-            var buff = ActiveBuffId == "feiye";
-            var shots = buff ? 2 : 1;
-            var range = buff ? 8f : 6f;
-            var sleepSeconds = buff ? 4f : 2.2f;
-            yeqiStarReadyAt = Time.time + (buff ? 0.22f : 0.35f);
-            var excluded = new HashSet<GameObject>();
-            for (var i = 0; i < shots; i++)
+            if (Character == null || Character.id != "feiye") return;
+            var max = ActiveBuffId == "feiye" ? 5 : 3;
+            var before = qingxiaoSwordLayers;
+            qingxiaoSwordLayers = Mathf.Min(max, qingxiaoSwordLayers + Mathf.Max(1, amount));
+            if (qingxiaoSwordLayers <= before) return;
+            var pos = transform.position + Vector3.up * 0.45f;
+            if (fx != null) fx.Sparkle(pos);
+            BossFx.Spawn("sparkle", pos, new Vector2(0.34f, 0.34f), new Vector2(1.0f, 1.0f), 0.44f,
+                new Color(0.70f, 0.97f, 1f, 0.92f), 0f, 45f, 1f);
+            BossFx.Spawn("ring", pos, new Vector2(0.30f, 0.22f), new Vector2(0.95f, 0.58f), 0.38f,
+                new Color(0.80f, 1f, 0.99f, 0.84f), 0f, 135f, 1f);
+        }
+
+        /// <summary>清宵心剑护体：消耗1道剑光完全挡伤不扣心；心剑归宗期间破光会飞剑反击最近普通敌人1点。</summary>
+        public bool TryAbsorbPaidHit()
+        {
+            if (Character == null || Character.id != "feiye") return false;
+            if (qingxiaoSwordLayers <= 0) return false;
+            qingxiaoSwordLayers--;
+            qingxiaoSwordBlockCount++;
+            var p = transform.position + Vector3.up * 0.35f;
+            if (fx != null) { fx.Ring(p); fx.Sparkle(p + Vector3.up * 0.35f); }
+            BossFx.Spawn("ring", p, new Vector2(0.32f, 0.24f), new Vector2(1.75f, 0.98f), 0.46f,
+                new Color(0.72f, 0.97f, 1f, 0.9f), 0f, 145f, 1f);
+            BossFx.Spawn("sparkle", p + Vector3.up * 0.2f, new Vector2(0.34f, 0.34f), new Vector2(1.2f, 1.2f), 0.46f,
+                new Color(0.9f, 1f, 1f, 0.95f), 0.02f, 20f, 1f);
+            if (ActiveBuffId == "feiye")
             {
-                var target = FindNearestNormalEnemy(range, excluded);
-                if (target == null) break;
-                excluded.Add(target);
-                SleepNormalTarget(target, sleepSeconds);
-                yeqiStarCount++;
-                var pos = target.transform.position + Vector3.up * 0.34f;
-                var delay = i * 0.07f;
-                if (fx != null) fx.Sparkle(pos);
-                BossFx.Spawn("sparkle", pos, new Vector2(0.44f, 0.44f), new Vector2(1.55f, 1.55f), 0.55f,
-                    new Color(1f, 0.86f, 0.52f, 0.96f), delay, 120f, 1f);
-                BossFx.Spawn("ring", pos, new Vector2(0.24f, 0.18f), new Vector2(1.15f, 0.68f), 0.46f,
-                    new Color(0.80f, 0.67f, 1f, 0.84f), delay, 170f, 1f);
-                BossFx.Spawn("particle", pos + Vector3.down * 0.22f, new Vector2(0.32f, 0.32f), new Vector2(0.05f, 0.05f), 0.46f,
-                    new Color(1f, 0.95f, 0.80f, 0.92f), delay + 0.04f, 0f, 1f);
-                // 月牙 Zzz 睡符从受术目标上方飘起，强调这是入眠而非伤害。
-                BossFx.Spawn("sparkle", pos + Vector3.up * 0.65f, new Vector2(0.22f, 0.32f), new Vector2(0.70f, 1.05f), 0.72f,
-                    new Color(0.72f, 0.64f, 1f, 0.88f), 0.16f + delay, -18f, 1f);
+                qingxiaoCounterCount++;
+                var target = FindNearestNormalEnemy(7f);
+                if (target != null)
+                {
+                    var dir = target.transform.position.x >= transform.position.x ? 1 : -1;
+                    var tp = target.transform.position + Vector3.up * 0.25f;
+                    BossFx.Spawn("sparkle", tp, new Vector2(0.36f, 0.36f), new Vector2(1.25f, 1.25f), 0.42f,
+                        new Color(0.68f, 0.96f, 1f, 0.95f), 0.02f, 120f, 1f);
+                    DamageNormalTarget(target, 1, dir);
+                }
             }
+            return true;
         }
 
         bool SendShuangfeiFrostButterflies(int count, float range)

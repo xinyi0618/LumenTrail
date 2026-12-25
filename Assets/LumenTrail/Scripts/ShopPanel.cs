@@ -25,7 +25,7 @@ namespace LumenTrail
         static readonly RechargeInfo[] Recharges =
         {
             new RechargeInfo { id="recharge_6", price="¥6.00", title="月相小袋", basePoints=60, bonusPoints=0, featured=true,
-                gift="首次充值此档 · 赠永久角色「星绒」" },
+                gift="首次充值此档 · 赠永久角色「琳奈」" },
             new RechargeInfo { id="recharge_188", price="¥18.80", title="月相锦囊", basePoints=188, bonusPoints=0,
                 gift="刚好为一位月相角色购买 188 月相" },
             new RechargeInfo { id="recharge_30", price="¥30.00", title="月相宝瓶", basePoints=300, bonusPoints=30,
@@ -255,7 +255,7 @@ namespace LumenTrail
             }
             var sep = Label(side, "SideTipTitle", "月相小知识", 19, Gold, 22f, 308f, 184f, 28f, TextAnchor.MiddleLeft, FontStyle.Bold);
             var tip = Label(side, "SideTip",
-                "月相是月亮碎下的柔光，也是小铺里的货币。\n\n· 1 元 = 10 月相\n· 首充 6 元档赠永久角色「星绒」\n· 露汐/夜祈/霜绯各 188 月相\n· 小物只影响外观/续航，不绕过关卡规则",
+                "月相是月亮碎下的柔光，也是小铺里的货币。\n\n· 1 元 = 10 月相\n· 首充 6 元档赠永久角色「琳奈」\n· 心月狐/清宵/霜绯各 188 月相\n· 小物只影响外观/续航，不绕过关卡规则",
                 15, TextDim, 20f, 344f, 184f, 300f);
             tip.lineSpacing = 1.25f;
             serviceText = Label(side, "Service", "支付服务：正在连接…", 15, new Color(0.72f, 0.78f, 0.95f), 20f, 686f, 190f, 92f);
@@ -310,7 +310,7 @@ namespace LumenTrail
             Border(hero, new Color(1f, 0.82f, 0.58f, 0.5f));
             MoonIcon(hero, "BannerMoon", 32f, 18f, 76f);
             Label(hero, "BannerTitle", "月相充值 · 首充赠礼", 31, new Color(1f, 0.91f, 0.74f), 120f, 16f, 700f, 40f, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(hero, "BannerDesc", "首次完成 6 元档：60 月相 + 永久角色「星绒」（绒月偶师）。月相可用于角色橱窗与小物杂货。", 19,
+            Label(hero, "BannerDesc", "首次完成 6 元档：60 月相 + 永久角色「琳奈」（折光溢彩）。月相可用于角色橱窗与小物杂货。", 19,
                 new Color(0.84f, 0.82f, 1f), 122f, 61f, 1400f, 32f);
 
             const float cw = 372f, gap = 28f, top = 138f, ch = 464f;
@@ -342,7 +342,7 @@ namespace LumenTrail
                 if (p.featured && ShopAccount.First6Claimed)
                     gift = "首充赠礼已领取 · 本档仍可继续购买月相";
                 else if (p.featured)
-                    gift = "首充赠礼：永久「星绒」（另含 60 月相）";
+                    gift = "首充赠礼：永久「琳奈」（另含 60 月相）";
                 var gt = Label(card, "Gift", gift, 16, p.featured ? new Color(1f, 0.84f, 0.65f) : TextDim, 22f, 260f, cw - 44f, 66f);
                 gt.lineSpacing = 1.15f;
                 if (p.bonusPoints > 0)
@@ -361,7 +361,7 @@ namespace LumenTrail
             MoonIcon(info, "InfoMoon", 24f, 18f, 26f);
             Label(info, "InfoTitle", "月相说明", 22, Gold, 60f, 14f, 240f, 30f, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(info, "InfoBody",
-                "· 月相充值在 LumenTrailPayServer 创建订单，支付宝沙箱付款成功后由服务端核验并原子入账；本游戏端不保存商户私钥。\n· 首充「星绒」只送一次；三位 188 月相角色为露汐（潮音歌姬）、夜祈（星愿偶师）与霜绯（雪巫剑姬），全账号永久拥有。\n· 小物：复活卡×10 = 60 月相；星屑旅伴 = 48 月相；称号 = 28 / 38 月相。所有装饰、复活卡均不替代关卡必蹲/必滑机关规则。",
+                "· 月相充值在 LumenTrailPayServer 创建订单，支付宝沙箱付款成功后由服务端核验并原子入账；本游戏端不保存商户私钥。\n· 首充「琳奈」只送一次；三位 188 月相角色为心月狐（万相岁主）、清宵（云隐剑仙）与霜绯（雪巫剑姬），全账号永久拥有。\n· 小物：复活卡×10 = 60 月相；星屑旅伴 = 48 月相；称号 = 28 / 38 月相。所有装饰、复活卡均不替代关卡必蹲/必滑机关规则。",
                 15, TextDim, 24f, 50f, 1515f, 88f);
         }
 
@@ -446,7 +446,7 @@ namespace LumenTrail
                 else if (i == 0)
                 {
                     MakeButton(card, "GoFirst", "去 6 元首充获得", 21, new Color(1f, 0.73f, 0.42f), new Color(0.18f, 0.09f, 0.08f),
-                        22f, 596f, 340f, 54f, () => { tab = 0; pendingMockOrder = ""; BuildTab(); UpdateTabColors(); Notice("选择 6 元档完成首充，即可把星绒抱回家。"); });
+                        22f, 596f, 340f, 54f, () => { tab = 0; pendingMockOrder = ""; BuildTab(); UpdateTabColors(); Notice("选择 6 元档完成首充，即可把琳奈带回家。"); });
                 }
                 else
                 {
@@ -454,7 +454,7 @@ namespace LumenTrail
                         22f, 596f, 340f, 54f, () => BuyAsync("char_" + bid).Forget());
                     DecorateMoonButton(buyCharBtn, 32);
                 }
-                var tag = Label(card, "TagHint", owned ? "全账号永久角色 · 可随时切换" : (i == 0 ? "星绒：比常驻四位更慷慨的全能小偶师" : "比常驻与首充角色更强的月相限定"),
+                var tag = Label(card, "TagHint", owned ? "全账号永久角色 · 可随时切换" : (i == 0 ? "琳奈：首充即得的衍射佩枪少女" : "比常驻与首充角色更强的月相限定"),
                     14, new Color(0.65f, 0.67f, 0.82f), 22f, 666f, 340f, 24f, TextAnchor.MiddleLeft);
             }
         }
@@ -635,7 +635,7 @@ namespace LumenTrail
             {
                 ShopAccount.ApplyWallet(q.wallet); wallet = q.wallet;
                 RefreshHeader();
-                var gift = q.firstGift ? "；首充赠礼「星绒」已送达角色橱窗" : "";
+                var gift = q.firstGift ? "；首充赠礼「琳奈」已送达角色橱窗" : "";
                 Notice("月相到账 +" + q.totalPoints + "（订单 " + q.orderId + "）" + gift);
             }
             else Notice("订单已付款，但月相钱包同步失败，请重新打开商城。");

@@ -29,6 +29,8 @@ namespace LumenTrail
         float flash;
         float stun;
         float sleepTimer;
+        float fractureUntil;
+        int fractureBonus;
         float turnCooldown;
         int maxHealth;
 
@@ -37,6 +39,7 @@ namespace LumenTrail
         /// <summary>夜祈夜星命中后的入眠剩余秒数（不扣血；受击会醒）。</summary>
         public float SleepRemaining { get { return Mathf.Max(0f, sleepTimer); } }
         public bool IsAsleep { get { return sleepTimer > 0f && !dead; } }
+        public bool IsFractured { get { return Time.time < fractureUntil && !dead; } }
 
         void Awake()
         {
@@ -73,6 +76,7 @@ namespace LumenTrail
                 var s = Art.Get("beetle_" + f);
                 if (s != null) sr.sprite = s;
             }
+            if (sr != null && flash <= 0f) sr.color = IsFractured ? new Color(1f, 0.88f, 0.59f, 1f) : Color.white;
             if (sr != null) sr.flipX = !right;
         }
 
@@ -200,6 +204,7 @@ namespace LumenTrail
         {
             if (dead) return;
 
+            if (Time.time < fractureUntil) amount += fractureBonus;
             health -= amount;
             flash = 0.2f;
             stun = 0.22f;
@@ -219,10 +224,20 @@ namespace LumenTrail
             if (body != null) body.velocity = new Vector2(0f, body.velocity.y);
         }
 
+        /// <summary>琳奈【折光】：不直接扣血，只让本目标在一段时间内受到的每次伤害增加 bonus。</summary>
+        public void MarkFracture(float seconds, int bonus)
+        {
+            if (dead) return;
+            if (Time.time >= fractureUntil) fractureBonus = 0;
+            fractureUntil = Mathf.Max(fractureUntil, Time.time + seconds);
+            fractureBonus = Mathf.Max(fractureBonus, bonus);
+        }
+
         void Die()
         {
             dead = true;
             sleepTimer = 0f;
+            fractureUntil = 0f; fractureBonus = 0;
             if (body != null) { body.velocity = Vector2.zero; body.simulated = false; }
 
             var fx = ParticleFx.Instance;
@@ -248,6 +263,7 @@ namespace LumenTrail
             flash = 0f;
             stun = 0f;
             sleepTimer = 0f;
+            fractureUntil = 0f; fractureBonus = 0;
             turnCooldown = 0f;
             right = startRight;
             t = 0f;

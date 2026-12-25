@@ -523,15 +523,14 @@ namespace LumenTrail
         {
             if (IsInvulnerable || IsGameOver || RevivePromptOpen) return;
 
-            // 星绒「绒兔护心」：独立于免费角色与复活卡，由绒兔挡下一击（不扣心）。
-            if (hero != null && hero.TryAbsorbHitWithRabbit())
+            // 清宵「护体剑光」：每层凝成的剑光替挡一次伤害（不扣心）；心剑归宗期间破光还会飞剑反击。
+            if (hero != null && hero.TryAbsorbPaidHit())
             {
                 invulnUntil = Time.time + invulnTime;
                 Sound.Play("checkpoint");
-                var bunnyBuff = hero.HasSignatureBuff;
-                Toast(bunnyBuff
-                    ? "绒月暖绒：绒兔挡下这一击并回复1心（护心冷却 4 秒）"
-                    : "绒兔护心：绒偶替你挡下这一击，不扣心（下次就绪 14 秒）");
+                Toast(hero.HasSignatureBuff
+                    ? "心剑归宗：护体剑光挡下此击，破光心剑反击附近敌人"
+                    : "护体剑光：一道剑光替你挡下此击，不扣心");
                 BroadcastSharedHearts();
                 return;
             }

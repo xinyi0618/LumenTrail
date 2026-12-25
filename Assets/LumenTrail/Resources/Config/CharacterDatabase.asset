@@ -198,36 +198,36 @@ MonoBehaviour:
     traitDesc: 
     shopBlurb: 
   - id: xingrong
-    displayName: "\u661F\u7ED2"
-    title: "\u7ED2\u6708\u5076\u5E08"
-    description: "\u62B1\u7740\u6708\u5154\u7ED2\u5076\u7684\u5B88\u62A4\u5076\u5E08\u30024\u5FC3\uFF1B\u7ED2\u5154\u6BCF14\u79D2\u66FF\u4F60\u6321\u4E00\u6B21\u4F24\uFF0C\u62DB\u724C\u671F\u95F4\u6321\u4F24\u8FD8\u56DE1\u5FC3\u3002\u4E09\u6BB5\u8DF3\u3001\u7A7A\u4E2D\u53CC\u51B2\u523A\u3002"
+    displayName: "\u7433\u5948"
+    title: "\u6298\u5149\u6EA2\u5F69"
+    description: "\u661F\u70AC\u5B66\u9662\u9884\u79D1\u751F\uFF0C\u9A70\u9A8B\u8857\u5934\u7684\u884D\u5C04\u4F69\u67AA\u5C11\u5973\u30024\u5FC3\uFF1B\u4E8C/\u4E09\u6BB5\u8DF3\u79EF\u3010\u672C\u8272\u3011\uFF0C\u6EE13\u5C42\u4E3A\u9644\u8FD1\u654C\u4EBA\u9644\u52A0\u3010\u6298\u5149\u3011\uFF08\u6BCF\u6B21\u53D7\u4F24+1\uFF09\u3002\u4E09\u6BB5\u8DF3\u3001\u7A7A\u4E2D\u53CC\u51B2\u523A\u3002"
     skin:
       serializedVersion: 2
-      rgba: 4291814399
+      rgba: 4292075513
     skinShade:
       serializedVersion: 2
-      rgba: 4288985832
+      rgba: 4289245917
     hair:
       serializedVersion: 2
-      rgba: 4292382664
+      rgba: 4290497253
     hairLight:
       serializedVersion: 2
-      rgba: 4294167541
+      rgba: 4293456895
     cloak:
       serializedVersion: 2
-      rgba: 4292724982
+      rgba: 4292336727
     cloakShade:
       serializedVersion: 2
-      rgba: 4291860664
+      rgba: 4288646692
     pants:
       serializedVersion: 2
-      rgba: 4288568686
+      rgba: 4281541675
     lampGlow:
       serializedVersion: 2
-      rgba: 4294960887
+      rgba: 4294442936
     accent:
       serializedVersion: 2
-      rgba: 4288604159
+      rgba: 4291332863
     speedMultiplier: 1.2
     jumpMultiplier: 1.16
     dashMultiplier: 1.32
@@ -238,42 +238,42 @@ MonoBehaviour:
     premium: 1
     firstRechargeGift: 1
     pricePoints: 0
-    heldPropName: "\u6708\u5154\u7ED2\u5076"
-    signatureName: "\u7ED2\u5154\u62B1\u62B1"
-    traitName: "\u7ED2\u5154\u62A4\u5FC3"
-    traitDesc: "\u7ED2\u5154\u62A4\u5FC3\uFF1A\u6BCF14\u79D2\u81EA\u52A8\u6321\u4E0B\u4E00\u6B21\u4F24\u5BB3\uFF08\u4E0D\u6263\u5FC3\uFF09\uFF1B\u9996\u6B21\u62DB\u724C\u300C\u7ED2\u6708\u6696\u7ED2\u300D10\u79D2\u5185\u62A4\u5FC3\u51B7\u5374\u7F29\u77ED\u4E3A4\u79D2\uFF0C\u6BCF\u6B21\u6321\u4F24\u56DE\u590D1\u5FC3\uFF0C\u53D1\u52A8\u65F6\u7ACB\u523B\u56DE\u590D1\u5FC3\u3002"
-    shopBlurb: "4\u5FC3 \xB7 \u7ED2\u5154\u62A4\u5FC3 \xB7 \u9996\u5145 6 \u5143\u6863\u5373\u9001"
+    heldPropName: "\u6EA2\u5F69\u8367\u8F89"
+    signatureName: "\u6298\u5149\u6EA2\u5F69"
+    traitName: "\u672C\u8272\u53D6\u6837"
+    traitDesc: "\u672C\u8272\u53D6\u6837\uFF1A\u4E8C/\u4E09\u6BB5\u8DF3\u6BCF\u6B21\u79EF1\u5C42\u3010\u672C\u8272\u3011\uFF1B\u6EE13\u5C42\u81EA\u52A8\u4E3A6\u683C\u5185\u6700\u8FD1\u666E\u901A\u654C\u4EBA\u9644\u52A0\u3010\u6298\u5149\u30116\u79D2\uFF08\u671F\u95F4\u6BCF\u6B21\u53D7\u4F24+1\uFF0C\u4E0D\u76F4\u63A5\u6263\u8840\uFF09\u3002\u9996\u6B21\u62DB\u724C\u300C\u672C\u8272\u534F\u594F\u300D10\u79D2\u5185\u6BCF\u6B21\u7A7A\u4E2D\u8DF3\u90FD\u9644\u52A0\u6298\u5149\uFF08\u671F\u95F4\u6BCF\u6B21\u53D7\u4F24+2\uFF09\uFF0C\u6BCF\u6EE13\u5C42\u5237\u65B0\u51B2\u523A\u51B7\u5374\u3002"
+    shopBlurb: "4\u5FC3 \xB7 \u672C\u8272\u53D6\u6837 \xB7 \u9996\u5145 6 \u5143\u6863\u5373\u9001"
   - id: luxi
-    displayName: "\u9732\u6C50"
-    title: "\u6F6E\u97F3\u6B4C\u59EC"
-    description: "\u8F7B\u6447\u6D77\u87BA\u516B\u97F3\u76D2\u7684\u6F6E\u97F3\u6B4C\u59EC\u30024\u5FC3\uFF1B\u51B2\u523A\u7559\u4E0B\u6F6E\u97F3\u6CE1\uFF0C\u56DE\u8EAB\u62FE\u53D6\u53EF\u5237\u65B0\u51B2\u523A\u5E76\u8865\u56DE\u7A7A\u4E2D\u8DF3/\u7A7A\u51B2\u3002\u6781\u901F\u4E09\u6BB5\u8DF3\u3001\u53CC\u7A7A\u51B2\u3002"
+    displayName: "\u5FC3\u6708\u72D0"
+    title: "\u4E07\u76F8\u5C81\u4E3B"
+    description: "\u68A6\u5DDE\u6587\u660E\u7684\u5F15\u5BFC\u8005\u3001\u5C81\u4E3B\u5FC3\u6708\u72D0\u30024\u5FC3\uFF1B\u51B2\u523A\u539F\u5730\u7559\u4E0B\u72D0\u5F71\u5206\u76F8\uFF0C\u5EF6\u8FDF\u5316\u5206\u5F62\u96F7\u51FB\u9644\u8FD1\u666E\u901A\u654C\u4EBA\u3002\u6781\u901F\u4E09\u6BB5\u8DF3\u3001\u6781\u901F\u51B2\u523A\u3001\u53CC\u7A7A\u51B2\u3002"
     skin:
       serializedVersion: 2
-      rgba: 4292339199
+      rgba: 4292995835
     skinShade:
       serializedVersion: 2
-      rgba: 4289116134
+      rgba: 4289643238
     hair:
       serializedVersion: 2
-      rgba: 4290684997
+      rgba: 4288732405
     hairLight:
       serializedVersion: 2
-      rgba: 4293455790
+      rgba: 4292344063
     cloak:
       serializedVersion: 2
-      rgba: 4292798367
+      rgba: 4293128183
     cloakShade:
       serializedVersion: 2
-      rgba: 4289894974
+      rgba: 4283316917
     pants:
       serializedVersion: 2
-      rgba: 4288442178
+      rgba: 4280621866
     lampGlow:
       serializedVersion: 2
-      rgba: 4294705129
+      rgba: 4289260031
     accent:
       serializedVersion: 2
-      rgba: 4289782527
+      rgba: 4285054440
     speedMultiplier: 1.32
     jumpMultiplier: 1.18
     dashMultiplier: 1.36
@@ -284,42 +284,42 @@ MonoBehaviour:
     premium: 1
     firstRechargeGift: 0
     pricePoints: 188
-    heldPropName: "\u73CD\u73E0\u6D77\u87BA\u516B\u97F3\u76D2"
-    signatureName: "\u6F6E\u97F3\u65CB\u821E"
-    traitName: "\u6F6E\u97F3\u56DE\u54CD"
-    traitDesc: "\u6F6E\u97F3\u56DE\u54CD\uFF1A\u6BCF\u6B21\u51B2\u523A\u5728\u539F\u5730\u7559\u4E0B\u6F6E\u97F3\u6CE1\uFF084\u79D2\uFF0C\u4E0D\u4F24\u5BB3\u654C\u4EBA\uFF09\uFF1B\u56DE\u8EAB\u78B0\u5230\u540E\u7ACB\u523B\u5237\u65B0\u51B2\u523A\u51B7\u5374\uFF0C\u5E76\u8865\u56DE1\u6B21\u5DF2\u7528\u7684\u7A7A\u4E2D\u8DF3\u8DC3/\u7A7A\u4E2D\u51B2\u523A\u3002\u9996\u6B21\u62DB\u724C\u300C\u6F6E\u97F3\u5171\u9E23\u300D10\u79D2\u5185\u6BCF\u6B21\u7559\u4E0B\u53CC\u751F\u6F6E\u97F3\u6CE1\uFF088\u79D2\uFF09\uFF0C\u53EF\u5206\u522B\u62FE\u53D6\u56DE\u54CD\u3002"
-    shopBlurb: "4\u5FC3 \xB7 \u6F6E\u97F3\u56DE\u54CD \xB7 188 \u6708\u76F8"
+    heldPropName: "\u7389\u9619\u7384\u534E"
+    signatureName: "\u4E07\u76F8\u7167\u5FC3"
+    traitName: "\u4E07\u76F8\u5206\u5F62"
+    traitDesc: "\u4E07\u76F8\u5206\u5F62\uFF1A\u6BCF\u6B21\u51B2\u523A\u8D77\u70B9\u7559\u4E0B\u72D0\u5F71\u5206\u76F8\uFF0C0.55\u79D2\u540E\u5316\u5206\u5F62\u96F7\uFF0C\u5BF94.5\u683C\u5185\u666E\u901A\u654C\u4EBA\u5404\u9020\u62101\u70B9\uFF08\u4E0D\u4F24\u9996\u9886\uFF09\u3002\u9996\u6B21\u62DB\u724C\u300C\u7167\u5FC3\u300D10\u79D2\uFF1A\u72D0\u5F710.40\u79D2\u5373\u52A8\uFF0C\u5206\u5F62\u96F7\u6269\u81F35.2\u683C/2\u70B9\uFF0C0.7\u79D2\u540E\u518D\u8865\u4E00\u9053\uFF08\u6BCF\u9053\u51712\u6B21\uFF09\u3002"
+    shopBlurb: "4\u5FC3 \xB7 \u4E07\u76F8\u5206\u5F62 \xB7 188 \u6708\u76F8"
   - id: feiye
-    displayName: "\u591C\u7948"
-    title: "\u661F\u613F\u5076\u5E08"
-    description: "\u6000\u62B1\u68A6\u8C98\u661F\u5076\u7684\u7948\u613F\u5076\u5E08\u30024\u5FC3\uFF1B\u4E8C/\u4E09\u6BB5\u8DF3\u53EC\u7720\u661F\uFF0C\u8BA9\u9644\u8FD1\u666E\u901A\u654C\u4EBA\u539F\u5730\u5165\u7720\u800C\u4E0D\u9020\u6210\u4F24\u5BB3\u3002\u9AD8\u8DF3\u4E09\u6BB5\u8DF3\u3001\u8F7B\u76C8\u53CC\u7A7A\u51B2\u3002"
+    displayName: "\u6E05\u5BB5"
+    title: "\u4E91\u9690\u5251\u4ED9"
+    description: "\u6E05\u51B7\u758F\u79BB\u7684\u7384\u65B9\u5251\u4ED9\uFF0C\u7434\u5251\u53CC\u7EDD\uFF0C\u6267\u8FC5\u5200\u300C\u4E91\u7405\u300D\u62A4\u4F51\u5C71\u6CB3\u30024\u5FC3\uFF1B\u7A7A\u4E2D\u8DF3\u51DD\u62A4\u4F53\u5251\u5149\uFF0C\u6BCF\u5C42\u66FF\u4F60\u5B8C\u5168\u6321\u4E0B\u4E00\u6B21\u4F24\u5BB3\u3002\u9AD8\u8DF3\u4E09\u6BB5\u8DF3\u3001\u53CC\u7A7A\u51B2\u3002"
     skin:
       serializedVersion: 2
-      rgba: 4291550975
+      rgba: 4293389818
     skinShade:
       serializedVersion: 2
-      rgba: 4288458720
+      rgba: 4290690521
     hair:
       serializedVersion: 2
-      rgba: 4283968892
+      rgba: 4293438854
     hairLight:
       serializedVersion: 2
-      rgba: 4289891040
+      rgba: 4294962125
     cloak:
       serializedVersion: 2
-      rgba: 4286140376
+      rgba: 4294965747
     cloakShade:
       serializedVersion: 2
-      rgba: 4284100219
+      rgba: 4290408525
     pants:
       serializedVersion: 2
-      rgba: 4283771979
+      rgba: 4284235563
     lampGlow:
       serializedVersion: 2
-      rgba: 4293977343
+      rgba: 4294180792
     accent:
       serializedVersion: 2
-      rgba: 4286763519
+      rgba: 4294963145
     speedMultiplier: 1.26
     jumpMultiplier: 1.24
     dashMultiplier: 1.34
@@ -330,11 +330,11 @@ MonoBehaviour:
     premium: 1
     firstRechargeGift: 0
     pricePoints: 188
-    heldPropName: "\u68A6\u8C98\u661F\u5076"
-    signatureName: "\u661F\u613F\u665A\u5B89"
-    traitName: "\u591C\u661F\u5165\u68A6"
-    traitDesc: "\u591C\u661F\u5165\u68A6\uFF1A\u4E8C/\u4E09\u6BB5\u8DF3\u53EC\u7720\u661F\uFF0C\u8BA96\u683C\u5185\u6700\u8FD1\u666E\u901A\u654C\u4EBA\u5165\u77202.2\u79D2\uFF08\u4E0D\u9020\u6210\u4F24\u5BB3\uFF0C\u53D7\u51FB\u4F1A\u9192\uFF09\uFF1B\u9996\u6B21\u62DB\u724C\u300C\u661F\u613F\u591C\u60F3\u300D10\u79D2\u5185\u6BCF\u6B21\u7A7A\u4E2D\u8DF3\u8BA9\u6700\u591A2\u540D\u666E\u901A\u654C\u4EBA\u5165\u7720\u7EA64\u79D2\uFF0C\u7D22\u654C8\u683C\u3001\u95F4\u96940.22\u79D2\u3002"
-    shopBlurb: "4\u5FC3 \xB7 \u591C\u661F\u5165\u68A6 \xB7 188 \u6708\u76F8"
+    heldPropName: "\u4E91\u7405"
+    signatureName: "\u5929\u5730\u5F26\u5FC3\u5251"
+    traitName: "\u62A4\u4F53\u5251\u5149"
+    traitDesc: "\u62A4\u4F53\u5251\u5149\uFF1A\u4E8C/\u4E09\u6BB5\u8DF3\u6BCF\u6B21\u51DD1\u9053\u62A4\u4F53\u5251\u5149\uFF08\u6700\u591A3\u5C42\uFF09\uFF1B\u6BCF\u5C42\u53EF\u5B8C\u5168\u6321\u4E0B\u4E00\u6B21\u4F24\u5BB3\u4E14\u4E0D\u6263\u5FC3\uFF0C\u4E0D\u7ED5\u8FC7\u5FC5\u8E72/\u5FC5\u6ED1/\u5760\u843D\u7B49\u5F3A\u5236\u5224\u5B9A\u3002\u9996\u6B21\u62DB\u724C\u300C\u5929\u5730\u5F26\u5FC3\u5251\u300D10\u79D2\uFF1A\u7ACB\u5373\u6DFB3\u5C42\u3001\u4E0A\u9650\u53475\u5C42\uFF0C\u6BCF\u6B21\u7A7A\u4E2D\u8DF3\u53E6\u6DFB2\u5C42\uFF1B\u5251\u5149\u6321\u4F24\u7834\u788E\u65F6\u51DD\u51FA\u5FC3\u5251\u53CD\u51FB\u6700\u8FD1\u666E\u901A\u654C\u4EBA1\u70B9\u3002"
+    shopBlurb: "4\u5FC3 \xB7 \u62A4\u4F53\u5251\u5149 \xB7 188 \u6708\u76F8"
   - id: shuangfei
     displayName: "\u971C\u7EEF"
     title: "\u96EA\u5DEB\u5251\u59EC"
