@@ -164,6 +164,15 @@ namespace LumenTrail
         public bool IsCrouching { get; private set; }
         /// <summary>玩家这一帧是否按着下蹲键（不受落地硬直影响；影桥等机关用它维持低姿态）。</summary>
         public bool CrouchInputHeld { get; private set; }
+        /// <summary>鞋底/胶囊底边世界 Y。蹲/滑时保持脚底不变，用于机关只判定贴地的真实低姿区。</summary>
+        public float FeetY
+        {
+            get
+            {
+                if (col != null) return col.bounds.min.y;
+                return transform.position.y + baseColOffset.y - baseColSize.y * 0.5f;
+            }
+        }
         /// <summary>滑行中；裂隙滑索弹射出的滑铲允许短暂离地贴着滑索飞过，也算滑铲姿态。</summary>
         public bool IsSliding { get { return slideActive > 0f && (IsGrounded || Time.time < slideBoostSpeedUntil); } }
         public bool IsSigning { get { return signatureTimer > 0f && IsGrounded; } }
@@ -848,6 +857,13 @@ namespace LumenTrail
             if (IsCrouching) return;
             trialWindX = velocityX;
             trialWindUntil = until;
+        }
+
+        /// <summary>脚离开风匣贴地判定带（例如从上方跳着经过）后立刻停掉余风。</summary>
+        public void ClearCrouchTrialWind()
+        {
+            trialWindUntil = 0f;
+            trialWindX = 0f;
         }
 
         /// <summary>必滑铲机关专用：禁跳跃/冲刺/招牌，但保留滑铲；不阻止普通行走或下蹲（它们会被机关规则淘汰）。</summary>

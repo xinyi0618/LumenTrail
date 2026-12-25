@@ -656,7 +656,9 @@ namespace LumenTrail.EditorTools
         }
 
         /// <summary>
-        /// 道具生成：每关只放 3 个幸运方块，不再生成固定道具。
+        /// 道具生成：每关只放 3 个幸运方块，不再生成任何固定拾取道具。
+        /// 旧版额外放在地图上的 1 个生命灯（满血+1上限）与 1 个冲刺水晶已按要求移除；
+        /// 生命成长只可能来自本关三个幸运方块开出的红心，不再和地图生命灯叠加。
         /// 所有道具都从幸运方块随机开出（回血、跳跃鞋、护盾、磁铁、护符、沙漏）。
         ///
         /// 位置策略：1~2 个放在空中平台上方，需要跳跃才能拿到。
@@ -740,85 +742,6 @@ namespace LumenTrail.EditorTools
                 used.Add(AddLuckyAtGround(parent, lv, len * 0.82f, plannedSpikes));
             }
 
-            // ---- 生命灯 / 冲刺水晶（任务书要求的两个道具）：每关各 1 个
-            //      优先放在空中平台位（与幸运方块错开），平台不够时退回地面安全位
-            AddExtraPickup(parent, lv, PickupKind.LifeLamp, len * 0.45f, airSpots, used, plannedSpikes);
-            AddExtraPickup(parent, lv, PickupKind.DashCrystal, len * 0.68f, airSpots, used, plannedSpikes);
-        }
-
-        /// <summary>放置生命灯 / 冲刺水晶：空中平台位优先，否则地面安全位；避开已占用位置与地刺。</summary>
-        static void AddExtraPickup(Transform parent, LevelDef lv, PickupKind kind, float targetX,
-            List<Vector3> airSpots, List<Vector3> used, List<Vector2> plannedSpikes)
-        {
-            Vector3? best = null;
-            var bestDist = float.MaxValue;
-            var worldTarget = LevelCatalog.OriginX + targetX;
-
-            foreach (var s in airSpots)
-            {
-                var clash = false;
-                foreach (var u in used)
-                    if (Mathf.Abs(u.x - s.x) < 2.0f && Mathf.Abs(u.y - s.y) < 2.0f) { clash = true; break; }
-                if (clash) continue;
-
-                var d = Mathf.Abs(s.x - worldTarget);
-                if (d < bestDist) { bestDist = d; best = s; }
-            }
-
-            if (best.HasValue)
-            {
-                AddPickupWorld(parent, kind, best.Value);
-                used.Add(best.Value);
-                return;
-            }
-
-            AddPickupAtGround(parent, lv, kind, targetX, plannedSpikes);
-        }
-
-        /// <summary>在指定世界坐标生成一个道具（生命灯 / 冲刺水晶）。</summary>
-        static void AddPickupWorld(Transform parent, PickupKind kind, Vector3 world)
-        {
-            var go = new GameObject("Pickup_" + kind);
-            go.transform.SetParent(parent, false);
-            go.transform.position = world;
-
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = ArtBaker.Load(Pickup.SpriteName(kind));
-            sr.sortingOrder = 7;
-
-            var c = go.AddComponent<CircleCollider2D>();
-            c.isTrigger = true;
-            c.radius = 0.7f;
-
-            var p = go.AddComponent<Pickup>();
-            p.kind = kind;
-            p.amount = 1;
-
-            Debug.Log("[Pickup] " + kind + " @ " + world + "  sprite=" + Pickup.SpriteName(kind));
-        }
-
-        /// <summary>在地面指定 x 处生成一个道具；该处被地刺威胁时沿地面左右找最近的安全位。</summary>
-        static void AddPickupAtGround(Transform parent, LevelDef lv, PickupKind kind, float gx, List<Vector2> plannedSpikes)
-        {
-            var candidates = new[] { 0f, 1.6f, -1.6f, 2.4f, -2.4f, 3.2f, -3.2f, 4.5f, -4.5f, 6f, -6f, 8f, -8f };
-
-            foreach (var dx in candidates)
-            {
-                var x = gx + dx;
-                if (x < 1f || x > lv.length - 2f) continue;
-
-                var idx = Mathf.Clamp(Mathf.RoundToInt(x), 0, lv.heights.Length - 1);
-                var world = new Vector3(LevelCatalog.OriginX + x, lv.heights[idx] + 2.2f, 0f);
-
-                if (IsSpikeTrap(world, plannedSpikes)) continue;
-
-                AddPickupWorld(parent, kind, world);
-                return;
-            }
-
-            Debug.LogWarning("[Pickup] " + kind + " 地面 x=" + gx.ToString("0.0") + " 附近全是地刺，改放高处");
-            AddPickupWorld(parent, kind, new Vector3(LevelCatalog.OriginX + gx, lv.heights[
-                Mathf.Clamp(Mathf.RoundToInt(gx), 0, lv.heights.Length - 1)] + 6.5f, 0f));
         }
 
         /// <summary>找离目标 x 最近的空中位（可排除已用过的）。</summary>

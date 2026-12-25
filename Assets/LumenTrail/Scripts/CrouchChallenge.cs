@@ -39,6 +39,8 @@ namespace LumenTrail
         public const float EchoChargeSeconds = 1.2f;
         public const float EmberStandLimit = 0.35f;
         public const float CrouchWindVelocity = -12f;
+        /// <summary>机关只作用于贴地低姿带：脚底高出所属地面超过 0.18 格即为从上方跳越。</summary>
+        public const float GroundFootBand = 0.18f;
 
         public bool BarrierOpen { get; private set; }
         public bool BridgeSolid { get { return bridgeSolidState; } }
@@ -312,6 +314,7 @@ namespace LumenTrail
             foreach (var h in heroes)
             {
                 if (h == null) continue;
+                if (h.FeetY > def.floorY + GroundFootBand) continue;
                 var p = h.transform.position;
                 var localX = p.x - worldX;
                 var localY = p.y - def.floorY;
@@ -333,6 +336,8 @@ namespace LumenTrail
         void UpdateWindSweep()
         {
             var inside = HeroesInZone(0.15f, -0.8f, 20f);
+            foreach (var h in heroes)
+                if (h != null && Array.IndexOf(inside, h) < 0) h.ClearCrouchTrialWind();
             foreach (var h in inside)
             {
                 h.SuppressManeuversFor(0.12f);

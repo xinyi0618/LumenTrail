@@ -35,6 +35,8 @@ namespace LumenTrail
         public const float SlideWindVelocity = -12f;
         public const float LaunchSpeed = 30f;
         public const float ChaseSpeed = 12f;
+        /// <summary>机关只作用于贴地滑道：脚底高出所属地面超过 0.18 格即为从上方跳越。</summary>
+        public const float GroundFootBand = 0.18f;
 
         public float WorldCenterX { get { return worldX; } }
         public float LeftWorldX { get { return leftX; } }
@@ -294,6 +296,7 @@ namespace LumenTrail
             foreach (var h in heroes)
             {
                 if (h == null) continue;
+                if (h.FeetY > def.floorY + GroundFootBand) continue;
                 var x = h.transform.position.x;
                 if (x >= leftX - extraLeft && x <= rightX + extraRight) list.Add(h);
             }
@@ -337,11 +340,7 @@ namespace LumenTrail
         {
             var inside = HeroesInX(0f, 0f);
             foreach (var h in heroes)
-            {
-                if (h == null) continue;
-                var x = h.transform.position.x;
-                if (x < leftX || x > rightX) h.ClearSlideTrialWind();
-            }
+                if (h != null && System.Array.IndexOf(inside, h) < 0) h.ClearSlideTrialWind();
             foreach (var h in inside)
             {
                 h.SuppressNonSlideFor(0.12f);
@@ -392,6 +391,7 @@ namespace LumenTrail
             {
                 if (h == null) continue;
                 var x = h.transform.position.x;
+                if (h.FeetY > def.floorY + GroundFootBand) continue;
                 // 裂隙右岸只有一格落脚地，右岸后紧接高台；出口外只保留 0.35 格禁跳区，落地后要能立即起跳。
                 if (x >= padWorld - 0.7f && x <= rightX + 0.35f) inside.Add(h);
             }
