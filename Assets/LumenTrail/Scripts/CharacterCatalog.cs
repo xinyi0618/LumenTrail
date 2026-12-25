@@ -250,7 +250,7 @@ namespace LumenTrail
                     bonusHearts = 4,
                     premium = true, pricePoints = 188,
                     heldPropName = "珍珠海螺八音盒", signatureName = "潮音旋舞",
-                    shopBlurb = "海潮单肩鱼尾礼服 · ☾ 188 月相 · 极速潮音"
+                    shopBlurb = "海潮单肩鱼尾礼服 · 188 月相 · 极速潮音"
                 },
 
                 // 18.8元 / 188月相：绯夜。高跳与更高生命，全面强于星绒及常驻。
@@ -278,7 +278,7 @@ namespace LumenTrail
                     bonusHearts = 5,
                     premium = true, pricePoints = 188,
                     heldPropName = "梦貘星偶", signatureName = "星愿晚安",
-                    shopBlurb = "夜想哥特弯月尖帽 · ☾ 188 月相 · 高跳续航"
+                    shopBlurb = "夜想哥特弯月尖帽 · 188 月相 · 高跳续航"
                 }
             };
         }
@@ -325,7 +325,7 @@ namespace LumenTrail
             {
                 var c = all[index];
                 if (c.firstRechargeGift) return "首次充值 6 元档赠送";
-                return "月相商城 · ☾ " + c.pricePoints + " 月相";
+            return "月相商城 · " + c.pricePoints + " 月相";
             }
             return "通关第 " + index + " 关解锁";
         }

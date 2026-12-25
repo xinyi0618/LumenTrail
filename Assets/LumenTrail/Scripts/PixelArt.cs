@@ -74,7 +74,7 @@ namespace LumenTrail
                     "pickup_heart", "pickup_boots", "pickup_shield",
                     "pickup_magnet", "pickup_feather", "pickup_hourglass", "pickup_lucky",
                     "pickup_liflamp", "pickup_dashcrystal"
-                    , "companion_bunny"
+                    , "companion_bunny", "ui_moon_coin"
                 };
 
                 foreach (var c in CharacterCatalog.All())
@@ -183,6 +183,7 @@ namespace LumenTrail
                     case "pickup_liflamp": w = h = 32; px = PickupLifeLamp(); break;
                     case "pickup_dashcrystal": w = h = 32; px = PickupDashCrystal(); break;
                     case "companion_bunny": w = h = 16; px = CompanionBunnyPixels(); break;
+                    case "ui_moon_coin": w = h = 32; px = UiMoonCoinPixels(); break;
                     case "moving_platform_l": w = h = 32; px = PlatformBlock(true, true); break;
                     case "moving_platform_m": w = h = 32; px = PlatformBlock(false, true); break;
                     case "moving_platform_r": w = h = 32; px = PlatformBlock(true, true, true); break;

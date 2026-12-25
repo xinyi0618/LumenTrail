@@ -462,9 +462,16 @@ namespace LumenTrail
             ei.color = new Color(1f, 0.82f, 0.56f, 0.72f);
             ei.raycastTarget = false;
 
+            // 真正的彩色月亮小图（🌙）紧挨着月相余额，而不是只写一个汉字+字体符号。
+            var moonRt = UiKit.Rect(rt, "MoonIcon");
+            UiKit.Place(moonRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(40f, 40f));
+            var moonImg = moonRt.gameObject.AddComponent<Image>();
+            moonImg.sprite = Art.Get("ui_moon_coin");
+            moonImg.preserveAspect = true;
+            moonImg.raycastTarget = false;
             var shopLabelRt = UiKit.Rect(rt, "ShopLabel");
-            UiKit.Stretch(shopLabelRt, 4f, 0f, 4f, 0f);
-            shopEntryLabel = UiKit.Label(shopLabelRt, "☾ 月相 0", 20, new Color(1f, 0.92f, 0.72f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.Stretch(shopLabelRt, 58f, 0f, 8f, 0f);
+            shopEntryLabel = UiKit.Label(shopLabelRt, "月相 0 · 商城", 20, new Color(1f, 0.92f, 0.72f), TextAnchor.MiddleCenter, FontStyle.Bold);
             UiKit.AddShadow(shopEntryLabel, new Color(0.08f, 0.04f, 0.14f, 0.9f), 1.8f);
             shopEntry = rt.gameObject.AddComponent<Button>();
             shopEntry.targetGraphic = bg;
@@ -481,8 +488,8 @@ namespace LumenTrail
         {
             if (shopEntryLabel != null)
                 shopEntryLabel.text = Account.IsLoggedIn
-                    ? "☾ 月相 " + ShopAccount.Points + " · 商城"
-                    : "☾ 星灯商城";
+                    ? "月相 " + ShopAccount.Points + " · 商城"
+                    : "星灯商城";
         }
 
         void ShowShop()

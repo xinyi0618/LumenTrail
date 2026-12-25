@@ -279,8 +279,8 @@ MonoBehaviour:
     pricePoints: 188
     heldPropName: "\u73CD\u73E0\u6D77\u87BA\u516B\u97F3\u76D2"
     signatureName: "\u6F6E\u97F3\u65CB\u821E"
-    shopBlurb: "\u6D77\u6F6E\u5355\u80A9\u9C7C\u5C3E\u793C\u670D \xB7 \u263E 188
-      \u6708\u76F8 \xB7 \u6781\u901F\u6F6E\u97F3"
+    shopBlurb: "\u6D77\u6F6E\u5355\u80A9\u9C7C\u5C3E\u793C\u670D \xB7 188 \u6708\u76F8
+      \xB7 \u6781\u901F\u6F6E\u97F3"
   - id: feiye
     displayName: "\u7EEF\u591C"
     title: "\u661F\u613F\u5076\u5E08"
@@ -325,5 +325,5 @@ MonoBehaviour:
     pricePoints: 188
     heldPropName: "\u68A6\u8C98\u661F\u5076"
     signatureName: "\u661F\u613F\u665A\u5B89"
-    shopBlurb: "\u591C\u60F3\u54E5\u7279\u5F2F\u6708\u5C16\u5E3D \xB7 \u263E 188
-      \u6708\u76F8 \xB7 \u9AD8\u8DF3\u7EED\u822A"
+    shopBlurb: "\u591C\u60F3\u54E5\u7279\u5F2F\u6708\u5C16\u5E3D \xB7 188 \u6708\u76F8
+      \xB7 \u9AD8\u8DF3\u7EED\u822A"

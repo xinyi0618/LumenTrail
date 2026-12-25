@@ -151,23 +151,50 @@ namespace LumenTrail
             // 她的小手压在绒偶上
             PCircle(px, bx - 4, by + 2, 2, d.skin); PCircle(px, bx + 5, by + 1, 2, d.skin);
 
-            // 兜帽内的脸：圆脸、超大亮眼、腮红，几乎被兔耳帽包住。
-            PRound(px, 16, 39, 18, 16, 6, hood);
-            PRound(px, 18, 39, 13, 12, 4, d.skin);
-            PRect(px, 18, 39, 2, 8, d.skinShade);
-            // 兜帽绒边
-            for (var i = 0; i < 5; i++) { PCircle(px, 16, 43 + i * 2, 1, cream); PCircle(px, 32, 43 + i * 2, 1, cream); }
-            // 淡紫粉刘海：像棉花糖一样圆
-            PCircle(px, 19, 49, 4, d.hair); PCircle(px, 24, 50, 4, d.hair); PCircle(px, 29, 49, 4, d.hair);
-            PRect(px, 16, 43, 3, 9, d.hair); PRect(px, 30, 43, 3, 9, d.hair);
-            PRect(px, 19, 52, 3, 2, d.hairLight); PRect(px, 26, 53, 3, 2, d.hairLight);
-            // 大眼
-            PRect(px, 20, 44, 4, 5, white); PRect(px, 27, 44, 4, 5, white);
-            if (wink) { PRect(px, 27, 46, 4, 1, ink); PRect(px, 27, 47, 2, 1, ink); PRect(px, 31, 47, 1, 1, ink); }
-            else { PCircle(px, 29, 46, 1, violet); PRect(px, 28, 47, 1, 1, white); PRect(px, 27, 48, 4, 1, ink); }
-            PCircle(px, 22, 46, 1, violet); PRect(px, 21, 47, 1, 1, white); PRect(px, 20, 48, 4, 1, ink);
-            PRect(px, 19, 42, 2, 1, pink); PRect(px, 29, 42, 2, 1, pink);
-            PRect(px, 24, 41, 2, 1, pinkSh); PRect(px, 23, 42, 1, 1, pinkSh); PRect(px, 26, 42, 1, 1, pinkSh);
+            // 兜帽内更开阔的圆润人脸：完整眼白/虹膜/瞳孔/高光/上下睫毛，先让人一眼认出是人的眼睛。
+            PRound(px, 14, 38, 21, 17, 6, hood);
+            PRound(px, 16, 39, 17, 13, 5, d.skin); // 脸 x16..32，比原先宽，给两只大眼完整空间
+            PRect(px, 16, 39, 2, 9, d.skinShade);
+            // 兜帽绒边（退到脸外侧，不再挡眼）
+            for (var i = 0; i < 5; i++) { PCircle(px, 14, 42 + i * 2, 1, cream); PCircle(px, 34, 42 + i * 2, 1, cream); }
+            // 淡紫粉棉花糖刘海（只留额前，眉眼区域完全露出）
+            PCircle(px, 20, 51, 4, d.hair); PCircle(px, 24, 52, 4, d.hair); PCircle(px, 28, 51, 4, d.hair);
+            PRect(px, 14, 42, 2, 9, d.hair); PRect(px, 32, 42, 2, 9, d.hair);
+            PRect(px, 18, 53, 4, 2, d.hairLight); PRect(px, 26, 53, 4, 2, d.hairLight);
+            // 眉毛
+            var browPx = new Color32(0x82, 0x54, 0xA0, 255);
+            PRect(px, 18, 50, 4, 1, browPx); PRect(px, 27, 50, 4, 1, browPx);
+            // 左眼（永远睁开）：眼白5×5 + 紫罗兰虹膜 + 深色瞳孔 + 双高光 + 粗睫毛
+            var iris = new Color32(0x7C, 0x4D, 0xD8, 255); var irisDark = new Color32(0x3A, 0x21, 0x85, 255);
+            var irisGlint = new Color32(0xE8, 0xD5, 0xFF, 255); var lowerLash = new Color32(0x8D, 0x62, 0x90, 255);
+            PRect(px, 18, 43, 5, 5, white);
+            PRect(px, 19, 43, 3, 4, iris); PRect(px, 20, 47, 2, 1, iris);
+            PRect(px, 19, 43, 3, 1, irisDark);
+            PRect(px, 20, 44, 2, 3, ink);
+            PRect(px, 19, 46, 1, 2, white); PRect(px, 21, 44, 1, 1, irisGlint);
+            PRect(px, 17, 48, 7, 1, ink); PRect(px, 16, 49, 2, 1, ink);
+            PRect(px, 18, 42, 5, 1, lowerLash);
+            if (wink)
+            {
+                // 招牌动作里俏皮单眼眨：右眼是闭合的弯弧睫毛，但左眼依然清楚有神。
+                PRect(px, 26, 47, 7, 1, ink); PRect(px, 25, 46, 2, 1, ink); PRect(px, 32, 46, 1, 1, ink);
+                PRect(px, 26, 48, 2, 1, ink);
+            }
+            else
+            {
+                PRect(px, 27, 43, 5, 5, white);
+                PRect(px, 28, 43, 3, 4, iris); PRect(px, 29, 47, 2, 1, iris);
+                PRect(px, 28, 43, 3, 1, irisDark);
+                PRect(px, 29, 44, 2, 3, ink);
+                PRect(px, 28, 46, 1, 2, white); PRect(px, 30, 44, 1, 1, irisGlint);
+                PRect(px, 26, 48, 7, 1, ink); PRect(px, 32, 49, 2, 1, ink);
+                PRect(px, 27, 42, 5, 1, lowerLash);
+            }
+            // 腮红、鼻梁小阴影、唇形
+            PRect(px, 16, 41, 2, 1, pink); PRect(px, 31, 41, 2, 1, pink);
+            PRect(px, 24, 43, 2, 1, PMix(d.skin, d.skinShade, 0.55f));
+            PRect(px, 24, 40, 2, 1, pinkSh); PRect(px, 23, 41, 1, 1, pinkSh); PRect(px, 26, 41, 1, 1, pinkSh);
+            PRect(px, 24, 39, 2, 1, new Color32(0xF0, 0x9A, 0xB0, 255));
             // 帽顶小星星与金色帽绳
             PRect(px, 23, 56, 2, 1, gold); PRect(px, 23, 55, 1, 3, gold);
             PCircle(px, 24, 38, 2, gold); PCircle(px, 24, 38, 1, pinkSh);
@@ -275,37 +302,54 @@ namespace LumenTrail
             DrawConchMusicBoxNew(px, 39, 23, gold, pearl, hairHi, light, deep, rose);
             PCircle(px, 37, 29, 2, skin);
 
-            // 颈、脸：比星绒更修长的鹅蛋脸，半垂眼，优雅略扬的嘴角。
+            // 颈、脸：比星绒更修长的鹅蛋脸；眼白/青蓝虹膜/瞳孔/长睫完整，温柔但有神。
             PRound(px, 22, 37, 4, 4, 2, skinSh);
-            PRound(px, 18, 40, 13, 13, 5, skin);
-            PRect(px, 18, 40, 2, 9, PMix(skin, skinSh, 0.22f));
+            PRound(px, 17, 40, 15, 13, 5, skin);
+            PRect(px, 17, 40, 2, 9, PMix(skin, skinSh, 0.22f));
             // 斜扫过额头的浪花刘海
-            PCircle(px, 19, 50, 4, hair); PCircle(px, 25, 51, 4, hair); PCircle(px, 30, 50, 4, hair);
-            PRect(px, 15, 41, 4, 10, hair); PRect(px, 31, 41, 4, 12, hair);
-            PCircle(px, 15, 35, 3, hair); PCircle(px, 34, 36, 2, hairHi);
-            PRect(px, 18, 52, 4, 2, hairHi); PRect(px, 26, 53, 4, 2, hairHi);
-            PLine(px, 17, 50, 20, 53, 3, hair); // 鬓角一缕卷发
+            PCircle(px, 20, 51, 4, hair); PCircle(px, 26, 52, 4, hair); PCircle(px, 31, 51, 4, hair);
+            PRect(px, 14, 41, 3, 10, hair); PRect(px, 32, 41, 3, 12, hair);
+            PCircle(px, 15, 35, 3, hair); PCircle(px, 35, 36, 2, hairHi);
+            PRect(px, 18, 53, 4, 2, hairHi); PRect(px, 26, 54, 4, 2, hairHi);
+            PLine(px, 16, 51, 19, 54, 3, hair); // 鬓角一缕卷发
             // 珍珠额链：中央贝壳与细碎珍珠
             PCircle(px, 20, 51, 1, pearl); PCircle(px, 23, 52, 1, pearl); PCircle(px, 29, 52, 1, pearl); PCircle(px, 32, 51, 1, pearl);
             PCircle(px, 26, 53, 2, gold); PRect(px, 26, 52, 2, 1, pearl); PCircle(px, 26, 53, 1, rose);
             // 海星耳饰与垂珠
             PSpark(px, 35, 48, gold); PCircle(px, 34, 44, 1, pearl); PCircle(px, 34, 41, 1, gold);
-            // 半垂的杏眼
-            PRect(px, 20, 44, 4, 4, white); PRect(px, 28, 44, 4, 4, white);
-            PRect(px, 19, 47, 6, 1, ink); PRect(px, 27, 47, 6, 1, ink);
-            PRect(px, 18, 46, 1, 1, ink); PRect(px, 32, 46, 1, 1, ink); // 眼尾上挑的睫线
+            // 眉毛与清晰杏眼：青蓝虹膜 + 深色瞳孔 + 白色双高光 + 粗上睫/外翘眼线 + 下睫线
+            var browLx = new Color32(0x1C, 0x6E, 0x88, 255);
+            PRect(px, 19, 50, 4, 1, browLx); PRect(px, 27, 50, 4, 1, browLx);
+            var iris = new Color32(0x20, 0xB8, 0xD4, 255); var irisDark = new Color32(0x0C, 0x62, 0x82, 255);
+            var irisGlint = new Color32(0xD6, 0xFF, 0xFF, 255); var lowerLash = new Color32(0x2B, 0x86, 0x9B, 255);
+            // 左眼永远睁开
+            PRect(px, 19, 43, 5, 5, white);
+            PRect(px, 20, 43, 3, 4, iris); PRect(px, 21, 47, 2, 1, iris);
+            PRect(px, 20, 43, 3, 1, irisDark);
+            PRect(px, 21, 44, 2, 3, ink);
+            PRect(px, 20, 46, 1, 2, white); PRect(px, 22, 44, 1, 1, irisGlint);
+            PRect(px, 18, 48, 7, 1, ink); PRect(px, 17, 49, 2, 1, ink);
+            PRect(px, 19, 42, 5, 1, lowerLash);
             if (wink)
             {
-                PRect(px, 28, 46, 4, 1, ink); PRect(px, 30, 45, 1, 1, ink);
+                PRect(px, 26, 47, 7, 1, ink); PRect(px, 25, 46, 2, 1, ink); PRect(px, 32, 46, 1, 1, ink);
+                PRect(px, 27, 48, 2, 1, ink);
             }
             else
             {
-                PRect(px, 21, 44, 2, 3, new Color32(0x1A, 0x78, 0x8A, 255)); PRect(px, 29, 44, 2, 3, new Color32(0x1A, 0x78, 0x8A, 255));
-                PRect(px, 21, 46, 1, 1, white); PRect(px, 29, 46, 1, 1, white);
-                PRect(px, 22, 43, 1, 1, hairHi); PRect(px, 30, 43, 1, 1, hairHi);
+                PRect(px, 27, 43, 5, 5, white);
+                PRect(px, 28, 43, 3, 4, iris); PRect(px, 29, 47, 2, 1, iris);
+                PRect(px, 28, 43, 3, 1, irisDark);
+                PRect(px, 29, 44, 2, 3, ink);
+                PRect(px, 28, 46, 1, 2, white); PRect(px, 30, 44, 1, 1, irisGlint);
+                PRect(px, 26, 48, 7, 1, ink); PRect(px, 32, 49, 2, 1, ink);
+                PRect(px, 27, 42, 5, 1, lowerLash);
             }
-            PRect(px, 19, 42, 2, 1, rose); PRect(px, 29, 42, 2, 1, rose);
-            PRect(px, 24, 42, 2, 1, rose); PRect(px, 26, 43, 1, 1, rose);
+            // 脸颊腮红、鼻梁、微笑唇形
+            PRect(px, 17, 42, 2, 1, rose); PRect(px, 30, 42, 2, 1, rose);
+            PRect(px, 24, 44, 2, 1, PMix(skin, skinSh, 0.5f));
+            PRect(px, 24, 42, 3, 1, new Color32(0xD6, 0x5C, 0x84, 255));
+            PRect(px, 25, 41, 2, 1, rose); PRect(px, 23, 43, 1, 1, rose); PRect(px, 27, 43, 1, 1, rose);
             // 珍珠项链
             for (var i = 0; i < 5; i++) PCircle(px, 20 + i * 2, 38 - Mathf.Abs(i - 2), 1, pearl);
             // 裙摆与鞋尖的闪烁水光
@@ -464,32 +508,49 @@ namespace LumenTrail
             DrawTapirPlushNew(px, 11, 25, night, dark, pale, gold, hairHi, white);
             PCircle(px, 17, 29, 2, skin);
 
-            // ---- 颈与苍白的小脸：半阖的星眸、暗玫色嘴唇、眼下月牙妆。
+            // ---- 颈与苍白的小脸：完整眼白/琥珀金虹膜/瞳孔/高光/长睫的星眸，不是两条眯缝线。
             PRound(px, 22, 37, 4, 4, 2, skinSh);
-            PRound(px, 18, 41, 13, 12, 4, skin);
-            PRect(px, 18, 41, 2, 9, PMix(skin, skinSh, 0.25f));
+            PRound(px, 17, 40, 15, 13, 5, skin);
+            PRect(px, 17, 40, 2, 9, PMix(skin, skinSh, 0.25f));
             // 直发齐刘海（中分两片），发尾平切
-            PCircle(px, 19, 49, 4, hair); PCircle(px, 29, 49, 4, hair); PCircle(px, 24, 50, 4, hair);
-            PRect(px, 16, 40, 3, 12, hair); PRect(px, 31, 40, 3, 12, hair);
-            PRect(px, 18, 52, 4, 2, hairHi); PRect(px, 27, 52, 4, 2, hairHi);
-            PRect(px, 23, 49, 2, 4, skinSh); PRect(px, 24, 48, 1, 4, hairHi);
-            // 半垂的星眸
-            PRect(px, 20, 45, 4, 2, white); PRect(px, 28, 45, 4, 2, white);
-            PRect(px, 20, 47, 4, 1, ink); PRect(px, 27, 47, 5, 1, ink);
+            PCircle(px, 20, 51, 4, hair); PCircle(px, 30, 51, 4, hair); PCircle(px, 25, 52, 4, hair);
+            PRect(px, 14, 40, 3, 12, hair); PRect(px, 32, 40, 3, 12, hair);
+            PRect(px, 18, 53, 4, 2, hairHi); PRect(px, 27, 53, 4, 2, hairHi);
+            PRect(px, 23, 50, 2, 2, skinSh); PRect(px, 24, 49, 1, 3, hairHi);
+            // 眉形与猫系上挑长睫、明亮琥珀金双眸
+            var browFx = new Color32(0x55, 0x24, 0x4C, 255);
+            PRect(px, 18, 50, 5, 1, browFx); PRect(px, 27, 50, 5, 1, browFx);
+            var iris = new Color32(0xF7, 0xB5, 0x3E, 255); var irisDark = new Color32(0xA5, 0x54, 0x20, 255);
+            var irisGlint = new Color32(0xFF, 0xF4, 0xCC, 255); var lowerLash = new Color32(0x7C, 0x35, 0x5A, 255);
+            // 左眼：5×5眼白 + 3×4虹膜 + 2×3瞳孔 + 双高光
+            PRect(px, 19, 43, 5, 5, white);
+            PRect(px, 20, 43, 3, 4, iris); PRect(px, 21, 47, 2, 1, iris);
+            PRect(px, 20, 43, 3, 1, irisDark);
+            PRect(px, 21, 44, 2, 3, ink);
+            PRect(px, 20, 46, 1, 2, white); PRect(px, 22, 44, 1, 1, irisGlint);
+            PRect(px, 18, 48, 7, 1, ink); PRect(px, 17, 49, 2, 1, ink);
+            PRect(px, 19, 42, 5, 1, lowerLash);
             if (wink)
             {
-                PRect(px, 28, 46, 4, 1, ink); PRect(px, 30, 45, 1, 1, ink);
+                PRect(px, 26, 47, 7, 1, ink); PRect(px, 25, 46, 2, 1, ink); PRect(px, 32, 46, 1, 1, ink);
+                PRect(px, 27, 48, 2, 1, ink);
             }
             else
             {
-                PRect(px, 21, 45, 2, 2, new Color32(0xE2, 0x9E, 0x58, 255)); PRect(px, 29, 45, 2, 2, new Color32(0xE2, 0x9E, 0x58, 255));
-                PRect(px, 22, 45, 1, 2, ink); PRect(px, 30, 45, 1, 2, ink);
-                PRect(px, 21, 46, 1, 1, white); PRect(px, 29, 46, 1, 1, white);
-                PRect(px, 20, 44, 4, 1, new Color32(0xA8, 0x59, 0x8B, 255)); PRect(px, 28, 44, 4, 1, new Color32(0xA8, 0x59, 0x8B, 255));
+                PRect(px, 27, 43, 5, 5, white);
+                PRect(px, 28, 43, 3, 4, iris); PRect(px, 29, 47, 2, 1, iris);
+                PRect(px, 28, 43, 3, 1, irisDark);
+                PRect(px, 29, 44, 2, 3, ink);
+                PRect(px, 28, 46, 1, 2, white); PRect(px, 30, 44, 1, 1, irisGlint);
+                PRect(px, 26, 48, 7, 1, ink); PRect(px, 32, 49, 2, 1, ink);
+                PRect(px, 27, 42, 5, 1, lowerLash);
             }
-            PRect(px, 19, 43, 2, 1, new Color32(0xDD, 0x9F, 0xC9, 255)); PRect(px, 29, 43, 2, 1, new Color32(0xDD, 0x9F, 0xC9, 255));
-            PRect(px, 24, 42, 2, 1, deepRose); PRect(px, 26, 43, 1, 1, deepRose);
-            PSpark(px, 19, 42, gold); // 眼下小星星妆
+            // 腮红、鼻子、明显的暗玫唇形与眼下小星妆
+            PRect(px, 17, 41, 2, 1, new Color32(0xDD, 0x9F, 0xC9, 255)); PRect(px, 30, 41, 2, 1, new Color32(0xDD, 0x9F, 0xC9, 255));
+            PRect(px, 24, 44, 2, 1, PMix(skin, skinSh, 0.55f));
+            PRect(px, 24, 41, 3, 1, deepRose); PRect(px, 25, 40, 2, 1, new Color32(0xB7, 0x42, 0x6C, 255));
+            PRect(px, 23, 42, 1, 1, deepRose); PRect(px, 27, 42, 1, 1, deepRose);
+            PSpark(px, 18, 41, gold); // 眼下小星星妆
             PCircle(px, 34, 42, 1, gold); PRect(px, 34, 39, 1, 2, gold); // 垂坠耳饰
             // 颈间黑丝绒颈带与星形坠
             PRect(px, 21, 38, 7, 1, dark); PCircle(px, 24, 37, 1, gold);
@@ -549,6 +610,65 @@ namespace LumenTrail
             PCircle(px, cx - 5, cy - 2, 1, gold); PRect(px, cx + 2, cy - 5, 2, 1, magenta);
             // 脖颈的星链
             PLine(px, cx - 5, cy + 5, cx + 3, cy + 4, 1, gold);
+        }
+
+        // ============================================================ 月相商城货币图标「🌙」
+        /// <summary>
+        /// UI 月相货币图：32×32 暖金弯月＋月牙高光＋两颗小星，透明底。
+        /// UI 余额/价格旁边显示真正的彩色月亮图，而不是只写一个汉字或字体符号。
+        /// </summary>
+        static Color32[] UiMoonCoinPixels()
+        {
+            const int W = 32, H = 32;
+            var p = Fill(W, H, new Color32(0, 0, 0, 0));
+            var outline = new Color32(0x4B, 0x28, 0x69, 255);
+            var deep = new Color32(0xE2, 0x86, 0x2E, 255);
+            var gold = new Color32(0xFF, 0xD6, 0x5C, 255);
+            var bright = new Color32(0xFF, 0xF2, 0xA8, 255);
+            var white = new Color32(255, 255, 255, 255);
+            // 实心圆盘减去右上偏移的圆，留下开口朝右的胖弯月；按高度/受光面做暖金渐变。
+            for (var y = 0; y < H; y++)
+            {
+                for (var x = 0; x < W; x++)
+                {
+                    var dx1 = x - 13.2f; var dy1 = y - 16.0f;
+                    var dx2 = x - 19.7f; var dx2y = y - 14.0f;
+                    if (dx1 * dx1 + dy1 * dy1 > 12.25f * 12.25f) continue;
+                    if (dx2 * dx2 + dx2y * dx2y <= 10.55f * 10.55f) continue;
+                    var v = Mathf.Clamp01((y - 4f) / 23f);
+                    var c = PMix(deep, gold, Mathf.Clamp01(v * 1.25f));
+                    // 左上受光更亮，形成月牙的光泽。
+                    if (dx1 < -2f && dy1 > -1f) c = PMix(c, bright, Mathf.Clamp01((0.28f + (-dx1) / 30f)));
+                    if (dx1 + dy1 * 0.6f < -7f) c = bright;
+                    p[y * W + x] = c;
+                }
+            }
+            Outline(p, W, H, outline);
+            // 右上与下方的两颗小星：白芯暖金边，明确是“月亮＋星光”的货币图标。
+            PStar32(p, 25, 10, 3, bright, white);
+            PStar32(p, 24, 23, 2, gold, white);
+            // 月亮内缘的月牙亮点
+            p[20 * W + 8] = white;
+            p[19 * W + 8] = bright;
+            p[18 * W + 9] = bright;
+            return p;
+        }
+
+        static void PStar32(Color32[] p, int cx, int cy, int r, Color32 arm, Color32 core)
+        {
+            for (var d = -r; d <= r; d++)
+            {
+                var x = cx + d; var y = cy;
+                if (x >= 0 && x < 32 && y >= 0 && y < 32) p[y * 32 + x] = arm;
+                x = cx; y = cy + d;
+                if (x >= 0 && x < 32 && y >= 0 && y < 32) p[y * 32 + x] = arm;
+            }
+            for (var dy = -1; dy <= 1; dy++)
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    var x = cx + dx; var y = cy + dy;
+                    if (x >= 0 && x < 32 && y >= 0 && y < 32) p[y * 32 + x] = core;
+                }
         }
     }
 }

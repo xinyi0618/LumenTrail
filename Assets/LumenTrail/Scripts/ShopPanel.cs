@@ -49,7 +49,7 @@ namespace LumenTrail
             new ItemInfo { sku="companion_bunny", name="星屑旅伴 · 绒月兔", glyph="✦", price=48, tint=new Color(0.83f,0.74f,1f),
                 desc="永久：一只抱月的小绒兔会绕着你漂流，纯装饰，不影响手感、数值或任何机关判定。",
                 detail="永久装饰 · 局内相伴" },
-            new ItemInfo { sku="title_moon", name="称号 · 绒月旅人", glyph="☾", price=28, tint=new Color(1f,0.77f,0.86f),
+            new ItemInfo { sku="title_moon", name="称号 · 绒月旅人", glyph="❀", price=28, tint=new Color(1f,0.77f,0.86f),
                 desc="永久：在角色页与商城展示「绒月旅人」称号，是给认真走完月路的小小纪念。",
                 detail="永久装饰 · 角色页展示" },
             new ItemInfo { sku="title_star", name="称号 · 星灯收藏家", glyph="✧", price=38, tint=new Color(1f,0.85f,0.56f),
@@ -100,7 +100,7 @@ namespace LumenTrail
         void RefreshHeader()
         {
             if (wallet == null) wallet = ShopAccount.ReadLocalMirror(Account.CurrentUser);
-            if (headerPoints != null) headerPoints.text = Moon + " 月相  " + Mathf.Max(0, wallet.points);
+            if (headerPoints != null) headerPoints.text = "月相  " + Mathf.Max(0, wallet.points);
             if (onChanged != null) onChanged();
         }
 
@@ -155,6 +155,44 @@ namespace LumenTrail
             return b;
         }
 
+        /// <summary>实际的彩色弯月图（🌙），用于余额与价格旁边；不是字体里的单色月牙符号。</summary>
+        Image MoonIcon(RectTransform parent, string name, float x, float y, float size)
+        {
+            var rt = Box(parent, name, x, y, size, size);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = Art.Get("ui_moon_coin");
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        /// <summary>给按钮左侧贴上月相小图，并把文字右移，图标+金额作为一组居中。</summary>
+        Button DecorateMoonButton(Button b, int iconSize = 32, float padLeft = 16f)
+        {
+            if (b == null) return null;
+            var rt = (RectTransform)b.transform;
+            var t = b.GetComponentInChildren<Text>(true);
+            var bw = rt.rect.width;
+            var tw = t != null ? t.preferredWidth : 0f;
+            if (bw <= 0f) bw = 240f;
+            if (tw <= 0f || float.IsNaN(tw)) tw = Mathf.Max(40f, bw - iconSize - 36f);
+            const float gap = 7f;
+            var start = Mathf.Max(8f, (bw - (iconSize + gap + tw)) * 0.5f);
+            var irt = UiKit.Rect(rt, "MoonIcon");
+            UiKit.Place(irt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(start, 0f), new Vector2(iconSize, iconSize));
+            var img = irt.gameObject.AddComponent<Image>();
+            img.sprite = Art.Get("ui_moon_coin");
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            if (t != null)
+            {
+                t.alignment = TextAnchor.MiddleLeft;
+                UiKit.Place(t.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(start + iconSize + gap, 0f), new Vector2(tw + 2f, rt.rect.height));
+            }
+            return b;
+        }
+
         void BuildChrome()
         {
             wallet = ShopAccount.ReadLocalMirror(Account.CurrentUser);
@@ -182,9 +220,8 @@ namespace LumenTrail
             gi2.color = new Color(1f, 0.62f, 0.72f, 0.15f);
             gi2.raycastTarget = false;
 
-            // 纯文字星屑装饰（不挡点击）
-            var deco = Label(root, "TitleGlyph", Moon, 58, new Color(1f, 0.84f, 0.58f), 42f, 21f, 72f, 72f, TextAnchor.MiddleCenter, FontStyle.Bold);
-            deco.raycastTarget = false;
+            // 真正的彩色月亮图作为小铺招牌（不是字体里的单色月牙）。
+            MoonIcon(root, "TitleMoonIcon", 42f, 23f, 56f);
             titleText = Label(root, "Title", "星灯小铺", 48, Gold, 118f, 17f, 500f, 62f, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.AddShadow(titleText, new Color(0f, 0f, 0f, 0.8f), 3f);
             var sub = Label(root, "Subtitle", "MOONLIGHT  ATELIER  ·  以月亮作货币的温柔小铺", 21, new Color(0.75f, 0.76f, 0.97f), 122f, 77f, 800f, 30f);
@@ -193,9 +230,10 @@ namespace LumenTrail
             UiKit.Place(pil, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -26f), new Vector2(330f, 58f));
             UiKit.Image(pil, new Color(0.16f, 0.14f, 0.29f, 0.96f), UiSkins.RoundedPanel).raycastTarget = false;
             Border(pil, new Color(1f, 0.81f, 0.51f, 0.65f));
+            MoonIcon(pil, "WalletMoonIcon", 18f, 11f, 38f);
             var pointsRt = UiKit.Rect(pil, "PointsText");
-            UiKit.Stretch(pointsRt);
-            headerPoints = UiKit.Label(pointsRt, "☾ 月相  0", 25, new Color(1f, 0.91f, 0.68f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.Stretch(pointsRt, 60f, 0f, 10f, 0f);
+            headerPoints = UiKit.Label(pointsRt, "月相  0", 25, new Color(1f, 0.91f, 0.68f), TextAnchor.MiddleCenter, FontStyle.Bold);
             headerPoints.raycastTarget = false;
 
             MakeButton(root, "CloseShop", "✕ 返回主菜单", 20, new Color(0.17f, 0.16f, 0.28f, 0.95f), new Color(0.83f, 0.84f, 0.97f),
@@ -206,17 +244,18 @@ namespace LumenTrail
             Border(side, new Color(0.45f, 0.44f, 0.83f, 0.35f));
             tabButtons = new Button[3];
             tabLabels = new Text[3];
-            var tabTexts = new[] { "☾  月相充值", "✦  角色橱窗", "♡  小物杂货" };
+            var tabTexts = new[] { "月相充值", "✦  角色橱窗", "♡  小物杂货" };
             for (var i = 0; i < 3; i++)
             {
                 var idx = i;
                 tabButtons[i] = MakeButton(side, "Tab" + i, tabTexts[i], 22, new Color(0.12f, 0.115f, 0.22f), TextDim,
                     14f, 26f + i * 84f, 196f, 64f, () => { tab = idx; pendingMockOrder = ""; BuildTab(); UpdateTabColors(); });
+                if (i == 0) DecorateMoonButton(tabButtons[i], 26, 20f);
                 tabLabels[i] = tabButtons[i].GetComponentInChildren<Text>();
             }
             var sep = Label(side, "SideTipTitle", "月相小知识", 19, Gold, 22f, 308f, 184f, 28f, TextAnchor.MiddleLeft, FontStyle.Bold);
             var tip = Label(side, "SideTip",
-                "☾ 月相是月亮碎下的柔光，也是小铺里的货币。\n\n· 1 元 = 10 月相\n· 首充 6 元档赠永久角色「星绒」\n· 两位月相角色各 ☾ 188\n· 小物只影响外观/续航，不绕过关卡规则",
+                "月相是月亮碎下的柔光，也是小铺里的货币。\n\n· 1 元 = 10 月相\n· 首充 6 元档赠永久角色「星绒」\n· 两位月相角色各 188 月相\n· 小物只影响外观/续航，不绕过关卡规则",
                 15, TextDim, 20f, 344f, 184f, 300f);
             tip.lineSpacing = 1.25f;
             serviceText = Label(side, "Service", "支付服务：正在连接…", 15, new Color(0.72f, 0.78f, 0.95f), 20f, 686f, 190f, 92f);
@@ -228,7 +267,7 @@ namespace LumenTrail
                 1204f, 932f, 380f, 44f, () => ConfirmMockAsync().Forget());
             mockPayLabel = mockPayButton.GetComponentInChildren<Text>();
             mockPayButton.gameObject.SetActive(false);
-            var foot = Label(root, "Foot", "☾ 月相充值由本地沙箱服务核验到账  ·  不收集支付密码  ·  适龄提示：本游戏为轻松向横版跳跃", 14,
+            var foot = Label(root, "Foot", "月相充值由本地沙箱服务核验到账  ·  不收集支付密码  ·  适龄提示：本游戏为轻松向横版跳跃", 14,
                 new Color(0.48f, 0.50f, 0.67f), 276f, 990f, 1300f, 26f);
             var ver = Label(root, "Version", "LUMEN TRAIL  /  STARLIGHT SHOP", 14, new Color(0.47f, 0.48f, 0.69f), 1500f, 990f, 360f, 26f,
                 TextAnchor.MiddleRight);
@@ -269,9 +308,9 @@ namespace LumenTrail
             var hero = Box(pageRoot, "Banner", 0f, 0f, 1572f, 112f);
             PanelBg(hero, new Color(0.18f, 0.15f, 0.35f, 0.95f));
             Border(hero, new Color(1f, 0.82f, 0.58f, 0.5f));
-            Label(hero, "BannerMoon", "☾", 76, new Color(1f, 0.85f, 0.59f), 24f, 9f, 88f, 94f, TextAnchor.MiddleCenter, FontStyle.Bold);
+            MoonIcon(hero, "BannerMoon", 32f, 18f, 76f);
             Label(hero, "BannerTitle", "月相充值 · 首充赠礼", 31, new Color(1f, 0.91f, 0.74f), 120f, 16f, 700f, 40f, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(hero, "BannerDesc", "首次完成 6 元档：☾ 60 月相 + 永久角色「星绒」（绒月偶师）。月相可用于角色橱窗与小物杂货。", 19,
+            Label(hero, "BannerDesc", "首次完成 6 元档：60 月相 + 永久角色「星绒」（绒月偶师）。月相可用于角色橱窗与小物杂货。", 19,
                 new Color(0.84f, 0.82f, 1f), 122f, 61f, 1400f, 32f);
 
             const float cw = 372f, gap = 28f, top = 138f, ch = 464f;
@@ -293,16 +332,17 @@ namespace LumenTrail
                 {
                     Label(card, "Tag", i == 2 ? "多赠 30" : (i == 3 ? "多赠 80" : "灵活补给"), 16, accent, 22f, 20f, 220f, 30f, TextAnchor.MiddleLeft, FontStyle.Bold);
                 }
-                Label(card, "Moon", "☾", 72, new Color(accent.r, accent.g, accent.b, 0.88f), 24f, 66f, 90f, 86f, TextAnchor.MiddleCenter, FontStyle.Bold);
+                MoonIcon(card, "Moon", 28f, 72f, 68f);
                 Label(card, "Title", p.title, 25, TextMain, 116f, 86f, 230f, 36f, TextAnchor.MiddleLeft, FontStyle.Bold);
                 Label(card, "Price", p.price, 39, Gold, 22f, 150f, 300f, 50f, TextAnchor.MiddleLeft, FontStyle.Bold);
                 var total = p.basePoints + p.bonusPoints;
-                Label(card, "Points", "☾ " + total + " 月相", 29, new Color(1f, 0.94f, 0.80f), 22f, 210f, 330f, 40f, TextAnchor.MiddleLeft, FontStyle.Bold);
+                MoonIcon(card, "PointsMoon", 22f, 215f, 32f);
+                Label(card, "Points", total + " 月相", 29, new Color(1f, 0.94f, 0.80f), 62f, 210f, 290f, 40f, TextAnchor.MiddleLeft, FontStyle.Bold);
                 var gift = p.gift;
                 if (p.featured && ShopAccount.First6Claimed)
                     gift = "首充赠礼已领取 · 本档仍可继续购买月相";
                 else if (p.featured)
-                    gift = "首充赠礼：永久「星绒」（另含 ☾ 60 月相）";
+                    gift = "首充赠礼：永久「星绒」（另含 60 月相）";
                 var gt = Label(card, "Gift", gift, 16, p.featured ? new Color(1f, 0.84f, 0.65f) : TextDim, 22f, 260f, cw - 44f, 66f);
                 gt.lineSpacing = 1.15f;
                 if (p.bonusPoints > 0)
@@ -318,9 +358,10 @@ namespace LumenTrail
             var info = Box(pageRoot, "FirstGiftInfo", 0f, 630f, 1572f, 142f);
             PanelBg(info, new Color(0.07f, 0.065f, 0.135f, 0.92f));
             Border(info, new Color(0.55f, 0.52f, 0.90f, 0.38f));
-            Label(info, "InfoTitle", "☾ 月相说明", 22, Gold, 24f, 14f, 280f, 30f, TextAnchor.MiddleLeft, FontStyle.Bold);
+            MoonIcon(info, "InfoMoon", 24f, 18f, 26f);
+            Label(info, "InfoTitle", "月相说明", 22, Gold, 60f, 14f, 240f, 30f, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(info, "InfoBody",
-                "· 月相充值在 LumenTrailPayServer 创建订单，支付宝沙箱付款成功后由服务端核验并原子入账；本游戏端不保存商户私钥。\n· 首充「星绒」只送一次；两位 ☾188 角色为露汐（潮音歌姬）与绯夜（星愿偶师），全账号永久拥有。\n· 小物：复活卡×10 = ☾60；星屑旅伴 = ☾48；称号 = ☾28 / ☾38。所有装饰、复活卡均不替代关卡必蹲/必滑机关规则。",
+                "· 月相充值在 LumenTrailPayServer 创建订单，支付宝沙箱付款成功后由服务端核验并原子入账；本游戏端不保存商户私钥。\n· 首充「星绒」只送一次；两位 188 月相角色为露汐（潮音歌姬）与绯夜（星愿偶师），全账号永久拥有。\n· 小物：复活卡×10 = 60 月相；星屑旅伴 = 48 月相；称号 = 28 / 38 月相。所有装饰、复活卡均不替代关卡必蹲/必滑机关规则。",
                 15, TextDim, 24f, 50f, 1515f, 88f);
         }
 
@@ -364,10 +405,16 @@ namespace LumenTrail
                 var anim = pv.gameObject.AddComponent<ShopHeroPreview>();
                 anim.image = pimg; anim.characterId = def.id;
 
-                var badgeText = i == 0 ? "首充 6 元赠礼" : "☾ 188 月相";
+                var badgeText = i == 0 ? "首充 6 元赠礼" : "188 月相";
                 var badge = Box(card, "Badge", 20f, 20f, 176f, 30f);
                 PanelBg(badge, new Color(accent.r, accent.g, accent.b, 0.92f));
-                Label(badge, "T", badgeText, 15, new Color(0.10f, 0.07f, 0.12f), 0f, 0f, 176f, 30f, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (i == 0)
+                    Label(badge, "T", badgeText, 15, new Color(0.10f, 0.07f, 0.12f), 0f, 0f, 176f, 30f, TextAnchor.MiddleCenter, FontStyle.Bold);
+                else
+                {
+                    MoonIcon(badge, "BadgeMoon", 28f, 4f, 22f);
+                    Label(badge, "T", badgeText, 15, new Color(0.10f, 0.07f, 0.12f), 52f, 0f, 100f, 30f, TextAnchor.MiddleLeft, FontStyle.Bold);
+                }
 
                 Label(card, "Name", def.displayName, 35, new Color(1f, 0.95f, 0.90f), 26f, 353f, 270f, 46f, TextAnchor.MiddleLeft, FontStyle.Bold);
                 Label(card, "Title", def.title, 22, accent, 220f, 362f, 260f, 32f, TextAnchor.MiddleRight, FontStyle.Bold);
@@ -397,13 +444,14 @@ namespace LumenTrail
                 }
                 else if (i == 0)
                 {
-                    MakeButton(card, "GoFirst", "☾ 去 6 元首充获得", 23, new Color(1f, 0.73f, 0.42f), new Color(0.18f, 0.09f, 0.08f),
+                    MakeButton(card, "GoFirst", "去 6 元首充获得", 23, new Color(1f, 0.73f, 0.42f), new Color(0.18f, 0.09f, 0.08f),
                         26f, 636f, 458f, 56f, () => { tab = 0; pendingMockOrder = ""; BuildTab(); UpdateTabColors(); Notice("选择 6 元档完成首充，即可把星绒抱回家。"); });
                 }
                 else
                 {
-                    MakeButton(card, "BuyChar", "☾ 188 月相 · 购买", 23, new Color(0.42f, 0.31f, 0.73f), new Color(1f, 0.96f, 0.87f),
+                    var buyCharBtn = MakeButton(card, "BuyChar", "188 月相 · 购买", 23, new Color(0.42f, 0.31f, 0.73f), new Color(1f, 0.96f, 0.87f),
                         26f, 636f, 458f, 56f, () => BuyAsync("char_" + ids[i]).Forget());
+                    DecorateMoonButton(buyCharBtn, 32);
                 }
                 var tag = Label(card, "TagHint", owned ? "全账号永久角色 · 可随时切换" : (i == 0 ? "星绒：比常驻四位更慷慨的全能小偶师" : "比常驻与首充角色更强的月相限定"),
                     14, new Color(0.65f, 0.67f, 0.82f), 26f, 708f, 458f, 24f, TextAnchor.MiddleLeft);
@@ -438,7 +486,8 @@ namespace LumenTrail
                 else if (it.sku == "title_moon") ownedStr = wallet.ownsTitleMoon ? "✓ 已拥有 · 角色页展示" : "尚未拥有";
                 else ownedStr = wallet.ownsTitleStar ? "✓ 已拥有 · 角色页展示" : "尚未拥有";
                 Label(card, "Owned", ownedStr, 17, new Color(0.91f, 0.84f, 0.73f), 240f, 210f, 500f, 26f, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Label(card, "Price", "☾ " + it.price + " 月相", 28, Gold, 36f, 268f, 260f, 38f, TextAnchor.MiddleLeft, FontStyle.Bold);
+                MoonIcon(card, "PriceMoon", 36f, 272f, 32f);
+                Label(card, "Price", it.price + " 月相", 28, Gold, 74f, 268f, 222f, 38f, TextAnchor.MiddleLeft, FontStyle.Bold);
                 var sku = it.sku;
                 var ownedOnce = (sku == "companion_bunny" && wallet.ownsCompanionBunny) ||
                                 (sku == "title_moon" && wallet.ownsTitleMoon) ||
@@ -446,8 +495,11 @@ namespace LumenTrail
                 if (ownedOnce)
                     MakeButton(card, "OwnedBtn", "已收入小铺衣柜", 20, new Color(0.17f, 0.21f, 0.30f), TextDim, 492f, 270f, 246f, 54f, null);
                 else
-                    MakeButton(card, "Buy", "☾ 用月相购买", 21, new Color(it.tint.r, it.tint.g, it.tint.b, 0.92f), new Color(0.11f, 0.075f, 0.12f),
+                {
+                    var buyGoodsBtn = MakeButton(card, "Buy", "用月相购买", 21, new Color(it.tint.r, it.tint.g, it.tint.b, 0.92f), new Color(0.11f, 0.075f, 0.12f),
                         492f, 270f, 246f, 54f, () => BuyAsync(sku).Forget());
+                    DecorateMoonButton(buyGoodsBtn, 27);
+                }
             }
             var note = Label(pageRoot, "GoodsNote", "♡ 小物说明：复活卡只在单人关卡致命伤时自动消耗；星屑旅伴和称号为纯装饰。所有商品都不绕过下蹲/滑铲机关，不改变关卡判定。", 16,
                 TextDim, 4f, 746f, 1560f, 30f);
@@ -580,7 +632,7 @@ namespace LumenTrail
                 ShopAccount.ApplyWallet(q.wallet); wallet = q.wallet;
                 RefreshHeader();
                 var gift = q.firstGift ? "；首充赠礼「星绒」已送达角色橱窗" : "";
-                Notice("☾ 月相到账 +" + q.totalPoints + "（订单 " + q.orderId + "）" + gift);
+                Notice("月相到账 +" + q.totalPoints + "（订单 " + q.orderId + "）" + gift);
             }
             else Notice("订单已付款，但月相钱包同步失败，请重新打开商城。");
             if (onChanged != null) onChanged();
