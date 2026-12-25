@@ -55,12 +55,19 @@ namespace LumenTrail.PayServer
         public string sku = "";
     }
 
+    public class ConsumeReceipt
+    {
+        public string requestId = "";
+        public string user = "";
+    }
+
     public class PayDatabase
     {
         public int version = 1;
         public List<WalletData> wallets = new List<WalletData>();
         public List<OrderData> orders = new List<OrderData>();
         public List<BuyReceipt> handledBuys = new List<BuyReceipt>();
+        public List<ConsumeReceipt> handledConsumes = new List<ConsumeReceipt>();
     }
 
     public class ProductDef
@@ -215,6 +222,7 @@ namespace LumenTrail.PayServer
             if (db.wallets == null) db.wallets = new List<WalletData>();
             if (db.orders == null) db.orders = new List<OrderData>();
             if (db.handledBuys == null) db.handledBuys = new List<BuyReceipt>();
+            if (db.handledConsumes == null) db.handledConsumes = new List<ConsumeReceipt>();
         }
         static void SaveLocked()
         {
@@ -375,6 +383,7 @@ namespace LumenTrail.PayServer
             if (req == null) return JsonReply(Error("请求 JSON 无效", "bad_request"), 400);
             if (path == "/api/wallet") return HandleWallet(req);
             if (path == "/api/shop/buy") return HandleBuy(req);
+            if (path == "/api/revive/consume") return HandleReviveConsume(req);
             if (path == "/api/orders/create") return HandleCreateOrder(req);
             if (path == "/api/orders/query") return HandleQueryOrder(req);
             if (path == "/api/mock/pay") return HandleMockPay(req);
@@ -445,6 +454,44 @@ namespace LumenTrail.PayServer
                 SaveLocked();
                 Console.WriteLine("[BUY] " + user + " 购买 " + sku + " 花 " + price + " 月相，余额 " + w.points);
                 var r = new Dictionary<string, object>(); r["ok"] = true; r["error"] = ""; r["code"] = ""; r["sku"] = sku; r["status"] = "ok"; r["wallet"] = WalletMap(w);
+                return JsonReply(r);
+            }
+        }
+
+        /// <summary>
+        /// 玩家在关卡里确认使用一张复活卡：服务端账本原子扣 1 张，不再是只改客户端本地显示。
+        /// requestId 幂等：同一请求重试只返回当前钱包、不重复扣卡；不同用户复用同一个 id 拒绝。
+        /// </summary>
+        static HttpResponse HandleReviveConsume(Dictionary<string, object> req)
+        {
+            var user = SafeUser(Str(req, "user")); var rid = Str(req, "requestId");
+            if (user.Length == 0) return JsonReply(Error("用户名无效", "invalid_user"), 400);
+            if (rid.Length < 6 || rid.Length > 80) return JsonReply(Error("缺少有效的复活卡使用请求编号", "bad_request"), 400);
+            lock (Gate)
+            {
+                foreach (var done in db.handledConsumes)
+                    if (done.requestId == rid)
+                    {
+                        if (done.user != user) return JsonReply(Error("requestId 已用于其它用户", "idempotency_conflict"), 409);
+                        var ww = GetWalletLocked(user, true);
+                        var rr = new Dictionary<string, object>();
+                        rr["ok"] = true; rr["error"] = ""; rr["code"] = ""; rr["status"] = "ok"; rr["wallet"] = WalletMap(ww);
+                        return JsonReply(rr);
+                    }
+                var w = GetWalletLocked(user, true);
+                if (w.reviveCards <= 0)
+                {
+                    var no = Error("复活卡已用完", "no_revive_cards");
+                    no["wallet"] = WalletMap(w);
+                    return JsonReply(no, 200);
+                }
+                w.reviveCards--;
+                w.revision++;
+                db.handledConsumes.Add(new ConsumeReceipt { requestId = rid, user = user });
+                SaveLocked();
+                Console.WriteLine("[USE] " + user + " 使用复活卡 1 张，剩余 " + w.reviveCards + " 张");
+                var r = new Dictionary<string, object>();
+                r["ok"] = true; r["error"] = ""; r["code"] = ""; r["status"] = "ok"; r["wallet"] = WalletMap(w);
                 return JsonReply(r);
             }
         }

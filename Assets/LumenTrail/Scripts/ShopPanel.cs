@@ -533,6 +533,9 @@ namespace LumenTrail
             }
             try
             {
+                // 先把离线排队的复活卡使用提交账本；即使仍断线，下面 ApplyWallet 也会按 pending 预扣显示。
+                await ShopAccount.FlushPendingReviveConsumesAsync();
+                if (this == null) return;
                 var w = await ShopApi.GetWalletAsync(Account.CurrentUser);
                 if (this == null) return;
                 if (w != null && w.ok)

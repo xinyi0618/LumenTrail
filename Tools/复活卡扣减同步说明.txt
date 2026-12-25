@@ -1,0 +1,52 @@
+复活卡“用过不回涨”·服务端原子扣减 + 客户端持久化/离线补记说明
+日期：2026-12-26 凌晨
+
+一、用户反馈的问题与根因
+----------------------------------------------------------------
+用户实际点过“使用复活卡”，再次开一局/重新同步钱包仍显示20张，数量没变。
+根因：旧版 ShopAccount.ConsumeReviveCard() 仅执行本地 Account.SetInt("Shop.ReviveCards", ReviveCards-1)，
+没有向 LumenTrailPayServer 账本提交任何使用记录。真实 PayServer 的 wallet.reviveCards 一直是20。
+下次商城 RefreshFromServer 调 GetWalletAsync → ShopAccount.ApplyWallet(w) 用服务端钱包覆盖本地，
+Shop.ReviveCards 又回20。也就是“只改客户端镜像、不改权威账本”的 bug；存档/写入本身没丢。
+
+二、修复
+----------------------------------------------------------------
+服务端 Tools/PayServer/PayServer.cs：
+· 新增 POST /api/revive/consume，请求 {"user":"...","requestId":"..."}。
+· Gate 内检查钱包；>0 才 reviveCards--、revision++、SaveLocked 原子写盘（.tmp+File.Replace/.bak）并输出 [USE] 日志。
+· PayDatabase 新增 handledConsumes 回执列表（旧账本缺字段自动初始化，兼容现有 live_sandbox_pay_data.json）。
+· requestId 幂等：同用户同 requestId 重试只返回当前钱包，不重复扣；同 rid 不同用户返回 idempotency_conflict；
+  无卡返回 ok=false, code=no_revive_cards, wallet 原值。每次使用有独立 receipt，服务重启后仍防重复。
+
+客户端：
+· ShopApi.ShopUseReviveReply + ConsumeReviveAsync(user, requestId) POST 上述接口（6秒超时）。
+· ShopAccount.ConsumeReviveCard()：本地先预扣并生成 GUID requestId 写入 Shop.PendingReviveConsumes 队列，
+  立即允许续行；后台 FlushPendingReviveConsumesAsync() 提交服务端，成功收到钱包后清该 requestId 并应用最新钱包。
+· 断线/超时/旧服务端(not_found)：保留待同步队列；恢复后重试（并发 flush 会等待上一轮结束再补发，不漏队列）。
+· ShopAccount.ApplyWallet(w)：本地显示 = max(0, w.reviveCards - 待同步请求数)。
+  所以即使打开商城用服务端20覆盖本地，刚点掉尚未确认的卡仍预扣，不会瞬间回涨；确认成功后服务端也减1，两边一致。
+· GameManager.Start 进入关卡、ShopPanel.RefreshFromServer 打开/刷新商城时都会重试待同步队列。
+· 离线仍能使用复活卡（本地预扣落盘），下次联网自动补记；多次使用逐条 idempotent 提交。
+
+三、实测
+----------------------------------------------------------------
+PlayMode两独立 Unity 进程（隔离 mock，端口47822，账号 reviveclient，初始2张；不碰真实用户账本）12/12：
+1. 进程1：读服务器2→本地2；致命伤弹框显示2；真实点击“使用复活卡”后本地立刻1、1心续行；
+   后台服务端钱包变1；再次 GetWallet+ApplyWallet 本地仍1。
+2. 全新进程2（重开）：未联网本地存档1；服务器1；同步应用后1；重开一局弹框文字
+   “当前持有复活卡：1张 / 使用复活卡（剩1张）”，不是20。
+3. 模拟断网用最后1张：本地1→0并保存 pending；恢复网络 Flush 自动补记服务端0、清队列、本地0。
+HTTP 服务端专项（隔离mock端口47821，种子2张）：
+  consume#1 ok wallet1 rev2；同rid重试仍1/rev2；停服重启仍1；consume#2→0；第三次 no_revive_cards；
+  账本 handledConsumes=2。
+报告与截图：111
+  `复活卡扣减同步_用过不回涨_最终实测报告.txt`
+  `复活卡使用后重开_剩余1张.png`
+
+四、真实 live 部署与历史使用边界
+----------------------------------------------------------------
+· live真实沙箱目录 D:\UnityProjects\PayServer_SandboxLive 的 exe 已更新为本修复版本并重启，
+  config/账本/密钥文件保持原样；真实钱包仍为 LumenAdmin 20张/22月相/all four paid chars/等，未在测试中修改。
+· 修复只向前生效。此前旧客户端的使用只改本地随后被覆盖，服务端 ledger 从没收到记录也没有次数日志，
+  无法从现有数据恢复到底用过几张；不能猜测自动扣真实用户的20张。若用户告知实际次数，可在核对后手动修正真实账本。
+· LumenAdmin 之前打开商城同步到20的本地 SaveStore 也会在更新客户端后继续显示20；这是尚未发生新使用时的真实库存。

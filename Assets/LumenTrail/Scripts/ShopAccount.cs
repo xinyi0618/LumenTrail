@@ -1,4 +1,5 @@
 using System;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace LumenTrail
@@ -36,6 +37,9 @@ namespace LumenTrail
         public const string KeyTitleStar = "Shop.Cosmetic.TitleStar";
         public const string KeyFirst6 = "Shop.First6Claimed";
         public const string KeyRevision = "Shop.WalletRevision";
+        /// <summary>尚未收到服务端确认的复活卡使用请求编号（逗号分隔，断线/退出后继续重试）。</summary>
+        public const string KeyPendingRevives = "Shop.PendingReviveConsumes";
+        static bool reviveFlushing;
 
         public static readonly string[] PaidCharacterIds = { PremiumXingrong, PremiumLuxi, PremiumFeiye, PremiumShuangfei };
 
@@ -68,7 +72,9 @@ namespace LumenTrail
         {
             if (w == null || !w.ok || !Account.IsLoggedIn) return;
             Account.SetInt(KeyPoints, Mathf.Max(0, w.points));
-            Account.SetInt(KeyRevive, Mathf.Clamp(w.reviveCards, 0, 999));
+            // 服务端钱包是账本，但本地还有尚未上传的扣卡请求时必须先预扣，
+            // 否则刷新钱包的瞬间会把刚用的卡又“涨回去”。
+            Account.SetInt(KeyRevive, Mathf.Max(0, Mathf.Clamp(w.reviveCards, 0, 999) - PendingReviveCount()));
             Account.SetInt(KeyCompanionBunny, w.ownsCompanionBunny ? 1 : 0);
             Account.SetInt(KeyTitleMoon, w.ownsTitleMoon ? 1 : 0);
             Account.SetInt(KeyTitleStar, w.ownsTitleStar ? 1 : 0);
@@ -102,13 +108,82 @@ namespace LumenTrail
             return w;
         }
 
-        /// <summary>单人关卡中致命伤时自动消耗一张；不作用于纯判定回检查点的机关。</summary>
+        static System.Collections.Generic.List<string> PendingReviveIds()
+        {
+            var list = new System.Collections.Generic.List<string>();
+            var raw = Account.GetString(KeyPendingRevives, "");
+            if (!string.IsNullOrEmpty(raw))
+                foreach (var s in raw.Split(','))
+                    if (!string.IsNullOrEmpty(s)) list.Add(s);
+            return list;
+        }
+
+        static int PendingReviveCount() { return PendingReviveIds().Count; }
+
+        static void SavePendingReviveIds(System.Collections.Generic.List<string> ids)
+        {
+            Account.SetString(KeyPendingRevives, ids.Count == 0 ? "" : string.Join(",", ids.ToArray()));
+        }
+
+        /// <summary>单人关卡中玩家确认使用复活卡：本地先预扣并排队，由服务端账本确认扣 1 张。</summary>
         public static bool ConsumeReviveCard()
         {
             if (!Account.IsLoggedIn) return false;
             if (ReviveCards <= 0) return false;
+            var ids = PendingReviveIds();
+            ids.Add(Guid.NewGuid().ToString("N"));
+            SavePendingReviveIds(ids);
             Account.SetInt(KeyRevive, ReviveCards - 1);
+            FlushPendingReviveConsumesAsync().Forget();
             return true;
+        }
+
+        /// <summary>
+        /// 把本地排队的使用请求逐条提交到 PayServer；同一个 requestId 重试不会重复扣卡。
+        /// 网络不可达或旧服务端不支持时保留队列，钱包刷新时仍会按未上传数预扣，重开/换关不会回涨。
+        /// </summary>
+        public static async UniTask FlushPendingReviveConsumesAsync()
+        {
+            // 若上一轮提交仍在等超时（例如刚断网又恢复），等待它结束再重新读取队列补发；
+            // 不能因为“已有 flush 在跑”就直接返回，否则恢复网络后这次补记会被漏掉。
+            while (reviveFlushing)
+                await UniTask.Delay(TimeSpan.FromMilliseconds(50), ignoreTimeScale: true);
+            if (!Account.IsLoggedIn) return;
+            reviveFlushing = true;
+            try
+            {
+                while (Account.IsLoggedIn)
+                {
+                    var user = Account.CurrentUser;
+                    var ids = PendingReviveIds();
+                    if (ids.Count == 0) break;
+                    var rid = ids[0];
+                    ShopUseReviveReply r = null;
+                    try { r = await ShopApi.ConsumeReviveAsync(user, rid); }
+                    catch (Exception ex) { Debug.LogWarning("[ReviveSync] 提交复活卡使用失败，保留队列稍后重试：" + ex.Message); break; }
+                    if (Account.CurrentUser != user) break;
+                    if (r != null && r.ok)
+                    {
+                        var now = PendingReviveIds();
+                        now.Remove(rid); SavePendingReviveIds(now);
+                        if (r.wallet != null) ApplyWallet(r.wallet);
+                        continue;
+                    }
+                    if (r != null && r.code == "no_revive_cards")
+                    {
+                        // 本地镜像曾比服务端多（过期/异常）：不能凭空造卡；丢弃这笔待同步并按服务端归零。
+                        var now = PendingReviveIds();
+                        now.Remove(rid); SavePendingReviveIds(now);
+                        if (r.wallet != null) ApplyWallet(r.wallet);
+                        Debug.LogWarning("[ReviveSync] 服务端库存不足，按服务端钱包归零");
+                        continue;
+                    }
+                    Debug.LogWarning("[ReviveSync] 服务端未确认复活卡使用，保留队列稍后重试：" +
+                                     (r != null ? r.code + " " + r.error : "空响应"));
+                    break;
+                }
+            }
+            finally { reviveFlushing = false; }
         }
     }
 }

@@ -39,6 +39,16 @@ namespace LumenTrail
     }
 
     [Serializable]
+    public class ShopUseReviveReply
+    {
+        public bool ok;
+        public string error = "";
+        public string code = "";
+        public string status = "";
+        public ShopWallet wallet;
+    }
+
+    [Serializable]
     public class ShopHealthReply
     {
         public bool ok;
@@ -71,6 +81,7 @@ namespace LumenTrail
 
         [Serializable] class UserReq { public string user = ""; }
         [Serializable] class BuyReq { public string user = ""; public string sku = ""; public string requestId = ""; }
+        [Serializable] class UseReviveReq { public string user = ""; public string requestId = ""; }
         [Serializable] class OrderCreateReq { public string user = ""; public string productId = ""; public string requestId = ""; }
         [Serializable] class OrderQueryReq { public string user = ""; public string orderId = ""; }
         [Serializable] class MockPayReq { public string orderId = ""; }
@@ -144,6 +155,15 @@ namespace LumenTrail
             var r = await PostJson<ShopBuyReply>("/api/shop/buy",
                 JsonUtility.ToJson(new BuyReq { user = user, sku = sku, requestId = requestId }), 6);
             if (!r.ok && string.IsNullOrEmpty(r.error)) r.error = "购买失败";
+            return r;
+        }
+
+        /// <summary>服务端账本原子扣 1 张复活卡；requestId 用于断线/重试幂等，不重复扣卡。</summary>
+        public static async UniTask<ShopUseReviveReply> ConsumeReviveAsync(string user, string requestId)
+        {
+            var r = await PostJson<ShopUseReviveReply>("/api/revive/consume",
+                JsonUtility.ToJson(new UseReviveReq { user = user, requestId = requestId }), 6);
+            if (!r.ok && string.IsNullOrEmpty(r.error)) r.error = "扣除复活卡失败";
             return r;
         }
 

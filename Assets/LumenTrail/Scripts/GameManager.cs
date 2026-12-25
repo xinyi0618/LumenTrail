@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Cysharp.Threading.Tasks;
 
 namespace LumenTrail
 {
@@ -191,6 +192,8 @@ namespace LumenTrail
             }
             // 月相小物：只有外观变化，不碰碰撞体、速度、生命上限或机关规则。
             ShopPerks.OnLevelStart(hero);
+            // 上局离线/断线时确认使用的复活卡：进关即重试提交到服务端账本，数量不会随重开回涨。
+            ShopAccount.FlushPendingReviveConsumesAsync().Forget();
         }
 
 

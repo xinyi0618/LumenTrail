@@ -40,6 +40,7 @@ POST /api/wallet                 {"user":"..."}
 POST /api/orders/create          {"user":"...","productId":"recharge_6","requestId":"..."}
 POST /api/orders/query           {"user":"...","orderId":"..."}
 POST /api/shop/buy               {"user":"...","sku":"char_luxi","requestId":"..."}
+POST /api/revive/consume         {"user":"...","requestId":"..."}  原子扣1张复活卡、revision++、幂等回执
 POST /api/mock/pay               {"orderId":"..."}（仅 mock 模式）
 GET  /mock/pay?order=...         模拟沙箱收银台页面
 POST /mock/pay/confirm           form order=...（模拟确认）
