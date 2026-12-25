@@ -255,7 +255,7 @@ namespace LumenTrail
             }
             var sep = Label(side, "SideTipTitle", "月相小知识", 19, Gold, 22f, 308f, 184f, 28f, TextAnchor.MiddleLeft, FontStyle.Bold);
             var tip = Label(side, "SideTip",
-                "月相是月亮碎下的柔光，也是小铺里的货币。\n\n· 1 元 = 10 月相\n· 首充 6 元档赠永久角色「星绒」\n· 两位月相角色各 188 月相\n· 小物只影响外观/续航，不绕过关卡规则",
+                "月相是月亮碎下的柔光，也是小铺里的货币。\n\n· 1 元 = 10 月相\n· 首充 6 元档赠永久角色「星绒」\n· 露汐/绯夜/霜绯各 188 月相\n· 小物只影响外观/续航，不绕过关卡规则",
                 15, TextDim, 20f, 344f, 184f, 300f);
             tip.lineSpacing = 1.25f;
             serviceText = Label(side, "Service", "支付服务：正在连接…", 15, new Color(0.72f, 0.78f, 0.95f), 20f, 686f, 190f, 92f);
@@ -361,16 +361,16 @@ namespace LumenTrail
             MoonIcon(info, "InfoMoon", 24f, 18f, 26f);
             Label(info, "InfoTitle", "月相说明", 22, Gold, 60f, 14f, 240f, 30f, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(info, "InfoBody",
-                "· 月相充值在 LumenTrailPayServer 创建订单，支付宝沙箱付款成功后由服务端核验并原子入账；本游戏端不保存商户私钥。\n· 首充「星绒」只送一次；两位 188 月相角色为露汐（潮音歌姬）与绯夜（星愿偶师），全账号永久拥有。\n· 小物：复活卡×10 = 60 月相；星屑旅伴 = 48 月相；称号 = 28 / 38 月相。所有装饰、复活卡均不替代关卡必蹲/必滑机关规则。",
+                "· 月相充值在 LumenTrailPayServer 创建订单，支付宝沙箱付款成功后由服务端核验并原子入账；本游戏端不保存商户私钥。\n· 首充「星绒」只送一次；三位 188 月相角色为露汐（潮音歌姬）、绯夜（星愿偶师）与霜绯（雪巫剑姬），全账号永久拥有。\n· 小物：复活卡×10 = 60 月相；星屑旅伴 = 48 月相；称号 = 28 / 38 月相。所有装饰、复活卡均不替代关卡必蹲/必滑机关规则。",
                 15, TextDim, 24f, 50f, 1515f, 88f);
         }
 
         // ---------------------------------------------------------- 角色橱窗
         void BuildCharactersTab()
         {
-            var ids = new[] { ShopAccount.PremiumXingrong, ShopAccount.PremiumLuxi, ShopAccount.PremiumFeiye };
+            var ids = new[] { ShopAccount.PremiumXingrong, ShopAccount.PremiumLuxi, ShopAccount.PremiumFeiye, ShopAccount.PremiumShuangfei };
             var all = CharacterCatalog.All();
-            const float cw = 510f, gap = 21f;
+            const float cw = 384f, gap = 12f, ch = 704f;
             for (var i = 0; i < ids.Length; i++)
             {
                 var def = CharacterCatalog.Get(ids[i]);
@@ -378,25 +378,25 @@ namespace LumenTrail
                 var owned = CharacterCatalog.IsUnlocked(idx);
                 var selected = owned && CharacterCatalog.CurrentIndex == idx;
                 var accent = i == 0 ? new Color(0.95f, 0.72f, 1f) : (i == 1 ? new Color(0.50f, 0.90f, 0.92f) : new Color(1f, 0.48f, 0.62f));
-                var card = Box(pageRoot, "HeroCard" + i, i * (cw + gap), 0f, cw, 768f);
+                var card = Box(pageRoot, "HeroCard" + i, i * (cw + gap), 0f, cw, ch);
                 PanelBg(card, i == 0 ? new Color(0.13f, 0.095f, 0.21f, 0.98f) : (i == 1 ? new Color(0.055f, 0.13f, 0.17f, 0.98f) : new Color(0.16f, 0.07f, 0.12f, 0.98f)));
                 Border(card, new Color(accent.r, accent.g, accent.b, selected ? 0.95f : 0.42f));
 
                 var halo = UiKit.Rect(card, "Halo");
-                UiKit.Place(halo, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(430f, 380f));
+                UiKit.Place(halo, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(340f, 330f));
                 var hi = halo.gameObject.AddComponent<Image>();
                 hi.sprite = UiSkins.RadialGlow;
                 hi.color = new Color(accent.r, accent.g, accent.b, 0.25f);
                 hi.raycastTarget = false;
                 var halo2 = UiKit.Rect(card, "HaloCore");
-                UiKit.Place(halo2, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -85f), new Vector2(270f, 280f));
+                UiKit.Place(halo2, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(230f, 230f));
                 var hi2 = halo2.gameObject.AddComponent<Image>();
                 hi2.sprite = UiSkins.CircleSolid;
                 hi2.color = new Color(accent.r, accent.g, accent.b, 0.08f);
                 hi2.raycastTarget = false;
 
                 var pv = UiKit.Rect(card, "Preview");
-                UiKit.Place(pv, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(256f, 320f));
+                UiKit.Place(pv, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(232f, 290f));
                 var pimg = pv.gameObject.AddComponent<Image>();
                 pimg.sprite = Art.Get(def.SpritePrefix + "signature_0");
                 if (pimg.sprite == null) pimg.sprite = Art.Get(def.SpritePrefix + "idle_0");
@@ -406,31 +406,31 @@ namespace LumenTrail
                 anim.image = pimg; anim.characterId = def.id;
 
                 var badgeText = i == 0 ? "首充 6 元赠礼" : "188 月相";
-                var badge = Box(card, "Badge", 20f, 20f, 176f, 30f);
+                var badge = Box(card, "Badge", 14f, 14f, 154f, 28f);
                 PanelBg(badge, new Color(accent.r, accent.g, accent.b, 0.92f));
                 if (i == 0)
-                    Label(badge, "T", badgeText, 15, new Color(0.10f, 0.07f, 0.12f), 0f, 0f, 176f, 30f, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(badge, "T", badgeText, 14, new Color(0.10f, 0.07f, 0.12f), 0f, 0f, 154f, 28f, TextAnchor.MiddleCenter, FontStyle.Bold);
                 else
                 {
-                    MoonIcon(badge, "BadgeMoon", 28f, 4f, 22f);
-                    Label(badge, "T", badgeText, 15, new Color(0.10f, 0.07f, 0.12f), 52f, 0f, 100f, 30f, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    MoonIcon(badge, "BadgeMoon", 22f, 3f, 22f);
+                    Label(badge, "T", badgeText, 14, new Color(0.10f, 0.07f, 0.12f), 47f, 0f, 94f, 28f, TextAnchor.MiddleLeft, FontStyle.Bold);
                 }
 
-                Label(card, "Name", def.displayName, 35, new Color(1f, 0.95f, 0.90f), 26f, 353f, 270f, 46f, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Label(card, "Title", def.title, 22, accent, 220f, 362f, 260f, 32f, TextAnchor.MiddleRight, FontStyle.Bold);
-                Label(card, "Prop", "手持：" + def.heldPropName + "  ·  招牌动作「" + def.signatureName + "」", 17, new Color(0.93f, 0.85f, 0.77f),
-                    26f, 402f, 458f, 28f);
-                var blurb = Label(card, "Blurb", def.shopBlurb + "\n" + def.description, 16, TextDim, 26f, 434f, 458f, 66f);
-                blurb.lineSpacing = 1.1f;
+                Label(card, "Name", def.displayName, 31, new Color(1f, 0.95f, 0.90f), 22f, 326f, 190f, 40f, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(card, "Title", def.title, 21, accent, 200f, 332f, 162f, 30f, TextAnchor.MiddleRight, FontStyle.Bold);
+                Label(card, "Prop", "手持：" + def.heldPropName + " · 「" + def.signatureName + "」", 15, new Color(0.93f, 0.85f, 0.77f),
+                    22f, 371f, 340f, 26f);
+                var blurb = Label(card, "Blurb", def.shopBlurb + "\n" + def.description, 15, TextDim, 22f, 400f, 340f, 86f);
+                blurb.lineSpacing = 1.12f;
 
-                var stats = "生命   3 + " + def.bonusHearts + " 心    ·    速度   ×" + def.speedMultiplier.ToString("0.00") +
-                            "\n跳跃   " + def.jumpCount + " 段 · ×" + def.jumpMultiplier.ToString("0.00") +
-                            "    ·    冲刺   ×" + def.dashMultiplier.ToString("0.00") + " / 冷却 ×" + def.dashCooldownMultiplier.ToString("0.00") +
-                            "\n空中   " + def.airDashCount + " 段冲刺    ·    月相角色：永久拥有";
-                var st = Label(card, "Stats", stats, 16, new Color(0.93f, 0.89f, 0.80f), 26f, 514f, 458f, 74f);
+                var stats = "生命 3 + " + def.bonusHearts + " 心  ·  速度 ×" + def.speedMultiplier.ToString("0.00") +
+                            "  ·  跳 " + def.jumpCount + " 段 ×" + def.jumpMultiplier.ToString("0.00") +
+                            "\n冲刺 ×" + def.dashMultiplier.ToString("0.00") + " / 冷却 ×" + def.dashCooldownMultiplier.ToString("0.00") +
+                            "  ·  空冲 " + def.airDashCount + " 段\n月相角色：永久拥有";
+                var st = Label(card, "Stats", stats, 15, new Color(0.93f, 0.89f, 0.80f), 22f, 492f, 340f, 66f);
                 st.lineSpacing = 1.16f;
                 var ownedText = owned ? (selected ? "● 当前出战" : "✓ 已拥有") : "未拥有";
-                Label(card, "Owned", ownedText, 17, owned ? accent : new Color(0.65f, 0.65f, 0.75f), 26f, 596f, 458f, 26f,
+                Label(card, "Owned", ownedText, 16, owned ? accent : new Color(0.65f, 0.65f, 0.75f), 22f, 562f, 340f, 24f,
                     TextAnchor.MiddleLeft, FontStyle.Bold);
 
                 var bid = ids[i];
@@ -439,22 +439,22 @@ namespace LumenTrail
                 {
                     MakeButton(card, "Equip", selected ? "正在使用" : "设为出战", 22,
                         selected ? new Color(0.24f, 0.27f, 0.36f) : new Color(0.34f, 0.56f, 0.65f),
-                        selected ? TextDim : TextMain, 26f, 636f, 458f, 56f,
+                        selected ? TextDim : TextMain, 22f, 596f, 340f, 54f,
                         () => SelectCharacter(bIdx).Forget());
                 }
                 else if (i == 0)
                 {
-                    MakeButton(card, "GoFirst", "去 6 元首充获得", 23, new Color(1f, 0.73f, 0.42f), new Color(0.18f, 0.09f, 0.08f),
-                        26f, 636f, 458f, 56f, () => { tab = 0; pendingMockOrder = ""; BuildTab(); UpdateTabColors(); Notice("选择 6 元档完成首充，即可把星绒抱回家。"); });
+                    MakeButton(card, "GoFirst", "去 6 元首充获得", 21, new Color(1f, 0.73f, 0.42f), new Color(0.18f, 0.09f, 0.08f),
+                        22f, 596f, 340f, 54f, () => { tab = 0; pendingMockOrder = ""; BuildTab(); UpdateTabColors(); Notice("选择 6 元档完成首充，即可把星绒抱回家。"); });
                 }
                 else
                 {
-                    var buyCharBtn = MakeButton(card, "BuyChar", "188 月相 · 购买", 23, new Color(0.42f, 0.31f, 0.73f), new Color(1f, 0.96f, 0.87f),
-                        26f, 636f, 458f, 56f, () => BuyAsync("char_" + ids[i]).Forget());
+                    var buyCharBtn = MakeButton(card, "BuyChar", "188 月相 · 购买", 21, new Color(0.42f, 0.31f, 0.73f), new Color(1f, 0.96f, 0.87f),
+                        22f, 596f, 340f, 54f, () => BuyAsync("char_" + ids[i]).Forget());
                     DecorateMoonButton(buyCharBtn, 32);
                 }
                 var tag = Label(card, "TagHint", owned ? "全账号永久角色 · 可随时切换" : (i == 0 ? "星绒：比常驻四位更慷慨的全能小偶师" : "比常驻与首充角色更强的月相限定"),
-                    14, new Color(0.65f, 0.67f, 0.82f), 26f, 708f, 458f, 24f, TextAnchor.MiddleLeft);
+                    14, new Color(0.65f, 0.67f, 0.82f), 22f, 666f, 340f, 24f, TextAnchor.MiddleLeft);
             }
         }
 

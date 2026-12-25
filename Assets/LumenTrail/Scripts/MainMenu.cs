@@ -877,9 +877,9 @@ namespace LumenTrail
         {
             var chars = CharacterCatalog.All();
 
-            const float cardW = 214f;
+            const float cardW = 188f;
             const float cardH = 330f;
-            const float gap = 16f;
+            const float gap = 12f;
 
             // ---- GridLayoutGroup 自动排列角色卡
             // 卡片放在内容区上半部，详情面板固定在下半部，互不重叠
@@ -1033,7 +1033,7 @@ namespace LumenTrail
                 // 锁提示
                 var lk = UiKit.Rect(rt, "Lock");
                 UiKit.Place(lk, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(w - 20f, 50f));
-                var lt = UiKit.Label(lk, "🔒 " + CharacterCatalog.UnlockHint(idx), 15,
+                var lt = UiKit.Label(lk, "🔒 " + CharacterCatalog.UnlockHint(idx), 14,
                     new Color(0.72f, 0.66f, 0.52f), TextAnchor.MiddleCenter, FontStyle.Bold);
                 lt.horizontalOverflow = HorizontalWrapMode.Wrap;
             }

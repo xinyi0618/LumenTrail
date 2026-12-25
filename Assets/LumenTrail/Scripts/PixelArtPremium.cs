@@ -415,6 +415,7 @@ namespace LumenTrail
         static Color32[] PSignature(CharacterDef d, int frame)
         {
             var f = ((frame % 4) + 4) % 4;
+            if (d.id == "shuangfei") return PSSignature(d, f);
             var px = PIdle(d, f == 1 || f == 3, f == 2);
             if (d.id == "xingrong")
             {

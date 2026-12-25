@@ -196,7 +196,7 @@ namespace LumenTrail
                     bonusHearts = 3
                 },
 
-                // ======================= 月相商城角色（三位女性，独立非提灯道具） =======================
+                // ======================= 月相商城角色（四位原创风格女性，独立非提灯道具） =======================
                 // 6元首充赠礼：星绒。三跳 + 双空冲 + 7 心；每一项都不低于四个常驻的最高值，部分项目更高。
                 new CharacterDef
                 {
@@ -279,6 +279,34 @@ namespace LumenTrail
                     premium = true, pricePoints = 188,
                     heldPropName = "梦貘星偶", signatureName = "星愿晚安",
                     shopBlurb = "夜想哥特弯月尖帽 · 188 月相 · 高跳续航"
+                },
+
+                // 18.8元 / 188月相：霜绯。原创银发雪巫剑姬，手持霜月太刀；红白巫女服、冰蓝长直发与雪刃剑舞。
+                new CharacterDef
+                {
+                    id = "shuangfei",
+                    displayName = "霜绯",
+                    title = "雪巫剑姬",
+                    description = "银发绯袴的原创雪巫剑姬。手持霜月太刀，三跳高跳、轻灵双空冲，还多 4 颗心（共 7 心）。",
+                    skin = new Color32(0xFA, 0xE3, 0xDC, 0xFF),
+                    skinShade = new Color32(0xDD, 0xB8, 0xB4, 0xFF),
+                    hair = new Color32(0xDD, 0xE9, 0xF7, 0xFF),
+                    hairLight = new Color32(0xFF, 0xFF, 0xFF, 0xFF),
+                    cloak = new Color32(0xFA, 0xF8, 0xF2, 0xFF),
+                    cloakShade = new Color32(0xB4, 0xC7, 0xDD, 0xFF),
+                    pants = new Color32(0xA8, 0x24, 0x47, 0xFF),
+                    lampGlow = new Color32(0xBE, 0xE9, 0xFF, 0xFF),
+                    accent = new Color32(0xFF, 0xD2, 0x72, 0xFF),
+                    speedMultiplier = 1.28f,
+                    jumpMultiplier = 1.22f,
+                    jumpCount = 3,
+                    dashMultiplier = 1.35f,
+                    dashCooldownMultiplier = 0.50f,
+                    airDashCount = 2,
+                    bonusHearts = 4,
+                    premium = true, pricePoints = 188,
+                    heldPropName = "霜月太刀", signatureName = "霜华祓舞",
+                    shopBlurb = "银发雪巫 × 霜月太刀 · 188 月相 · 新剑舞"
                 }
             };
         }

@@ -30,6 +30,7 @@ namespace LumenTrail
         {
             if (d.id == "luxi") return PLBuild(d, walk, air, wink);
             if (d.id == "feiye") return PFBuild(d, walk, air, wink);
+            if (d.id == "shuangfei") return PSBuild(d, walk, air, wink);
             return PXBuild(d, walk, air, wink);
         }
 

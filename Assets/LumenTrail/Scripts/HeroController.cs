@@ -193,6 +193,7 @@ namespace LumenTrail
         GameObject wispObject;
         SpriteRenderer wispSr;
         float wispPulseTimer;
+        float shuangfeiPulseTimer;
         int wispPulseCount;
         int afterimageBurstCount;
         int cloudStepsCreated;
@@ -943,6 +944,12 @@ namespace LumenTrail
                     signatureBuffDuration = 10f;
                     signatureBuffDesc = "10秒 灯灵替你挡下一次致命伤：保留1心并释放净焰，击败附近普通敌人";
                     break;
+                case "shuangfei":
+                    signatureBuffName = "霜华剑域";
+                    signatureBuffDuration = 10f;
+                    signatureBuffDesc = "10秒 霜华剑域随行：每1.5秒凝出霜刃斩击附近一名普通敌人（不攻击首领）";
+                    shuangfeiPulseTimer = 0.4f;
+                    break;
                 default:
                     signatureBuffName = "灯灵引路";
                     signatureBuffDuration = 12f;
@@ -993,6 +1000,34 @@ namespace LumenTrail
             else if (wispObject != null && wispObject.activeSelf)
             {
                 wispObject.SetActive(false);
+            }
+
+            // 霜绯 · 霜华祓舞：不借提灯光灵。独立冰蓝剑域定时凝出霜刃，斩击附近一只普通敌人。
+            if (ActiveBuffId == "shuangfei")
+            {
+                shuangfeiPulseTimer -= dt;
+                if (shuangfeiPulseTimer <= 0f)
+                {
+                    var frostTarget = FindNearestNormalEnemy(7f);
+                    if (frostTarget == null) shuangfeiPulseTimer = 0.2f;
+                    else
+                    {
+                        var fdir = frostTarget.transform.position.x >= transform.position.x ? 1 : -1;
+                        var fbeetle = frostTarget.GetComponent<BeetleEnemy>();
+                        if (fbeetle != null) fbeetle.TakeDamage(1, fdir);
+                        else
+                        {
+                            var fmoth = frostTarget.GetComponent<MothEnemy>();
+                            if (fmoth != null) fmoth.TakeDamage(1, fdir);
+                        }
+                        wispPulseCount++;
+                        shuangfeiPulseTimer = 1.5f;
+                        if (fx != null) fx.Hit(frostTarget.transform.position, fdir);
+                        BossFx.Spawn("sparkle", frostTarget.transform.position + Vector3.up * 0.45f,
+                            new Vector2(0.5f, 0.5f), new Vector2(1.2f, 1.2f), 0.35f,
+                            new Color(0.68f, 0.94f, 1f, 0.95f), 0.2f, 80f, 1f);
+                    }
+                }
             }
 
             // 残像在冲刺结束后才爆开；Buff 过期后已经留下的残像仍会正常结算。
@@ -1120,6 +1155,7 @@ namespace LumenTrail
             wispPulseCount = afterimageBurstCount = cloudStepsCreated = deathWardTriggerCount = 0;
             deathWardUsed = false;
             wispPulseTimer = 0f;
+            shuangfeiPulseTimer = 0f;
             signatureBuffUntil = 0f;
         }
 
@@ -1133,6 +1169,7 @@ namespace LumenTrail
                     case "ashan": return "追风旋身";
                     case "axiang": return "云端礼步";
                     case "aying": return "萤火守夜";
+                    case "shuangfei": return "霜华祓舞";
                     default: return "提灯问好";
                 }
             }
@@ -1170,6 +1207,17 @@ namespace LumenTrail
                     for (var i = 0; i < 4; i++)
                         BossFx.Spawn("sparkle", p + new Vector3((i - 1.5f) * 0.36f, 0.35f + i % 2 * 0.32f, 0f),
                             new Vector2(0.55f, 0.55f), new Vector2(1.2f, 1.2f), 0.62f, new Color(0.82f, 1f, 0.92f, 0.92f), 0.45f, 80f, 1f);
+                    break;
+                case "shuangfei": // 霜华祓舞：双环冰蓝剑域展开，六瓣霜星从刀锋迸散（无提灯/暖黄）
+                    BossFx.Spawn("ring", p, new Vector2(0.32f, 0.22f), new Vector2(2.05f, 0.95f), 0.55f, new Color(0.58f, 0.9f, 1f, 0.9f), 0f, 160f, 1f);
+                    BossFx.Spawn("ring", p + Vector3.up * 0.22f, new Vector2(0.26f, 0.18f), new Vector2(1.45f, 0.64f), 0.52f, new Color(0.9f, 0.98f, 1f, 0.88f), 0.12f, -220f, 1f);
+                    for (var i = 0; i < 6; i++)
+                    {
+                        var ia = (i * 60f + 15f) * Mathf.Deg2Rad;
+                        BossFx.Spawn("sparkle", p + new Vector3(Mathf.Cos(ia) * 0.72f, Mathf.Sin(ia) * 0.55f + 0.1f, 0f),
+                            new Vector2(0.46f, 0.46f), new Vector2(1.35f, 1.35f), 0.55f + i * 0.025f,
+                            new Color(0.74f, 0.94f, 1f, 0.95f), 0.25f, 100f, 1f);
+                    }
                     break;
                 default: // 阿萤 · 萤火守夜：一圈暖金萤火由近及远
                     BossFx.Spawn("ring", p, new Vector2(0.35f, 0.2f), new Vector2(1.85f, 0.9f), 0.55f, new Color(1f, 0.88f, 0.45f, 0.7f), 0f, 0f, 1f);

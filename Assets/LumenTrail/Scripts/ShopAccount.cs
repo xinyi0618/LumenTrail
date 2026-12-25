@@ -28,6 +28,7 @@ namespace LumenTrail
         public const string PremiumXingrong = "xingrong";
         public const string PremiumLuxi = "luxi";
         public const string PremiumFeiye = "feiye";
+        public const string PremiumShuangfei = "shuangfei";
         public const string KeyPoints = "Shop.Points";
         public const string KeyRevive = "Shop.ReviveCards";
         public const string KeyCompanionBunny = "Shop.Cosmetic.CompanionBunny";
@@ -36,7 +37,7 @@ namespace LumenTrail
         public const string KeyFirst6 = "Shop.First6Claimed";
         public const string KeyRevision = "Shop.WalletRevision";
 
-        public static readonly string[] PaidCharacterIds = { PremiumXingrong, PremiumLuxi, PremiumFeiye };
+        public static readonly string[] PaidCharacterIds = { PremiumXingrong, PremiumLuxi, PremiumFeiye, PremiumShuangfei };
 
         public static int Points { get { return Mathf.Max(0, Account.GetInt(KeyPoints, 0)); } }
         public static int ReviveCards { get { return Mathf.Max(0, Account.GetInt(KeyRevive, 0)); } }
