@@ -52,6 +52,10 @@ namespace LumenTrail
 
         // 暂停
         GameObject pausePanel;
+        // 复活卡选择弹框（仅单人致命伤且持有复活卡）
+        GameObject revivePanel;
+        Text reviveCountText;
+        Text reviveUseLabel;
 
         // 结算
         GameObject endPanel;
@@ -95,6 +99,7 @@ namespace LumenTrail
             BuildCenter();
             BuildControls();
             BuildPause();
+            BuildRevivePrompt();
             BuildEnd();
         }
 
@@ -874,6 +879,76 @@ namespace LumenTrail
             endPanel.SetActive(false);
         }
 
+        void BuildRevivePrompt()
+        {
+            var p = UiKit.Rect(root, "ReviveChoice");
+            UiKit.Stretch(p);
+            revivePanel = p.gameObject;
+
+            var ov = UiKit.Rect(p, "Ov");
+            UiKit.Stretch(ov);
+            var ovImg = ov.gameObject.AddComponent<Image>();
+            ovImg.color = new Color(0.015f, 0.01f, 0.035f, 0.84f);
+            ovImg.raycastTarget = true;
+
+            var box = UiKit.Rect(p, "Box");
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 510f));
+
+            var glow = UiKit.Rect(box, "Glow");
+            UiKit.Stretch(glow, -80f, -70f, -80f, -70f);
+            var glowImg = glow.gameObject.AddComponent<Image>();
+            glowImg.sprite = UiSkins.RadialGlow;
+            glowImg.color = new Color(1f, 0.55f, 0.68f, 0.20f);
+            glowImg.raycastTarget = false;
+
+            var boxImg = UiKit.Image(box, new Color(0.085f, 0.065f, 0.13f, 0.98f));
+            boxImg.sprite = UiSkins.RoundedPanel;
+            var stroke = UiKit.Rect(box, "Stroke");
+            UiKit.Stretch(stroke);
+            var stImg = stroke.gameObject.AddComponent<Image>();
+            stImg.sprite = UiSkins.RoundedOutline;
+            stImg.type = Image.Type.Sliced;
+            stImg.color = new Color(1f, 0.72f, 0.78f, 0.70f);
+            stImg.raycastTarget = false;
+
+            var titleRt = UiKit.Rect(box, "Title");
+            UiKit.Place(titleRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(600f, 56f));
+            var title = UiKit.Label(titleRt, "复 活 卡 · 是否续行？", 36, new Color(1f, 0.78f, 0.84f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.AddOutline(title, new Color(0.22f, 0.06f, 0.10f, 0.9f), 2f);
+
+            var bodyRt = UiKit.Rect(box, "Body");
+            UiKit.Place(bodyRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -104f), new Vector2(600f, 112f));
+            var body = UiKit.Label(bodyRt, "刚才的一击将耗尽生命。\n要消耗 1 张复活卡，原地保留 1 心并弹起续行吗？", 23, UiKit.TextMain);
+            body.lineSpacing = 1.22f;
+
+            var countRt = UiKit.Rect(box, "Count");
+            UiKit.Place(countRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -226f), new Vector2(560f, 36f));
+            reviveCountText = UiKit.Label(countRt, "当前持有复活卡：0 张", 22, UiKit.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            var useRt = UiKit.Rect(box, "Use");
+            UiKit.Place(useRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -284f), new Vector2(470f, 62f));
+            var useBtn = UiKit.Button(useRt, "使用复活卡（剩 0 张）", 24, new Color(0.50f, 0.25f, 0.38f, 0.97f), UiKit.TextMain);
+            useBtn.onClick.AddListener(() => OnReviveChoice(true));
+            reviveUseLabel = useRt.Find("Text").GetComponent<Text>();
+
+            var noRt = UiKit.Rect(box, "Decline");
+            UiKit.Place(noRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -358f), new Vector2(470f, 54f));
+            var noBtn = UiKit.Button(noRt, "不用，接受本局结束", 21, new Color(0.18f, 0.16f, 0.25f, 0.96f), UiKit.TextDim);
+            noBtn.onClick.AddListener(() => OnReviveChoice(false));
+
+            var hintRt = UiKit.Rect(box, "Hint");
+            UiKit.Place(hintRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -430f), new Vector2(600f, 26f));
+            UiKit.Label(hintRt, "使用后：复活卡 -1 · 保留 1 心 · 原地弹起 · 1.8 秒护幕", 17, new Color(0.72f, 0.74f, 0.86f));
+
+            revivePanel.SetActive(false);
+        }
+
+        void OnReviveChoice(bool use)
+        {
+            Sound.Play("ui");
+            if (GameManager.Instance != null) GameManager.Instance.ResolveRevivePrompt(use);
+        }
+
         // ============================================================ 更新
 
         void Update()
@@ -1024,7 +1099,19 @@ namespace LumenTrail
             RefreshLavaHud(gm);
 
             // 暂停
-            if (pausePanel != null) pausePanel.SetActive(gm.IsPaused);
+            if (revivePanel != null)
+            {
+                var reviveShow = gm.RevivePromptOpen;
+                if (revivePanel.activeSelf != reviveShow) revivePanel.SetActive(reviveShow);
+                if (reviveShow)
+                {
+                    if (reviveCountText != null) reviveCountText.text = "当前持有复活卡：" + ShopAccount.ReviveCards + " 张";
+                    if (reviveUseLabel != null) reviveUseLabel.text = "使用复活卡（剩 " + ShopAccount.ReviveCards + " 张）";
+                }
+            }
+
+            // 暂停
+            if (pausePanel != null) pausePanel.SetActive(gm.IsPaused && !gm.RevivePromptOpen);
 
             // 结算
             if (endPanel != null)

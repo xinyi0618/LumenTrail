@@ -195,6 +195,11 @@ namespace LumenTrail
             var px = SWBuildCore(d, -1, 0, f == 2, f);
             SOutline(px);
             if (px.Length != SW * SH) return px;
+            // 四帧大幅剑舞：整身随招式倾斜/上挑/回旋并抬离地面，避免只在原站姿上叠一层小光效。
+            if (f == 0) px = PTransformCanvas(px, SW, SH, 48f, 4f, -4f, 0.93f, 0.95f, 0, 1, false);
+            else if (f == 1) px = PTransformCanvas(px, SW, SH, 48f, 4f, 6f, 0.92f, 1.01f, 1, 3, false);
+            else if (f == 2) px = PTransformCanvas(px, SW, SH, 48f, 4f, -7f, 0.93f, 1.01f, -1, 2, false);
+            else px = PTransformCanvas(px, SW, SH, 48f, 4f, 5f, 0.93f, 0.93f, 1, 0, false);
             var rose = new Color32(0xF2, 0x4B, 0x6C, 255);
             var pink = new Color32(0xFF, 0x8F, 0xA4, 255);
             var pale = new Color32(0xFF, 0xE1, 0xE6, 255);

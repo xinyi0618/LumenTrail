@@ -43,6 +43,9 @@ namespace LumenTrail
         public int pricePoints = 0;
         public string heldPropName = "";
         public string signatureName = "";
+        /// <summary>付费角色的常驻专属特性（不是速度/跳高数值加点，而是独立触发规则）。</summary>
+        public string traitName = "";
+        public string traitDesc = "";
         public string shopBlurb = "";
 
         public string SpritePrefix { get { return "hero_" + id + "_"; } }
@@ -71,6 +74,11 @@ namespace LumenTrail
                 if (dashCooldownMultiplier < 0.85f) parts.Append("· 冲刺快 ");
                 if (airDashCount >= 2) parts.Append("· 空中冲刺x2 ");
                 if (bonusHearts > 0) parts.Append("· +" + bonusHearts + " 生命");
+                if (!string.IsNullOrEmpty(traitName))
+                {
+                    parts.Clear();
+                    parts.Append("4心 · ").Append(traitName);
+                }
 
                 return parts.ToString().Trim();
             }
@@ -197,13 +205,13 @@ namespace LumenTrail
                 },
 
                 // ======================= 月相商城角色（四位原创风格女性，独立非提灯道具） =======================
-                // 6元首充赠礼：星绒。三跳 + 双空冲 + 7 心；每一项都不低于四个常驻的最高值，部分项目更高。
+                // 6元首充赠礼：星绒。四心；专属「绒兔护心」周期挡伤，招牌首次 Buff 进一步缩短护心冷却并回血。
                 new CharacterDef
                 {
                     id = "xingrong",
                     displayName = "星绒",
                     title = "绒月偶师",
-                    description = "抱着月兔绒偶的温柔偶师。三段跳、高跳、空中双冲刺、冲刺迅速，还多 4 颗心（共 7 心）。",
+                    description = "抱着月兔绒偶的守护偶师。4心；绒兔每14秒替你挡一次伤，招牌期间挡伤还回1心。三段跳、空中双冲刺。",
                     skin = new Color32(0xFF, 0xE3, 0xCF, 0xFF),
                     skinShade = new Color32(0xE8, 0xBA, 0xA4, 0xFF),
                     hair = new Color32(0xC8, 0x8F, 0xD8, 0xFF),
@@ -219,19 +227,20 @@ namespace LumenTrail
                     dashMultiplier = 1.32f,
                     dashCooldownMultiplier = 0.56f,
                     airDashCount = 2,
-                    bonusHearts = 4,
+                    bonusHearts = 1,
                     premium = true, firstRechargeGift = true, pricePoints = 0,
                     heldPropName = "月兔绒偶", signatureName = "绒兔抱抱",
-                    shopBlurb = "绘本兔耳兜帽 · 首充 6 元档即送 · 永久角色"
+                    traitName = "绒兔护心", traitDesc = "绒兔护心：每14秒自动挡下一次伤害（不扣心）；首次招牌「绒月暖绒」10秒内护心冷却缩短为4秒，每次挡伤回复1心，发动时立刻回复1心。",
+                    shopBlurb = "4心 · 绒兔护心 · 首充 6 元档即送"
                 },
 
-                // 18.8元 / 188月相：露汐。速度与冲刺天花板，整体高于星绒与全部常驻。
+                // 18.8元 / 188月相：露汐。四心；专属「潮音踏浪」每次冲刺释放音浪，招牌首次进入共鸣大幅强化。
                 new CharacterDef
                 {
                     id = "luxi",
                     displayName = "露汐",
                     title = "潮音歌姬",
-                    description = "轻摇珍珠海螺八音盒的潮音歌姬。三跳高跳、极速冲刺、空中双冲刺，多 4 颗心（共 7 心）。",
+                    description = "轻摇海螺八音盒的潮音歌姬。4心；每次冲刺射出潮音音浪，伤2.8格内普通敌人1点。极速三段跳、极速冲刺、双空冲。",
                     skin = new Color32(0xFF, 0xE5, 0xD7, 0xFF),
                     skinShade = new Color32(0xE6, 0xB7, 0xA6, 0xFF),
                     hair = new Color32(0x45, 0xA8, 0xBE, 0xFF),
@@ -247,19 +256,20 @@ namespace LumenTrail
                     dashMultiplier = 1.36f,
                     dashCooldownMultiplier = 0.46f,
                     airDashCount = 2,
-                    bonusHearts = 4,
+                    bonusHearts = 1,
                     premium = true, pricePoints = 188,
                     heldPropName = "珍珠海螺八音盒", signatureName = "潮音旋舞",
-                    shopBlurb = "海潮单肩鱼尾礼服 · 188 月相 · 极速潮音"
+                    traitName = "潮音踏浪", traitDesc = "潮音踏浪：每次冲刺在起点释放海沫音浪，伤2.8格内普通敌人1点（1.25秒间隔，不伤首领）；首次招牌「潮音共鸣」10秒内音浪扩至4.2格、伤害+1（2点），冲刺冷却压至0.25秒，音浪间隔缩至0.75秒。",
+                    shopBlurb = "4心 · 潮音踏浪 · 188 月相"
                 },
 
-                // 18.8元 / 188月相：夜祈。高跳与更高生命，全面强于星绒及常驻。（内部兼容 id 仍为 feiye）
+                // 18.8元 / 188月相：夜祈。四心；专属「夜星坠愿」空中跳跃召来流星打击，招牌首次进入夜想连发。
                 new CharacterDef
                 {
                     id = "feiye",
                     displayName = "夜祈",
                     title = "星愿偶师",
-                    description = "怀抱梦貘星偶的祈愿偶师。三跳高跳、轻盈急速、空中双冲刺，还多 5 颗心（共 8 心）。",
+                    description = "怀抱梦貘星偶的祈愿偶师。4心；二/三段跳召来夜星流星，伤6格内最近普通敌人1点。高跳三段跳、轻盈双空冲。",
                     skin = new Color32(0xFF, 0xDE, 0xCB, 0xFF),
                     skinShade = new Color32(0xE0, 0xAF, 0x9C, 0xFF),
                     hair = new Color32(0x7C, 0x2D, 0x58, 0xFF),
@@ -275,10 +285,11 @@ namespace LumenTrail
                     dashMultiplier = 1.34f,
                     dashCooldownMultiplier = 0.52f,
                     airDashCount = 2,
-                    bonusHearts = 5,
+                    bonusHearts = 1,
                     premium = true, pricePoints = 188,
                     heldPropName = "梦貘星偶", signatureName = "星愿晚安",
-                    shopBlurb = "夜想哥特弯月尖帽 · 188 月相 · 高跳续航"
+                    traitName = "夜星坠愿", traitDesc = "夜星坠愿：二/三段跳召来夜星流星，伤6格内最近普通敌人1点（0.35秒间隔）；首次招牌「星愿夜想」10秒内每次空中跳召来2枚夜星（合计2点），索敌扩至8格、间隔缩至0.22秒。",
+                    shopBlurb = "4心 · 夜星坠愿 · 188 月相"
                 },
 
                 // 18.8元 / 188月相：霜绯。按用户声明已获授权及公开立绘参考重绘：银白高马尾、红白渐变大刀、绯色长裙。
@@ -287,7 +298,7 @@ namespace LumenTrail
                     id = "shuangfei",
                     displayName = "霜绯",
                     title = "雪巫剑姬",
-                    description = "银白高马尾、眼角泪痣的绯裙雪巫剑姬。手持绯白渐变霜月太刀，三跳高跳、轻灵双空冲，还多 4 颗心（共 7 心）。",
+                    description = "银白高马尾、眼角泪痣的绯裙雪巫剑姬。4心；从空中落地震出踏雪斩，伤2.6格内普通敌人1点。三跳高跳、双空冲，手持绯白渐变霜月太刀。",
                     skin = new Color32(0xFA, 0xE3, 0xDC, 0xFF),
                     skinShade = new Color32(0xDD, 0xB8, 0xB4, 0xFF),
                     hair = new Color32(0xDD, 0xE9, 0xF7, 0xFF),
@@ -303,10 +314,11 @@ namespace LumenTrail
                     dashMultiplier = 1.35f,
                     dashCooldownMultiplier = 0.50f,
                     airDashCount = 2,
-                    bonusHearts = 4,
+                    bonusHearts = 1,
                     premium = true, pricePoints = 188,
                     heldPropName = "霜月太刀", signatureName = "霜华祓舞",
-                    shopBlurb = "银白高马尾 × 绯白渐变太刀 · 188 月相 · 新剑舞"
+                    traitName = "踏雪斩", traitDesc = "踏雪斩：从空中落地震出红白霜刃，伤2.6格内普通敌人1点（0.8秒间隔）；首次招牌「霜华剑域」10秒内每1.5秒凝红白霜刃自动斩击，落地斩扩至4.4格、伤害+1（2点），间隔缩至0.45秒。",
+                    shopBlurb = "4心 · 踏雪斩 · 188 月相"
                 }
             };
         }

@@ -44,7 +44,7 @@ namespace LumenTrail
         static readonly ItemInfo[] Items =
         {
             new ItemInfo { sku="revive_10", name="复活卡 × 10", glyph="♥", price=60, tint=new Color(1f,0.47f,0.56f),
-                desc="单人关卡受到致命伤时自动消耗 1 张：原地保留 1 心并获得短暂护幕。不会绕过必蹲/必滑等关卡判定。",
+                desc="单人关卡受到致命伤时暂停并弹框询问；玩家点“使用”才消耗 1 张：保留 1 心并原地弹起、获得 1.8 秒护幕。点“不用”则正常结算。不会绕过必蹲/必滑等关卡判定。",
                 detail="日常小物 · 十张成组" },
             new ItemInfo { sku="companion_bunny", name="星屑旅伴 · 绒月兔", glyph="✦", price=48, tint=new Color(0.83f,0.74f,1f),
                 desc="永久：一只抱月的小绒兔会绕着你漂流，纯装饰，不影响手感、数值或任何机关判定。",
@@ -423,10 +423,11 @@ namespace LumenTrail
                 var blurb = Label(card, "Blurb", def.shopBlurb + "\n" + def.description, 15, TextDim, 22f, 400f, 340f, 86f);
                 blurb.lineSpacing = 1.12f;
 
-                var stats = "生命 3 + " + def.bonusHearts + " 心  ·  速度 ×" + def.speedMultiplier.ToString("0.00") +
-                            "  ·  跳 " + def.jumpCount + " 段 ×" + def.jumpMultiplier.ToString("0.00") +
-                            "\n冲刺 ×" + def.dashMultiplier.ToString("0.00") + " / 冷却 ×" + def.dashCooldownMultiplier.ToString("0.00") +
-                            "  ·  空冲 " + def.airDashCount + " 段\n月相角色：永久拥有";
+                var maxHearts = 3 + def.bonusHearts;
+                var stats = "生命 " + maxHearts + " 心  ·  专属特性「" + def.traitName + "」" +
+                            "\n速度 ×" + def.speedMultiplier.ToString("0.00") + "  ·  跳 " + def.jumpCount + " 段 ×" + def.jumpMultiplier.ToString("0.00") +
+                            "  ·  空冲 " + def.airDashCount + " 段" +
+                            "\n冲刺 ×" + def.dashMultiplier.ToString("0.00") + " / 冷却 ×" + def.dashCooldownMultiplier.ToString("0.00") + "  ·  月相永久角色";
                 var st = Label(card, "Stats", stats, 15, new Color(0.93f, 0.89f, 0.80f), 22f, 492f, 340f, 66f);
                 st.lineSpacing = 1.16f;
                 var ownedText = owned ? (selected ? "● 当前出战" : "✓ 已拥有") : "未拥有";
@@ -450,7 +451,7 @@ namespace LumenTrail
                 else
                 {
                     var buyCharBtn = MakeButton(card, "BuyChar", "188 月相 · 购买", 21, new Color(0.42f, 0.31f, 0.73f), new Color(1f, 0.96f, 0.87f),
-                        22f, 596f, 340f, 54f, () => BuyAsync("char_" + ids[i]).Forget());
+                        22f, 596f, 340f, 54f, () => BuyAsync("char_" + bid).Forget());
                     DecorateMoonButton(buyCharBtn, 32);
                 }
                 var tag = Label(card, "TagHint", owned ? "全账号永久角色 · 可随时切换" : (i == 0 ? "星绒：比常驻四位更慷慨的全能小偶师" : "比常驻与首充角色更强的月相限定"),
@@ -501,7 +502,7 @@ namespace LumenTrail
                     DecorateMoonButton(buyGoodsBtn, 27);
                 }
             }
-            var note = Label(pageRoot, "GoodsNote", "♡ 小物说明：复活卡只在单人关卡致命伤时自动消耗；星屑旅伴和称号为纯装饰。所有商品都不绕过下蹲/滑铲机关，不改变关卡判定。", 16,
+            var note = Label(pageRoot, "GoodsNote", "♡ 小物说明：复活卡只在单人关卡致命伤时弹框，由你选择是否消耗使用；星屑旅伴和称号为纯装饰。所有商品都不绕过下蹲/滑铲机关，不改变关卡判定。", 16,
                 TextDim, 4f, 746f, 1560f, 30f);
         }
 

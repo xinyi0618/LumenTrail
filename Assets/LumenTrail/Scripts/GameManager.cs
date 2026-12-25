@@ -41,6 +41,10 @@ namespace LumenTrail
         public bool IsGameOver { get; private set; }
         public bool IsLevelComplete { get; private set; }
         public bool IsPaused { get; private set; }
+        /// <summary>单人致命伤且背包有复活卡：暂停并等待玩家选择是否消耗。联机/无卡不走此弹框。</summary>
+        public bool RevivePromptOpen { get; private set; }
+        int revivePromptDamage;
+        string revivePromptReason = "";
         public bool IsInvulnerable { get { return invulnForever || Time.time < invulnUntil || HasShield; } }
         public float Elapsed { get { return Time.time - startTime; } }
 
@@ -314,6 +318,9 @@ namespace LumenTrail
 
         void Update()
         {
+            // 致命伤决策弹框：必须先由玩家点“使用复活卡”或“不用”，期间不接受暂停/重开/移动输入。
+            if (RevivePromptOpen) { Time.timeScale = 0f; return; }
+
             if (KeyBindings.Pressed(GameAction.Pause))
             {
                 if (IsLevelComplete || IsGameOver)
@@ -511,7 +518,20 @@ namespace LumenTrail
 
         public void DamageHero(int amount, string reason)
         {
-            if (IsInvulnerable || IsGameOver) return;
+            if (IsInvulnerable || IsGameOver || RevivePromptOpen) return;
+
+            // 星绒「绒兔护心」：独立于免费角色与复活卡，由绒兔挡下一击（不扣心）。
+            if (hero != null && hero.TryAbsorbHitWithRabbit())
+            {
+                invulnUntil = Time.time + invulnTime;
+                Sound.Play("checkpoint");
+                var bunnyBuff = hero.HasSignatureBuff;
+                Toast(bunnyBuff
+                    ? "绒月暖绒：绒兔挡下这一击并回复1心（护心冷却 4 秒）"
+                    : "绒兔护心：绒偶替你挡下这一击，不扣心（下次就绪 14 秒）");
+                BroadcastSharedHearts();
+                return;
+            }
 
             // 阿萤「灯灵代偿」：致命伤由灯灵吞没，保留 1 心并净化附近普通敌人。
             if (Hearts - amount <= 0 && hero != null && hero.TryInterceptLethalDamage())
@@ -523,18 +543,15 @@ namespace LumenTrail
                 return;
             }
 
-            // 月相小物·复活卡：仅单人致命伤自动消耗1张，原地保留1心并给 1.8 秒护幕。
-            // 普通受伤/非致命扣血不消耗；必蹲/必滑机关自己的回检查点规则仍然优先，不能用卡绕过。
-            if (!TwoPlayerMode && Hearts - amount <= 0 && ShopAccount.ReviveCards > 0 && ShopAccount.ConsumeReviveCard())
+            // 月相小物·复活卡：仅单人致命伤且有库存时暂停并询问玩家；不再自动消耗。
+            // 玩家点“使用”才扣1张并保留1心；点“不用”才结算致命伤。
+            if (!TwoPlayerMode && Hearts - amount <= 0 && ShopAccount.ReviveCards > 0)
             {
-                Hearts = 1;
-                invulnUntil = Time.time + 1.8f;
-                Sound.Play("checkpoint");
-                if (hero != null) hero.DoStompBounce(10.5f);
-                var fx = ParticleFx.Instance;
-                if (fx != null && hero != null) fx.Ring(hero.transform.position + Vector3.up * 0.2f);
-                Toast("复活卡自动生效：保留 1 心原地续行（剩余 " + ShopAccount.ReviveCards + " 张）");
-                BroadcastSharedHearts();
+                RevivePromptOpen = true;
+                revivePromptDamage = amount;
+                revivePromptReason = reason ?? "";
+                Time.timeScale = 0f;
+                Sound.Play("ui");
                 return;
             }
 
@@ -565,6 +582,54 @@ namespace LumenTrail
             if (TwoPlayerMode && LanNetwork.Instance != null)
                 LanNetwork.Instance.SendEvent("hurt");
             BroadcastSharedHearts();
+        }
+
+        /// <summary>只回复现有生命，不超过本局上限；供星绒首次招牌与护心挡伤回血使用。</summary>
+        public void RestoreHearts(int amount)
+        {
+            if (amount <= 0 || IsGameOver) return;
+            Hearts = Mathf.Min(MaxHearts, Hearts + amount);
+            BroadcastSharedHearts(true);
+        }
+
+        /// <summary>复活卡选择弹框的结果；只有玩家明确点“使用”才消耗一张。</summary>
+        public void ResolveRevivePrompt(bool useCard)
+        {
+            if (!RevivePromptOpen) return;
+            var amount = revivePromptDamage; revivePromptDamage = 0;
+            var reason = revivePromptReason; revivePromptReason = "";
+            bool used = false;
+            if (useCard && !TwoPlayerMode && ShopAccount.ReviveCards > 0 && ShopAccount.ConsumeReviveCard())
+            {
+                used = true;
+                Hearts = 1;
+                invulnUntil = Time.time + 1.8f;
+                Sound.Play("checkpoint");
+                if (hero != null) hero.DoStompBounce(10.5f);
+                var fx = ParticleFx.Instance;
+                if (fx != null && hero != null) fx.Ring(hero.transform.position + Vector3.up * 0.2f);
+                Toast("复活卡生效：选择续行，保留 1 心并弹起（剩余 " + ShopAccount.ReviveCards + " 张）");
+                BroadcastSharedHearts();
+            }
+            RevivePromptOpen = false;
+            if (!used)
+            {
+                // 玩家拒绝，或选择时卡已用尽：结算刚才推迟的致命伤。
+                Hearts = Mathf.Max(0, Hearts - amount);
+                invulnUntil = Time.time + invulnTime;
+                if (Hearts <= 0)
+                {
+                    Hearts = 0;
+                    IsGameOver = true;
+                    Sound.Play("die");
+                    if (hero != null) hero.PlayDeath();
+                    PlayDeathEffect();
+                    if (TwoPlayerMode && LanNetwork.Instance != null) LanNetwork.Instance.SendEvent("dead");
+                    BroadcastSharedHearts();
+                }
+                else if (!string.IsNullOrEmpty(reason)) Toast(reason);
+            }
+            if (!IsPaused) Time.timeScale = 1f;
         }
 
         /// <summary>角色倒下的特效：粒子爆发 + 屏幕黑边。</summary>

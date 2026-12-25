@@ -413,60 +413,159 @@ namespace LumenTrail
             PCircle(px, cx + 11, cy - 2, 1, gold);
         }
 
-        // ------------------------------------------------------------ 四帧可爱招牌动作
+        // ------------------------------------------------------------ 四帧大幅招牌动作
+        /// <summary>整张 48×60 立绘绕脚底旋转/俯仰/弹跳/镜像（最近邻），让四帧的剪影幅度明显大于待机呼吸。</summary>
+        static Color32[] PTransformCanvas(Color32[] src, int w, int h, float pivotX, float pivotY,
+            float angleDeg, float scaleX, float scaleY, int dx, int dy, bool flipX)
+        {
+            var dst = Fill(w, h, new Color32(0, 0, 0, 0));
+            var rad = angleDeg * Mathf.Deg2Rad;
+            var cs = Mathf.Cos(rad); var sn = Mathf.Sin(rad);
+            for (var y = 0; y < h; y++)
+            {
+                for (var x = 0; x < w; x++)
+                {
+                    var qx = x - pivotX - dx; var qy = y - pivotY - dy;
+                    var rx = cs * qx + sn * qy; var ry = -sn * qx + cs * qy;
+                    var lx = rx / scaleX; var ly = ry / scaleY;
+                    if (flipX) lx = -lx;
+                    var ix = Mathf.RoundToInt(pivotX + lx); var iy = Mathf.RoundToInt(pivotY + ly);
+                    if (ix < 0 || ix >= w || iy < 0 || iy >= h) continue;
+                    dst[y * w + x] = src[iy * w + ix];
+                }
+            }
+            return dst;
+        }
+
+        static void PBigHeart(Color32[] p, int cx, int cy, int size, Color32 fill, Color32 hi)
+        {
+            if (size < 2) { PHeart(p, cx, cy, fill); return; }
+            var s = (float)size;
+            for (var dy = -size; dy <= size; dy++)
+                for (var dx = -size - 1; dx <= size + 1; dx++)
+                {
+                    var x = dx / s; var y = (dy + 0.2f) / s;
+                    var q = x * x + y * y - 1f;
+                    if (q * q * q - x * x * y * y * y > 0f) continue;
+                    var col = dy > 0 && dx < 0 && dy < size / 2 + 1 && dx > -size / 2 ? hi : fill;
+                    PRect(p, cx + dx, cy + dy, 1, 1, col);
+                }
+        }
+
+        static void PBigNote(Color32[] p, int x, int y, int s, Color32 c)
+        {
+            PCircle(p, x, y, s, c); PCircle(p, x - 1, y + 1, Mathf.Max(1, s / 2), new Color32(255, 255, 255, 255));
+            PRect(p, x + s, y, Mathf.Max(1, s / 2), s * 3, c); PRect(p, x + s - 1, y + s * 3, s + 2, Mathf.Max(1, s / 2), c);
+            PRect(p, x + s + s + 1, y + s * 2, Mathf.Max(1, s / 2), s + 1, c);
+        }
+
+        static void PBigStar(Color32[] p, int cx, int cy, int r, Color32 c, Color32 core)
+        {
+            PRect(p, cx - r, cy, r * 2 + 1, 1, c);
+            PRect(p, cx, cy - r, 1, r * 2 + 1, c);
+            for (var i = 1; i <= Mathf.Max(1, r - 2); i++) { PRect(p, cx - i, cy - i, 1, 1, c); PRect(p, cx + i, cy - i, 1, 1, c); PRect(p, cx - i, cy + i, 1, 1, c); PRect(p, cx + i, cy + i, 1, 1, c); }
+            PCircle(p, cx, cy, 1, core);
+        }
+
+        static void PArc(Color32[] p, float cx, float cy, float radius, float a0, float a1, int width, Color32 c)
+        {
+            var steps = Mathf.Max(8, Mathf.RoundToInt(Mathf.Abs(a1 - a0) * 0.55f));
+            for (var i = 0; i <= steps; i++)
+            {
+                var a = Mathf.Lerp(a0, a1, i / (float)steps) * Mathf.Deg2Rad;
+                var x = Mathf.RoundToInt(cx + Mathf.Cos(a) * radius); var y = Mathf.RoundToInt(cy + Mathf.Sin(a) * radius);
+                if (width <= 1) { if (x >= 0 && x < PW && y >= 0 && y < PH) p[y * PW + x] = c; }
+                else PRound(p, x - width / 2, y - width / 2, width, width, Mathf.Max(1, width / 2), c);
+            }
+        }
+
         static Color32[] PSignature(CharacterDef d, int frame)
         {
             var f = ((frame % 4) + 4) % 4;
             var px = PIdle(d, f == 1 || f == 3, f == 2);
             if (d.id == "xingrong")
             {
-                // 「绒兔抱抱」：三颗粉心从兔偶怀里飘起，兔子耳朵旁星光闪动
-                var pink = new Color32(255, 132, 180, 255);
-                var pale = new Color32(255, 211, 231, 255);
-                var pts = new[] { new[] { 39, 39 }, new[] { 33, 48 }, new[] { 43, 52 }, new[] { 29, 54 } };
-                for (var i = 0; i < 4; i++)
+                // 「绒兔抱抱」：身体左右挤抱摆动 + 上下弹跳，剪影 ±5°，大粉心从怀抱向四面迸出。
+                var ang = f == 0 ? -4f : (f == 1 ? 5f : (f == 2 ? -5f : 4f));
+                var sy = f == 1 ? 1.04f : (f == 2 ? 1.025f : (f == 0 ? 0.965f : 0.955f));
+                var dy = f == 1 ? 3 : (f == 2 ? 2 : (f == 0 ? 1 : 0));
+                px = PTransformCanvas(px, PW, PH, 24f, 4f, ang, 0.955f, sy, 0, dy, false);
+                var pink = new Color32(255, 126, 180, 255); var pale = new Color32(255, 221, 238, 255);
+                var roseDeep = new Color32(225, 83, 142, 255); var white = new Color32(255, 251, 253, 255);
+                int[,] hearts = { { 6, 41, 5 }, { 42, 40, 5 }, { 4, 29, 4 }, { 43, 29, 4 }, { 14, 8, 4 }, { 35, 9, 4 } };
+                for (var i = 0; i < hearts.GetLength(0); i++)
                 {
-                    var yy = pts[i][1] + f * 2 + (i % 2 == 0 ? 1 : 0);
-                    var xx = pts[i][0] + (f - 1) * (i % 2 == 0 ? 1 : -1);
-                    if (yy < PH - 4) PHeart(px, Mathf.Clamp(xx, 4, 43), Mathf.Min(PH - 4, yy), i % 2 == 0 ? pink : pale);
+                    var dir = i % 2 == 0 ? -1 : 1;
+                    var hx = Mathf.Clamp(hearts[i, 0] + (f == 1 ? -dir * 2 : (f == 3 ? dir : 0)), 3, 44);
+                    var hy = Mathf.Clamp(hearts[i, 1] + f * 2 + (i >= 4 ? f : -f / 2), 4, 56);
+                    PBigHeart(px, hx, hy, hearts[i, 2], i % 2 == 0 ? pink : pale, white);
                 }
-                PSpark(px, 8 + f * 3, 47 + (f % 2) * 3, new Color32(255, 244, 188, 255));
-                PSpark(px, 44 - f, 34 + (f % 2) * 4, pale);
+                PArc(px, 26, 29, 18 + f * 2, 182 + f * 15, 352 + f * 15, 2, pink);
+                PArc(px, 26, 29, 13 + f, 10 + f * 10, 150 + f * 10, 2, pale);
+                PArc(px, 26, 29, 22 + f, 220, 320, 1, white);
+                PSpark(px, 7 + f * 3, 50 - f, new Color32(255, 246, 190, 255));
+                PSpark(px, 44 - f * 2, 16 + f * 2, pale);
+                PHeart(px, 24 + (f - 1) * 3, 53 - f, iColor(f, pink, pale));
             }
             else if (d.id == "luxi")
             {
-                // 「潮音旋舞」：海泡与音符绕身旋转，脚尖一圈涟漪
-                var aqua = new Color32(165, 246, 239, 255);
-                var pale = new Color32(232, 255, 250, 255);
+                // 「潮音旋舞」：大幅左右旋身（镜像回旋）+ 8° 舞姿倾斜、上下起伏；大音符与整圈潮环。
+                var tapTwirl = f == 1 || f == 3;
+                var ang = f == 0 ? -8f : (f == 1 ? 6f : (f == 2 ? 8f : -6f));
+                var sy = f == 1 || f == 2 ? 1.015f : 0.95f;
+                var dy = f == 1 ? 3 : (f == 2 ? 2 : (f == 0 ? 1 : 0));
+                var dx = f == 0 ? -1 : (f == 2 ? 1 : 0);
+                px = PTransformCanvas(px, PW, PH, 24f, 4f, ang, 0.925f, sy, dx, dy, tapTwirl);
+                var aqua = new Color32(156, 249, 241, 255); var pale = new Color32(236, 255, 252, 255);
+                var gold = new Color32(255, 231, 160, 255); var deep = new Color32(70, 198, 207, 255);
+                PArc(px, 24, 30 + f, 25, f * 36, f * 36 + 150, 2, aqua);
+                PArc(px, 24, 30 + f, 25, 180 + f * 36, 330 + f * 36, 2, pale);
+                PArc(px, 24, 23, 18 + f * 2, 20 + f * 45, 160 + f * 45, 2, gold);
+                for (var i = 0; i < 4; i++) PArc(px, 24, 5 + i * 2 + (f % 2), 11 + i * 4, 188, 352, 1, i % 2 == 0 ? pale : aqua);
                 for (var i = 0; i < 5; i++)
                 {
                     var a = (i * 72 + f * 35) * Mathf.Deg2Rad;
-                    var bx = Mathf.Clamp(Mathf.RoundToInt(24 + Mathf.Cos(a) * (19 + (i % 2) * 2)), 2, 45);
-                    var by = Mathf.Clamp(Mathf.RoundToInt(24 + Mathf.Sin(a) * 20 + 4), 3, 56);
+                    var bx = Mathf.Clamp(Mathf.RoundToInt(24 + Mathf.Cos(a) * 20), 3, 44);
+                    var by = Mathf.Clamp(Mathf.RoundToInt(27 + Mathf.Sin(a) * 21 + 3), 3, 56);
                     PRing(px, bx, by, 2 + (i % 2), i % 2 == 0 ? aqua : pale);
                 }
-                PNote(px, 8 + f * 2, 39 + (f % 2) * 5, new Color32(255, 230, 160, 255));
-                PNote(px, 39 - f, 48 + (f % 2) * 2, pale);
-                for (var i = 0; i < 5; i++) PCircle(px, 16 + i * 4, 2 + (f % 2), 1, aqua);
+                PBigNote(px, 4 + (f % 2) * 2, 37 + (f % 2) * 4, 3, gold);
+                PBigNote(px, 38 - f, 44 - (f % 2) * 2, 3, pale);
+                PNote(px, 14 + f, 54, aqua);
+                for (var i = 0; i < 6; i++) PCircle(px, 12 + i * 6, 2 + ((f + i) % 2), 1, i % 2 == 0 ? aqua : pale);
             }
             else
             {
-                // 「星愿晚安」：弯月、星愿与 Zzz 睡符缓缓绕着梦貘星偶
-                var gold = new Color32(255, 226, 142, 255);
-                var pale = new Color32(255, 244, 219, 255);
-                var rose = new Color32(255, 192, 214, 255);
-                for (var i = 0; i < 4; i++)
+                // 「星愿晚安」：抱偶轻摇并整身升起（6°/弹跳4px），大弯月、星雨、Zzz 从手上飘向夜空。
+                var ang = f == 0 ? -4f : (f == 1 ? 5f : (f == 2 ? -6f : 6f));
+                var sy = f == 1 ? 1.035f : (f == 2 ? 1.025f : (f == 0 ? 0.97f : 0.96f));
+                var dy = f == 1 ? 3 : (f == 2 ? 2 : (f == 0 ? 1 : 0));
+                var dx = f == 0 ? 0 : (f == 1 ? -1 : 1);
+                px = PTransformCanvas(px, PW, PH, 24f, 4f, ang, 0.95f, sy, dx, dy, false);
+                var gold = new Color32(255, 228, 148, 255); var pale = new Color32(255, 247, 225, 255);
+                var rose = new Color32(255, 192, 222, 255); var violet = new Color32(206, 180, 255, 255);
+                PArc(px, 24, 28 + (f % 2), 25, 205 + f * 12, 335 + f * 12, 2, gold);
+                PArc(px, 24, 28 + (f % 2), 20 + f, 8 + f * 18, 96 + f * 18, 1, violet);
+                PBigStar(px, 8 + (f % 2) * 2, 50 - f, 4, gold, pale);
+                PBigStar(px, 42 - f, 51 + (f % 2) * 2, 4, rose, pale);
+                PBigStar(px, 31 + f, 56, 3, pale, gold);
+                for (var i = 0; i < 5; i++)
                 {
-                    var yy = 36 + i * 5 + f * 2;
-                    if (yy < PH - 3) PSpark(px, 43 - (i % 2) * 3, yy, i % 2 == 0 ? gold : rose);
+                    var yy = 16 + i * 7 + f * 2; var xx = 5 + (i % 2) * 3 + ((f + i) % 2) * 2;
+                    if (yy < PH - 3) { PBigStar(px, Mathf.Clamp(xx, 3, 44), yy, i % 2 == 0 ? 3 : 2, i % 2 == 0 ? gold : rose, pale); }
                 }
-                PSpark(px, 30, 55 - (f % 2), gold);
-                PCircle(px, 9, 50 - (f % 2), 4, gold); PCircle(px, 11, 51 - (f % 2), 3, new Color32(0, 0, 0, 0));
-                PZ(px, 39, 43 + f * 2, 5, pale);
-                PZ(px, 34, 51 + f, 3, rose);
+                // 左上大弯月（像素掩膜形成月牙）
+                PCircle(px, 8, 51 - (f % 2), 6, gold); PCircle(px, 10, 52 - (f % 2), 5, new Color32(0, 0, 0, 0));
+                PBigStar(px, 29, 57 - (f % 2), 3, gold, pale);
+                PZ(px, 38 - f * 2, 44 + f * 2, 6, pale);
+                PZ(px, 33 + f * 2, 51 + f, 4, rose);
+                PZ(px, 39, 36 + f, 3, violet);
+                PSpark(px, 22 + f * 2, 55, gold); PSpark(px, 9 + f, 20, rose);
             }
             return px;
         }
+
+        static Color32 iColor(int f, Color32 a, Color32 b) { return (f & 1) == 0 ? a : b; }
 
         static void PHeart(Color32[] p, int x, int y, Color32 c)
         {

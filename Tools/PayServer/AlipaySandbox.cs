@@ -79,14 +79,16 @@ namespace LumenTrail.PayServer
         static string FormatAmount(int fen) { return (fen / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); }
         static string NowStamp() { return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture); }
 
-        static string Canonical(Dictionary<string, string> p)
+        static string Canonical(Dictionary<string, string> p, bool includeSignType = false)
         {
             var keys = new List<string>(p.Keys);
             keys.Sort(StringComparer.Ordinal);
             var sb = new StringBuilder();
             foreach (var k in keys)
             {
-                if (k == "sign" || k == "sign_type") continue;
+                // 请求加签：只排除 sign，sign_type=RSA2 必须参与（支付宝网关实际验签串含它）。
+                // 异步通知 / 同步响应验签：sign 与 sign_type 都不参与。
+                if (k == "sign" || (k == "sign_type" && !includeSignType)) continue;
                 var v = p[k] ?? "";
                 if (v.Length == 0) continue;
                 if (sb.Length > 0) sb.Append("&");
@@ -110,10 +112,12 @@ namespace LumenTrail.PayServer
             p["sign_type"] = "RSA2";
             p["timestamp"] = NowStamp();
             p["version"] = "1.0";
-            p["notify_url"] = string.IsNullOrEmpty(cfg.notifyUrl) ? cfg.publicBaseUrl.TrimEnd('/') + "/api/alipay/notify" : cfg.notifyUrl;
-            p["return_url"] = string.IsNullOrEmpty(cfg.returnUrl) ? cfg.publicBaseUrl.TrimEnd('/') + "/pay/return" : cfg.returnUrl;
+            // notify_url 必须是支付宝服务器可访问的公网地址；单机沙箱没有隧道时不要发送
+            // localhost 假回调，支付结果由 /api/orders/query 主动查单 + RSA2 验签确认。
+            if (!string.IsNullOrEmpty(cfg.notifyUrl)) p["notify_url"] = cfg.notifyUrl;
+            if (!string.IsNullOrEmpty(cfg.returnUrl)) p["return_url"] = cfg.returnUrl;
             p["biz_content"] = Json.Serialize(biz);
-            p["sign"] = SignRsa2(Canonical(p), cfg.merchantPrivateKeyFile);
+            p["sign"] = SignRsa2(Canonical(p, true), cfg.merchantPrivateKeyFile);
             return p;
         }
 
@@ -147,11 +151,15 @@ namespace LumenTrail.PayServer
                 p["timestamp"] = NowStamp();
                 p["version"] = "1.0";
                 p["biz_content"] = "{\"out_trade_no\":\"" + orderId + "\"}";
-                p["sign"] = SignRsa2(Canonical(p), cfg.merchantPrivateKeyFile);
-                var form = Canonical(p) + "&sign=" + Uri.EscapeDataString(p["sign"]) + "&sign_type=RSA2";
+                p["sign"] = SignRsa2(Canonical(p, true), cfg.merchantPrivateKeyFile);
+                var form = FormUrlEncoded(p);
                 ConfigureTls(false);
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                 var req = (HttpWebRequest)WebRequest.Create(cfg.gateway.IndexOf("http", StringComparison.OrdinalIgnoreCase) == 0 ? cfg.gateway : "https://" + cfg.gateway);
                 req.Method = "POST";
+                req.Proxy = null;
+                req.KeepAlive = false;
+                req.ServicePoint.Expect100Continue = false;
                 req.Timeout = Math.Max(3, cfg.queryTimeoutSeconds) * 1000;
                 req.ReadWriteTimeout = req.Timeout;
                 req.ContentType = "application/x-www-form-urlencoded; charset=utf-8";
@@ -189,6 +197,21 @@ namespace LumenTrail.PayServer
             }
             catch (Exception ex) { result.error = ex.Message; }
             return result;
+        }
+
+        static string FormUrlEncoded(Dictionary<string, string> p)
+        {
+            var keys = new List<string>(p.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            var sb = new StringBuilder();
+            foreach (var k in keys)
+            {
+                var v = p[k] ?? "";
+                if (v.Length == 0) continue;
+                if (sb.Length > 0) sb.Append("&");
+                sb.Append(Uri.EscapeDataString(k)).Append("=").Append(Uri.EscapeDataString(v));
+            }
+            return sb.ToString();
         }
 
         static bool VerifyResponseSignature(string raw, string nodeName, string sign, string publicKeyPem)
