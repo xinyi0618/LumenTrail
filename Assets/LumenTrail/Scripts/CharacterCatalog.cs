@@ -234,13 +234,13 @@ namespace LumenTrail
                     shopBlurb = "4心 · 绒兔护心 · 首充 6 元档即送"
                 },
 
-                // 18.8元 / 188月相：露汐。四心；专属「潮音踏浪」每次冲刺释放音浪，招牌首次进入共鸣大幅强化。
+                // 18.8元 / 188月相：露汐。四心；专属「潮音回响」冲刺留泡，回身拾取刷新冲刺并补回空中机动。
                 new CharacterDef
                 {
                     id = "luxi",
                     displayName = "露汐",
                     title = "潮音歌姬",
-                    description = "轻摇海螺八音盒的潮音歌姬。4心；每次冲刺射出潮音音浪，伤2.8格内普通敌人1点。极速三段跳、极速冲刺、双空冲。",
+                    description = "轻摇海螺八音盒的潮音歌姬。4心；冲刺留下潮音泡，回身拾取可刷新冲刺并补回空中跳/空冲。极速三段跳、双空冲。",
                     skin = new Color32(0xFF, 0xE5, 0xD7, 0xFF),
                     skinShade = new Color32(0xE6, 0xB7, 0xA6, 0xFF),
                     hair = new Color32(0x45, 0xA8, 0xBE, 0xFF),
@@ -259,17 +259,17 @@ namespace LumenTrail
                     bonusHearts = 1,
                     premium = true, pricePoints = 188,
                     heldPropName = "珍珠海螺八音盒", signatureName = "潮音旋舞",
-                    traitName = "潮音踏浪", traitDesc = "潮音踏浪：每次冲刺在起点释放海沫音浪，伤2.8格内普通敌人1点（1.25秒间隔，不伤首领）；首次招牌「潮音共鸣」10秒内音浪扩至4.2格、伤害+1（2点），冲刺冷却压至0.25秒，音浪间隔缩至0.75秒。",
-                    shopBlurb = "4心 · 潮音踏浪 · 188 月相"
+                    traitName = "潮音回响", traitDesc = "潮音回响：每次冲刺在原地留下潮音泡（4秒，不伤害敌人）；回身碰到后立刻刷新冲刺冷却，并补回1次已用的空中跳跃/空中冲刺。首次招牌「潮音共鸣」10秒内每次留下双生潮音泡（8秒），可分别拾取回响。",
+                    shopBlurb = "4心 · 潮音回响 · 188 月相"
                 },
 
-                // 18.8元 / 188月相：夜祈。四心；专属「夜星坠愿」空中跳跃召来流星打击，招牌首次进入夜想连发。
+                // 18.8元 / 188月相：夜祈。四心；专属「夜星入梦」空中跳跃召眠星，使普通敌人入眠（非伤害）。
                 new CharacterDef
                 {
                     id = "feiye",
                     displayName = "夜祈",
                     title = "星愿偶师",
-                    description = "怀抱梦貘星偶的祈愿偶师。4心；二/三段跳召来夜星流星，伤6格内最近普通敌人1点。高跳三段跳、轻盈双空冲。",
+                    description = "怀抱梦貘星偶的祈愿偶师。4心；二/三段跳召眠星，让附近普通敌人原地入眠而不造成伤害。高跳三段跳、轻盈双空冲。",
                     skin = new Color32(0xFF, 0xDE, 0xCB, 0xFF),
                     skinShade = new Color32(0xE0, 0xAF, 0x9C, 0xFF),
                     hair = new Color32(0x7C, 0x2D, 0x58, 0xFF),
@@ -288,8 +288,8 @@ namespace LumenTrail
                     bonusHearts = 1,
                     premium = true, pricePoints = 188,
                     heldPropName = "梦貘星偶", signatureName = "星愿晚安",
-                    traitName = "夜星坠愿", traitDesc = "夜星坠愿：二/三段跳召来夜星流星，伤6格内最近普通敌人1点（0.35秒间隔）；首次招牌「星愿夜想」10秒内每次空中跳召来2枚夜星（合计2点），索敌扩至8格、间隔缩至0.22秒。",
-                    shopBlurb = "4心 · 夜星坠愿 · 188 月相"
+                    traitName = "夜星入梦", traitDesc = "夜星入梦：二/三段跳召眠星，让6格内最近普通敌人入眠2.2秒（不造成伤害，受击会醒）；首次招牌「星愿夜想」10秒内每次空中跳让最多2名普通敌人入眠约4秒，索敌8格、间隔0.22秒。",
+                    shopBlurb = "4心 · 夜星入梦 · 188 月相"
                 },
 
                 // 18.8元 / 188月相：霜绯。按用户声明已获授权及公开立绘参考重绘：银白高马尾、红白渐变大刀、绯色长裙。
@@ -298,7 +298,7 @@ namespace LumenTrail
                     id = "shuangfei",
                     displayName = "霜绯",
                     title = "雪巫剑姬",
-                    description = "银白高马尾、眼角泪痣的绯裙雪巫剑姬。4心；从空中落地震出踏雪斩，伤2.6格内普通敌人1点。三跳高跳、双空冲，手持绯白渐变霜月太刀。",
+                    description = "银白高马尾、眼角泪痣的绯裙雪巫剑姬。4心；空中落地唤霜蝶，自动拾取附近光屑/灯芯。三跳高跳、双空冲，手持绯白渐变霜月太刀。",
                     skin = new Color32(0xFA, 0xE3, 0xDC, 0xFF),
                     skinShade = new Color32(0xDD, 0xB8, 0xB4, 0xFF),
                     hair = new Color32(0xDD, 0xE9, 0xF7, 0xFF),
@@ -317,8 +317,8 @@ namespace LumenTrail
                     bonusHearts = 1,
                     premium = true, pricePoints = 188,
                     heldPropName = "霜月太刀", signatureName = "霜华祓舞",
-                    traitName = "踏雪斩", traitDesc = "踏雪斩：从空中落地震出红白霜刃，伤2.6格内普通敌人1点（0.8秒间隔）；首次招牌「霜华剑域」10秒内每1.5秒凝红白霜刃自动斩击，落地斩扩至4.4格、伤害+1（2点），间隔缩至0.45秒。",
-                    shopBlurb = "4心 · 踏雪斩 · 188 月相"
+                    traitName = "踏雪寻珍", traitDesc = "踏雪寻珍：从空中落地唤霜蝶，自动拾取6.5格内最近一枚光屑或灯芯（2.4秒间隔，不伤害敌人）；首次招牌「霜华蝶引」10秒内落地一次唤3只霜蝶（12格），另有蝶群每1.4秒自行寻1件。",
+                    shopBlurb = "4心 · 踏雪寻珍 · 188 月相"
                 }
             };
         }

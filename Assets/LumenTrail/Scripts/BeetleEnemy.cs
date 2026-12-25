@@ -28,11 +28,15 @@ namespace LumenTrail
         float t;
         float flash;
         float stun;
+        float sleepTimer;
         float turnCooldown;
         int maxHealth;
 
         public int CurrentHealth { get { return Mathf.Max(0, health); } }
         public int MaxHealth { get { return Mathf.Max(1, maxHealth); } }
+        /// <summary>夜祈夜星命中后的入眠剩余秒数（不扣血；受击会醒）。</summary>
+        public float SleepRemaining { get { return Mathf.Max(0f, sleepTimer); } }
+        public bool IsAsleep { get { return sleepTimer > 0f && !dead; } }
 
         void Awake()
         {
@@ -60,7 +64,7 @@ namespace LumenTrail
             if (anim != null && anim.runtimeAnimatorController != null)
             {
                 // Animator 状态机：Crawl ↔ Stunned（受击 0.22s 内定格）
-                anim.SetBool("IsStunned", stun > 0f);
+                anim.SetBool("IsStunned", stun > 0f || sleepTimer > 0f);
             }
             else if (sr != null)
             {
@@ -91,6 +95,13 @@ namespace LumenTrail
             if (dead || body == null) return;
 
             if (stun > 0f) { stun -= Time.fixedDeltaTime; return; }
+
+            if (sleepTimer > 0f)
+            {
+                sleepTimer -= Time.fixedDeltaTime;
+                body.velocity = new Vector2(0f, body.velocity.y);
+                return;
+            }
 
             if (turnCooldown > 0f)
             {
@@ -192,6 +203,7 @@ namespace LumenTrail
             health -= amount;
             flash = 0.2f;
             stun = 0.22f;
+            sleepTimer = 0f; // 受到伤害会惊醒
 
             if (body != null) body.velocity = new Vector2(fromSign * 7f, 4.5f);
 
@@ -199,9 +211,18 @@ namespace LumenTrail
             else Sound.Play("stomp");
         }
 
+        /// <summary>夜祈「夜星入梦」：不造成伤害，只让敌人原地入眠；可被任意伤害惊醒。</summary>
+        public void Sleep(float seconds)
+        {
+            if (dead) return;
+            sleepTimer = Mathf.Max(sleepTimer, seconds);
+            if (body != null) body.velocity = new Vector2(0f, body.velocity.y);
+        }
+
         void Die()
         {
             dead = true;
+            sleepTimer = 0f;
             if (body != null) { body.velocity = Vector2.zero; body.simulated = false; }
 
             var fx = ParticleFx.Instance;
@@ -226,6 +247,7 @@ namespace LumenTrail
             health = maxHealth;
             flash = 0f;
             stun = 0f;
+            sleepTimer = 0f;
             turnCooldown = 0f;
             right = startRight;
             t = 0f;

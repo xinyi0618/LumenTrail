@@ -38,10 +38,14 @@ namespace LumenTrail
         float t;
         bool dead;
         float flash;
+        float sleepTimer;
         int maxHealth;
 
         public int CurrentHealth { get { return Mathf.Max(0, health); } }
         public int MaxHealth { get { return Mathf.Max(1, maxHealth); } }
+        /// <summary>夜祈夜星命中后的入眠剩余秒数（不扣血；受击会醒）。</summary>
+        public float SleepRemaining { get { return Mathf.Max(0f, sleepTimer); } }
+        public bool IsAsleep { get { return sleepTimer > 0f && !dead; } }
 
         Mode mode = Mode.Drift;
         float modeTimer;
@@ -90,6 +94,13 @@ namespace LumenTrail
         void FixedUpdate()
         {
             if (dead || body == null) return;
+
+            if (sleepTimer > 0f)
+            {
+                sleepTimer -= Time.fixedDeltaTime;
+                body.velocity = Vector2.zero;
+                return;
+            }
 
             var hero = GameManager.Instance != null ? GameManager.Instance.hero : null;
             var pos = (Vector2)transform.position;
@@ -192,15 +203,25 @@ namespace LumenTrail
 
             health -= amount;
             flash = 0.2f;
+            sleepTimer = 0f; // 受到伤害会惊醒
 
             if (body != null) body.velocity = new Vector2(fromSign * 9f, 5f);
 
             if (health <= 0) Die();
         }
 
+        /// <summary>夜祈「夜星入梦」：不造成伤害，只让灯蛾悬停入眠；可被任意伤害惊醒。</summary>
+        public void Sleep(float seconds)
+        {
+            if (dead) return;
+            sleepTimer = Mathf.Max(sleepTimer, seconds);
+            if (body != null) body.velocity = Vector2.zero;
+        }
+
         void Die()
         {
             dead = true;
+            sleepTimer = 0f;
 
             var fx = ParticleFx.Instance;
             if (fx != null)
@@ -223,6 +244,7 @@ namespace LumenTrail
             dead = false;
             health = maxHealth;
             flash = 0f;
+            sleepTimer = 0f;
             mode = Mode.Drift;
             modeTimer = Random.Range(0.5f, 2f);
             cooldownTimer = 0f;

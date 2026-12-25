@@ -13,6 +13,8 @@ namespace LumenTrail
         float phase, t;
         bool taken;
 
+        public bool IsAvailable { get { return !taken; } }
+
         void Awake()
         {
             sr = GetComponent<SpriteRenderer>();
@@ -55,7 +57,19 @@ namespace LumenTrail
         {
             if (taken) return;
             if (other.GetComponent<HeroController>() == null) return;
+            Collect();
+        }
 
+        /// <summary>霜绯「踏雪寻珍」的霜蝶代拾：与角色亲自碰到走同一入账/特效流程，taken 防重复。</summary>
+        public bool CollectBySkill()
+        {
+            if (taken) return false;
+            Collect();
+            return true;
+        }
+
+        void Collect()
+        {
             taken = true;
 
             if (GameManager.Instance != null)
