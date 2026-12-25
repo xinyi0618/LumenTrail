@@ -255,7 +255,7 @@ namespace LumenTrail
             }
             var sep = Label(side, "SideTipTitle", "月相小知识", 19, Gold, 22f, 308f, 184f, 28f, TextAnchor.MiddleLeft, FontStyle.Bold);
             var tip = Label(side, "SideTip",
-                "月相是月亮碎下的柔光，也是小铺里的货币。\n\n· 1 元 = 10 月相\n· 首充 6 元档赠永久角色「星绒」\n· 露汐/绯夜/霜绯各 188 月相\n· 小物只影响外观/续航，不绕过关卡规则",
+                "月相是月亮碎下的柔光，也是小铺里的货币。\n\n· 1 元 = 10 月相\n· 首充 6 元档赠永久角色「星绒」\n· 露汐/夜祈/霜绯各 188 月相\n· 小物只影响外观/续航，不绕过关卡规则",
                 15, TextDim, 20f, 344f, 184f, 300f);
             tip.lineSpacing = 1.25f;
             serviceText = Label(side, "Service", "支付服务：正在连接…", 15, new Color(0.72f, 0.78f, 0.95f), 20f, 686f, 190f, 92f);
@@ -361,7 +361,7 @@ namespace LumenTrail
             MoonIcon(info, "InfoMoon", 24f, 18f, 26f);
             Label(info, "InfoTitle", "月相说明", 22, Gold, 60f, 14f, 240f, 30f, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(info, "InfoBody",
-                "· 月相充值在 LumenTrailPayServer 创建订单，支付宝沙箱付款成功后由服务端核验并原子入账；本游戏端不保存商户私钥。\n· 首充「星绒」只送一次；三位 188 月相角色为露汐（潮音歌姬）、绯夜（星愿偶师）与霜绯（雪巫剑姬），全账号永久拥有。\n· 小物：复活卡×10 = 60 月相；星屑旅伴 = 48 月相；称号 = 28 / 38 月相。所有装饰、复活卡均不替代关卡必蹲/必滑机关规则。",
+                "· 月相充值在 LumenTrailPayServer 创建订单，支付宝沙箱付款成功后由服务端核验并原子入账；本游戏端不保存商户私钥。\n· 首充「星绒」只送一次；三位 188 月相角色为露汐（潮音歌姬）、夜祈（星愿偶师）与霜绯（雪巫剑姬），全账号永久拥有。\n· 小物：复活卡×10 = 60 月相；星屑旅伴 = 48 月相；称号 = 28 / 38 月相。所有装饰、复活卡均不替代关卡必蹲/必滑机关规则。",
                 15, TextDim, 24f, 50f, 1515f, 88f);
         }
 

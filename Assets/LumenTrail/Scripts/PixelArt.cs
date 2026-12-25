@@ -141,8 +141,9 @@ namespace LumenTrail
             int frame;
             if (TryParseHero(key, out cdef, out pose, out frame))
             {
-                // 月相商店角色：48x60 更高密度像素画，PPU=48 保持与常驻角色相同物理大小。
-                w = cdef.premium ? 48 : 32; h = cdef.premium ? 60 : 40;
+                // 月相商店角色：48x60；授权参照重绘的霜绯使用 96x120 / PPU96，物理大小仍为 1.0x1.25。
+                w = cdef.id == "shuangfei" ? 96 : (cdef.premium ? 48 : 32);
+                h = cdef.id == "shuangfei" ? 120 : (cdef.premium ? 60 : 40);
                 px = HeroPixels(cdef, pose, frame);
             }
             else

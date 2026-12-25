@@ -421,7 +421,7 @@ namespace LumenTrail.PayServer
                 switch (sku)
                 {
                     case "char_luxi": price = 188; if (w.ownedCharacters.Contains("luxi")) { code = "already_owned"; msg = "已拥有露汐「潮音歌姬」"; } break;
-                    case "char_feiye": price = 188; if (w.ownedCharacters.Contains("feiye")) { code = "already_owned"; msg = "已拥有绯夜「星愿偶师」"; } break;
+                    case "char_feiye": price = 188; if (w.ownedCharacters.Contains("feiye")) { code = "already_owned"; msg = "已拥有夜祈「星愿偶师」"; } break;
                     case "char_shuangfei": price = 188; if (w.ownedCharacters.Contains("shuangfei")) { code = "already_owned"; msg = "已拥有霜绯「雪巫剑姬」"; } break;
                     case "revive_10": price = 60; if (w.reviveCards > 980) { code = "inventory_cap"; msg = "复活卡持有已达上限"; } break;
                     case "companion_bunny": price = 48; if (w.companionBunny) { code = "already_owned"; msg = "已拥有星屑旅伴·绒月兔"; } break;

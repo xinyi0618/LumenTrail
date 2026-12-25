@@ -253,11 +253,11 @@ namespace LumenTrail
                     shopBlurb = "海潮单肩鱼尾礼服 · 188 月相 · 极速潮音"
                 },
 
-                // 18.8元 / 188月相：绯夜。高跳与更高生命，全面强于星绒及常驻。
+                // 18.8元 / 188月相：夜祈。高跳与更高生命，全面强于星绒及常驻。（内部兼容 id 仍为 feiye）
                 new CharacterDef
                 {
                     id = "feiye",
-                    displayName = "绯夜",
+                    displayName = "夜祈",
                     title = "星愿偶师",
                     description = "怀抱梦貘星偶的祈愿偶师。三跳高跳、轻盈急速、空中双冲刺，还多 5 颗心（共 8 心）。",
                     skin = new Color32(0xFF, 0xDE, 0xCB, 0xFF),
@@ -281,13 +281,13 @@ namespace LumenTrail
                     shopBlurb = "夜想哥特弯月尖帽 · 188 月相 · 高跳续航"
                 },
 
-                // 18.8元 / 188月相：霜绯。原创银发雪巫剑姬，手持霜月太刀；红白巫女服、冰蓝长直发与雪刃剑舞。
+                // 18.8元 / 188月相：霜绯。按用户声明已获授权及公开立绘参考重绘：银白高马尾、红白渐变大刀、绯色长裙。
                 new CharacterDef
                 {
                     id = "shuangfei",
                     displayName = "霜绯",
                     title = "雪巫剑姬",
-                    description = "银发绯袴的原创雪巫剑姬。手持霜月太刀，三跳高跳、轻灵双空冲，还多 4 颗心（共 7 心）。",
+                    description = "银白高马尾、眼角泪痣的绯裙雪巫剑姬。手持绯白渐变霜月太刀，三跳高跳、轻灵双空冲，还多 4 颗心（共 7 心）。",
                     skin = new Color32(0xFA, 0xE3, 0xDC, 0xFF),
                     skinShade = new Color32(0xDD, 0xB8, 0xB4, 0xFF),
                     hair = new Color32(0xDD, 0xE9, 0xF7, 0xFF),
@@ -306,7 +306,7 @@ namespace LumenTrail
                     bonusHearts = 4,
                     premium = true, pricePoints = 188,
                     heldPropName = "霜月太刀", signatureName = "霜华祓舞",
-                    shopBlurb = "银发雪巫 × 霜月太刀 · 188 月相 · 新剑舞"
+                    shopBlurb = "银白高马尾 × 绯白渐变太刀 · 188 月相 · 新剑舞"
                 }
             };
         }

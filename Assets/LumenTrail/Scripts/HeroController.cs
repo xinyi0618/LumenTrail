@@ -947,7 +947,7 @@ namespace LumenTrail
                 case "shuangfei":
                     signatureBuffName = "霜华剑域";
                     signatureBuffDuration = 10f;
-                    signatureBuffDesc = "10秒 霜华剑域随行：每1.5秒凝出霜刃斩击附近一名普通敌人（不攻击首领）";
+                    signatureBuffDesc = "10秒 霜华剑域随行：每1.5秒凝出红白霜刃斩击附近一名普通敌人（不攻击首领）";
                     shuangfeiPulseTimer = 0.4f;
                     break;
                 default:
@@ -1208,15 +1208,15 @@ namespace LumenTrail
                         BossFx.Spawn("sparkle", p + new Vector3((i - 1.5f) * 0.36f, 0.35f + i % 2 * 0.32f, 0f),
                             new Vector2(0.55f, 0.55f), new Vector2(1.2f, 1.2f), 0.62f, new Color(0.82f, 1f, 0.92f, 0.92f), 0.45f, 80f, 1f);
                     break;
-                case "shuangfei": // 霜华祓舞：双环冰蓝剑域展开，六瓣霜星从刀锋迸散（无提灯/暖黄）
-                    BossFx.Spawn("ring", p, new Vector2(0.32f, 0.22f), new Vector2(2.05f, 0.95f), 0.55f, new Color(0.58f, 0.9f, 1f, 0.9f), 0f, 160f, 1f);
-                    BossFx.Spawn("ring", p + Vector3.up * 0.22f, new Vector2(0.26f, 0.18f), new Vector2(1.45f, 0.64f), 0.52f, new Color(0.9f, 0.98f, 1f, 0.88f), 0.12f, -220f, 1f);
+                case "shuangfei": // 霜华祓舞：绯红与雪白双环剑域展开，红白霜瓣从刀锋迸散（无提灯）
+                    BossFx.Spawn("ring", p, new Vector2(0.32f, 0.22f), new Vector2(2.05f, 0.95f), 0.55f, new Color(1f, 0.38f, 0.52f, 0.9f), 0f, 160f, 1f);
+                    BossFx.Spawn("ring", p + Vector3.up * 0.22f, new Vector2(0.26f, 0.18f), new Vector2(1.45f, 0.64f), 0.52f, new Color(1f, 0.94f, 0.96f, 0.88f), 0.12f, -220f, 1f);
                     for (var i = 0; i < 6; i++)
                     {
                         var ia = (i * 60f + 15f) * Mathf.Deg2Rad;
                         BossFx.Spawn("sparkle", p + new Vector3(Mathf.Cos(ia) * 0.72f, Mathf.Sin(ia) * 0.55f + 0.1f, 0f),
                             new Vector2(0.46f, 0.46f), new Vector2(1.35f, 1.35f), 0.55f + i * 0.025f,
-                            new Color(0.74f, 0.94f, 1f, 0.95f), 0.25f, 100f, 1f);
+                            i % 2 == 0 ? new Color(1f, 0.45f, 0.58f, 0.95f) : new Color(1f, 0.96f, 0.97f, 0.95f), 0.25f, 100f, 1f);
                     }
                     break;
                 default: // 阿萤 · 萤火守夜：一圈暖金萤火由近及远

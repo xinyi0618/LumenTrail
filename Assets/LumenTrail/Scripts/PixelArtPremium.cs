@@ -4,18 +4,19 @@ namespace LumenTrail
 {
     /// <summary>
     /// 月相商城角色高精度像素美术（48×60，PPU48，保持 1.0×1.25 世界格大小）。
-    /// 星绒＝月兔绒偶；露汐＝珍珠海螺八音盒；绯夜＝梦貘星偶。
+    /// 星绒＝月兔绒偶；露汐＝珍珠海螺八音盒；夜祈＝梦貘星偶（内部兼容 id：feiye）。
     /// 三位都不再提灯：挥手/抱偶/旋舞/祝眠等招牌动作均为专属四帧。
     /// </summary>
     public static partial class PixelArt
     {
         public const float PremiumPPU = 48f;
+        public const float SwordPPU = 96f;
         const int PW = 48, PH = 60;
 
         public static float PPUForKey(string key)
         {
             CharacterDef c; string pose; int f;
-            if (TryParseHero(key, out c, out pose, out f) && c.premium) return PremiumPPU;
+            if (TryParseHero(key, out c, out pose, out f) && c.premium) return c.id == "shuangfei" ? SwordPPU : PremiumPPU;
             return PPU;
         }
 
@@ -60,6 +61,7 @@ namespace LumenTrail
 
         static Color32[] PremiumHeroPixels(CharacterDef d, string pose, int frame)
         {
+            if (d.id == "shuangfei") return PSwordHeroPixels(d, pose, frame);
             var f = ((frame % 6) + 6) % 6;
             switch (pose)
             {
@@ -172,7 +174,7 @@ namespace LumenTrail
             }
             else
             {
-                // 绯夜：高束长马尾，尾部星环
+                // 夜祈：高束长马尾，尾部星环
                 for (var i = 0; i <= 16; i++)
                 {
                     var y = 54 - i * 2;
@@ -271,7 +273,7 @@ namespace LumenTrail
             }
             else
             {
-                // 绯夜双手怀抱梦貘星偶
+                // 夜祈双手怀抱梦貘星偶
                 PLine(px, 16, 34, 13, 29, 4, dress); PLine(px, 13, 29, 13, 26, 3, skin);
                 PLine(px, 33, 34, 32, 31, 3, skin);
                 DrawTapirPlush(px, 12, 24, accent, dressSh, new Color32(0x40, 0x32, 0x5D, 255), cream);
@@ -415,7 +417,6 @@ namespace LumenTrail
         static Color32[] PSignature(CharacterDef d, int frame)
         {
             var f = ((frame % 4) + 4) % 4;
-            if (d.id == "shuangfei") return PSSignature(d, f);
             var px = PIdle(d, f == 1 || f == 3, f == 2);
             if (d.id == "xingrong")
             {

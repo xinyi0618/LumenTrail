@@ -6,7 +6,7 @@ namespace LumenTrail
     /// 三位月相角色的差异化造型。不是同一套身体换配色：
     /// 星绒＝绘本风兔耳兜帽小偶师（短身、圆轮廓、奶油绒偶、灯笼裤）；
     /// 露汐＝海潮歌姬（修长、单肩人鱼礼服、抬起的手臂、长卷发海马尾、螺号八音盒）；
-    /// 绯夜＝夜想哥特偶师（尖顶月帽、高领束腰、燕尾披风、抬手指星、梦貘星偶）。
+    /// 夜祈＝夜想哥特偶师（尖顶月帽、高领束腰、燕尾披风、抬手指星、梦貘星偶；内部兼容 id：feiye）。
     /// 三者各自拥有不同的脸型、眼型、发型、服装结构、站姿、手持道具与配色。
     /// </summary>
     public static partial class PixelArt
@@ -30,7 +30,6 @@ namespace LumenTrail
         {
             if (d.id == "luxi") return PLBuild(d, walk, air, wink);
             if (d.id == "feiye") return PFBuild(d, walk, air, wink);
-            if (d.id == "shuangfei") return PSBuild(d, walk, air, wink);
             return PXBuild(d, walk, air, wink);
         }
 
@@ -394,7 +393,7 @@ namespace LumenTrail
         }
         static Color32 lightenGold(Color32 c) { return PMix(c, Color.white, 0.38f); }
 
-        // ============================================================ 绯夜：夜想哥特偶师
+        // ============================================================ 夜祈：夜想哥特偶师（内部兼容 id：feiye）
         static Color32[] PFBuild(CharacterDef d, int walk, int air, bool wink)
         {
             var px = Fill(PW, PH, new Color32(0, 0, 0, 0));
