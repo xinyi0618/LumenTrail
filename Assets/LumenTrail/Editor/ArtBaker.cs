@@ -32,7 +32,7 @@ namespace LumenTrail.EditorTools
 
                 System.IO.File.WriteAllBytes(path, sp.texture.EncodeToPNG());
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-                Configure(path);
+                Configure(path, PixelArt.PPUForKey(key));
                 n++;
             }
 
@@ -64,14 +64,14 @@ namespace LumenTrail.EditorTools
             if (changed > 0) Debug.Log("[LumenTrail] 已开启像素资源可读：" + changed + " 张");
         }
 
-        static void Configure(string path)
+        static void Configure(string path, float ppu)
         {
             var imp = AssetImporter.GetAtPath(path) as TextureImporter;
             if (imp == null) return;
 
             imp.textureType = TextureImporterType.Sprite;
             imp.spriteImportMode = SpriteImportMode.Single;
-            imp.spritePixelsPerUnit = PixelArt.PPU;
+            imp.spritePixelsPerUnit = ppu;
             imp.filterMode = FilterMode.Point;
             imp.textureCompression = TextureImporterCompression.Uncompressed;
             imp.isReadable = true;   // 生成器需要读像素求真实不透明底边

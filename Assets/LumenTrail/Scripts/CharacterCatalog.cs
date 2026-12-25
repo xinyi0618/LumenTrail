@@ -37,6 +37,14 @@ namespace LumenTrail
         /// <summary>是否可在空中冲刺两次</summary>
         public int airDashCount = 1;
 
+        // ---- 月相商城角色标记
+        public bool premium = false;
+        public bool firstRechargeGift = false;
+        public int pricePoints = 0;
+        public string heldPropName = "";
+        public string signatureName = "";
+        public string shopBlurb = "";
+
         public string SpritePrefix { get { return "hero_" + id + "_"; } }
 
         /// <summary>
@@ -55,6 +63,7 @@ namespace LumenTrail
                 else if (jumpCount <= 1) parts.Append("单跳 ");
                 else if (jumpMultiplier > 1.1f) parts.Append("高跳 ");
                 else parts.Append("二段跳 ");
+                if (jumpCount >= 3 && jumpMultiplier > 1.1f) parts.Append("· 高跳 ");
 
                 if (speedMultiplier > 1.05f) parts.Append("· 快跑 ");
                 else if (speedMultiplier < 0.95f) parts.Append("· 重步 ");
@@ -74,6 +83,8 @@ namespace LumenTrail
         public const string PrefKey = "LumenTrail.Character";
 
         static CharacterDef[] cached;
+
+        public static void RefreshCache() { cached = null; }
 
         public static CharacterDef[] All()
         {
@@ -183,6 +194,91 @@ namespace LumenTrail
                     jumpCount = 2,
                     dashMultiplier = 0.94f,
                     bonusHearts = 3
+                },
+
+                // ======================= 月相商城角色（三位女性，独立非提灯道具） =======================
+                // 6元首充赠礼：星绒。三跳 + 双空冲 + 7 心；每一项都不低于四个常驻的最高值，部分项目更高。
+                new CharacterDef
+                {
+                    id = "xingrong",
+                    displayName = "星绒",
+                    title = "绒月偶师",
+                    description = "抱着月兔绒偶的温柔偶师。三段跳、高跳、空中双冲刺、冲刺迅速，还多 4 颗心（共 7 心）。",
+                    skin = new Color32(0xFF, 0xE3, 0xCF, 0xFF),
+                    skinShade = new Color32(0xE8, 0xBA, 0xA4, 0xFF),
+                    hair = new Color32(0xC8, 0x8F, 0xD8, 0xFF),
+                    hairLight = new Color32(0xF5, 0xCB, 0xF3, 0xFF),
+                    cloak = new Color32(0xF6, 0xC8, 0xDD, 0xFF),
+                    cloakShade = new Color32(0xB8, 0x98, 0xD0, 0xFF),
+                    pants = new Color32(0x6E, 0x5D, 0x9E, 0xFF),
+                    lampGlow = new Color32(0xF7, 0xE6, 0xFF, 0xFF),
+                    accent = new Color32(0xFF, 0xE7, 0x9E, 0xFF),
+                    speedMultiplier = 1.20f,
+                    jumpMultiplier = 1.16f,
+                    jumpCount = 3,
+                    dashMultiplier = 1.32f,
+                    dashCooldownMultiplier = 0.56f,
+                    airDashCount = 2,
+                    bonusHearts = 4,
+                    premium = true, firstRechargeGift = true, pricePoints = 0,
+                    heldPropName = "月兔绒偶", signatureName = "绒兔抱抱",
+                    shopBlurb = "绘本兔耳兜帽 · 首充 6 元档即送 · 永久角色"
+                },
+
+                // 18.8元 / 188月相：露汐。速度与冲刺天花板，整体高于星绒与全部常驻。
+                new CharacterDef
+                {
+                    id = "luxi",
+                    displayName = "露汐",
+                    title = "潮音歌姬",
+                    description = "轻摇珍珠海螺八音盒的潮音歌姬。三跳高跳、极速冲刺、空中双冲刺，多 4 颗心（共 7 心）。",
+                    skin = new Color32(0xFF, 0xE5, 0xD7, 0xFF),
+                    skinShade = new Color32(0xE6, 0xB7, 0xA6, 0xFF),
+                    hair = new Color32(0x45, 0xA8, 0xBE, 0xFF),
+                    hairLight = new Color32(0xAE, 0xEF, 0xE8, 0xFF),
+                    cloak = new Color32(0x9F, 0xE7, 0xDE, 0xFF),
+                    cloakShade = new Color32(0x3E, 0x9A, 0xB2, 0xFF),
+                    pants = new Color32(0x42, 0x6F, 0x9C, 0xFF),
+                    lampGlow = new Color32(0xE9, 0xFF, 0xFB, 0xFF),
+                    accent = new Color32(0xFF, 0xE2, 0xB0, 0xFF),
+                    speedMultiplier = 1.32f,
+                    jumpMultiplier = 1.18f,
+                    jumpCount = 3,
+                    dashMultiplier = 1.36f,
+                    dashCooldownMultiplier = 0.46f,
+                    airDashCount = 2,
+                    bonusHearts = 4,
+                    premium = true, pricePoints = 188,
+                    heldPropName = "珍珠海螺八音盒", signatureName = "潮音旋舞",
+                    shopBlurb = "海潮单肩鱼尾礼服 · ☾ 188 月相 · 极速潮音"
+                },
+
+                // 18.8元 / 188月相：绯夜。高跳与更高生命，全面强于星绒及常驻。
+                new CharacterDef
+                {
+                    id = "feiye",
+                    displayName = "绯夜",
+                    title = "星愿偶师",
+                    description = "怀抱梦貘星偶的祈愿偶师。三跳高跳、轻盈急速、空中双冲刺，还多 5 颗心（共 8 心）。",
+                    skin = new Color32(0xFF, 0xDE, 0xCB, 0xFF),
+                    skinShade = new Color32(0xE0, 0xAF, 0x9C, 0xFF),
+                    hair = new Color32(0x7C, 0x2D, 0x58, 0xFF),
+                    hairLight = new Color32(0xE0, 0x8A, 0xB2, 0xFF),
+                    cloak = new Color32(0xD8, 0x4F, 0x79, 0xFF),
+                    cloakShade = new Color32(0x7B, 0x2E, 0x5A, 0xFF),
+                    pants = new Color32(0x4B, 0x2C, 0x55, 0xFF),
+                    lampGlow = new Color32(0xFF, 0xE4, 0xF0, 0xFF),
+                    accent = new Color32(0xFF, 0xD1, 0x82, 0xFF),
+                    speedMultiplier = 1.26f,
+                    jumpMultiplier = 1.24f,
+                    jumpCount = 3,
+                    dashMultiplier = 1.34f,
+                    dashCooldownMultiplier = 0.52f,
+                    airDashCount = 2,
+                    bonusHearts = 5,
+                    premium = true, pricePoints = 188,
+                    heldPropName = "梦貘星偶", signatureName = "星愿晚安",
+                    shopBlurb = "夜想哥特弯月尖帽 · ☾ 188 月相 · 高跳续航"
                 }
             };
         }
@@ -211,7 +307,12 @@ namespace LumenTrail
         public static bool IsUnlocked(int index)
         {
             if (index <= 0) return true;
+            var all = All();
+            if (index < 0 || index >= all.Length) return false;
+            var c = all[index];
+            if (c.premium) return ShopAccount.OwnsCharacter(c.id);
             // index 1 需要 Grade(0) > 0（通关第一关）
+            if (index > 3) return false;
             return LevelCatalog.Grade(index - 1) > 0;
         }
 
@@ -219,6 +320,13 @@ namespace LumenTrail
         public static string UnlockHint(int index)
         {
             if (index <= 0) return "初始可用";
+            var all = All();
+            if (index >= 0 && index < all.Length && all[index].premium)
+            {
+                var c = all[index];
+                if (c.firstRechargeGift) return "首次充值 6 元档赠送";
+                return "月相商城 · ☾ " + c.pricePoints + " 月相";
+            }
             return "通关第 " + index + " 关解锁";
         }
 

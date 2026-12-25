@@ -36,3 +36,9 @@ Thumbs.db
 *.apk
 *.exe
 *.7z
+
+# 月相商城本地后端运行数据与真实沙箱密钥（仅模板/README 进 Git）
+Tools/PayServer/pay_data.json
+Tools/PayServer/pay_data.json.bak
+Tools/PayServer/pay_data.json.tmp
+Tools/PayServer/pay_keys/*.pem

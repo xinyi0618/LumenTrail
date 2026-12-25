@@ -1,0 +1,15 @@
+{
+  "mode": "alipay_sandbox",
+  "port": 47810,
+  "bind": "127.0.0.1",
+  "dataFile": "pay_data.json",
+  "publicBaseUrl": "http://127.0.0.1:47810",
+  "gateway": "https://openapi-sandbox.dl.alipaydev.com/gateway.do",
+  "appId": "填你的支付宝沙箱应用 APPID",
+  "sellerId": "可留空；填写时需为沙箱卖家 PID（2088...）",
+  "merchantPrivateKeyFile": "pay_keys/app_private_key.pem",
+  "alipayPublicKeyFile": "pay_keys/alipay_public_key.pem",
+  "notifyUrl": "",
+  "returnUrl": "",
+  "queryTimeoutSeconds": 10
+}

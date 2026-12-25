@@ -24,6 +24,9 @@ namespace LumenTrail
         readonly List<GameObject> spawned = new List<GameObject>();
 
         Button tabLevels, tabChars, tabLan, tabSettings, tabCodex, tabCredits;
+        Button shopEntry;
+        Text shopEntryLabel;
+        ShopPanel shopPanel;
         Text toastText;
         float toastTimer;
         Image bgImage;
@@ -144,6 +147,7 @@ namespace LumenTrail
                 CharacterCatalog.CurrentIndex = Mathf.Clamp(CharacterCatalog.CurrentIndex, 0, CharacterCatalog.All().Length - 1);
                 selLevel = LevelCatalog.CurrentIndex;
                 ApplyTab(tab);
+                RefreshShopEntry();
                 ShowToast(AdminAccess.WelcomeText(Account.CurrentUser));
             };
             panel.Build();
@@ -273,6 +277,7 @@ namespace LumenTrail
             BuildSkyDecor(root);
             BuildTitle(root);
             BuildTabs(root);
+            BuildShopEntry(root);
 
             // 内容区：顶部从导航栏下方开始，底部到页脚上方，
             // 这样任何页签的面板都不会与导航栏或页脚重叠。
@@ -441,6 +446,62 @@ namespace LumenTrail
             tabCredits = btns[5];
         }
 
+        // ---------------------------------------------------------- 星灯商城入口（月相）
+        void BuildShopEntry(RectTransform root)
+        {
+            var rt = UiKit.Rect(root, "ShopEntry");
+            UiKit.Place(rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -226f), new Vector2(266f, 56f));
+            var bg = UiKit.Image(rt, new Color(0.20f, 0.16f, 0.34f, 0.96f));
+            bg.sprite = UiSkins.RoundedPanel;
+            bg.type = Image.Type.Sliced;
+            var edge = UiKit.Rect(rt, "Edge");
+            UiKit.Stretch(edge);
+            var ei = edge.gameObject.AddComponent<Image>();
+            ei.sprite = UiSkins.RoundedOutline;
+            ei.type = Image.Type.Sliced;
+            ei.color = new Color(1f, 0.82f, 0.56f, 0.72f);
+            ei.raycastTarget = false;
+
+            var shopLabelRt = UiKit.Rect(rt, "ShopLabel");
+            UiKit.Stretch(shopLabelRt, 4f, 0f, 4f, 0f);
+            shopEntryLabel = UiKit.Label(shopLabelRt, "☾ 月相 0", 20, new Color(1f, 0.92f, 0.72f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.AddShadow(shopEntryLabel, new Color(0.08f, 0.04f, 0.14f, 0.9f), 1.8f);
+            shopEntry = rt.gameObject.AddComponent<Button>();
+            shopEntry.targetGraphic = bg;
+            shopEntry.onClick.AddListener(() =>
+            {
+                Sound.Play("ui");
+                ShowShop();
+            });
+            UiHoverFx.Attach(rt.gameObject);
+            RefreshShopEntry();
+        }
+
+        public void RefreshShopEntry()
+        {
+            if (shopEntryLabel != null)
+                shopEntryLabel.text = Account.IsLoggedIn
+                    ? "☾ 月相 " + ShopAccount.Points + " · 商城"
+                    : "☾ 星灯商城";
+        }
+
+        void ShowShop()
+        {
+            if (!Account.IsLoggedIn) { ShowToast("请先登录账号，再打开星灯商城"); return; }
+            if (shopPanel != null)
+            {
+                shopPanel.Open();
+                return;
+            }
+            shopPanel = ShopPanel.Open(transform, OnShopChanged, () => { shopPanel = null; RefreshShopEntry(); });
+        }
+
+        void OnShopChanged()
+        {
+            RefreshShopEntry();
+            if (tab == Tab.Characters || tab == Tab.Levels) ApplyTab(tab);
+        }
+
         void BuildFooter(RectTransform root)
         {
             // 页脚整体下移并压缩，给内容区让出空间
@@ -516,9 +577,10 @@ namespace LumenTrail
                 case Tab.Characters: BuildCharPage(); break;
                 case Tab.Lan: BuildLanPage(); break;
                 case Tab.Settings: BuildSettingsPage(); break;
-                case Tab.Codex: BuildCodexPage(); break;
-                case Tab.Credits: BuildCreditsPage(); break;
-            }
+            case Tab.Codex: BuildCodexPage(); break;
+            case Tab.Credits: BuildCreditsPage(); break;
+        }
+            RefreshShopEntry();
         }
 
         /// <summary>自动化测试用：按页签切换。</summary>
@@ -808,9 +870,9 @@ namespace LumenTrail
         {
             var chars = CharacterCatalog.All();
 
-            const float cardW = 240f;
+            const float cardW = 214f;
             const float cardH = 330f;
-            const float gap = 22f;
+            const float gap = 16f;
 
             // ---- GridLayoutGroup 自动排列角色卡
             // 卡片放在内容区上半部，详情面板固定在下半部，互不重叠
@@ -862,7 +924,11 @@ namespace LumenTrail
 
             AddInfoRow(infoCol, "名字", cur.displayName + "　·　" + cur.title, 26, UiKit.TextMain, FontStyle.Bold, 34f);
             var sigName = cur.id == "ashan" ? "追风旋身" : (cur.id == "axiang" ? "云端礼步" : (cur.id == "aying" ? "萤火守夜" : "提灯问好"));
-            AddInfoRow(infoCol, "", cur.description + "　招牌动作「" + sigName + "」", 17, UiKit.TextDim, FontStyle.Normal, 26f);
+            if (!string.IsNullOrEmpty(cur.signatureName)) sigName = cur.signatureName;
+            var flavor = cur.description + "　招牌动作「" + sigName + "」";
+            if (!string.IsNullOrEmpty(cur.heldPropName)) flavor += "　手持「" + cur.heldPropName + "」";
+            if (!string.IsNullOrEmpty(ShopAccount.EquippedTitle)) flavor += "　称号「" + ShopAccount.EquippedTitle + "」";
+            AddInfoRow(infoCol, "", flavor, 17, UiKit.TextDim, FontStyle.Normal, 26f);
             AddInfoRow(infoCol, "", "能力：" + cur.AbilityText, 19, UiKit.Gold, FontStyle.Bold, 28f);
         }
 

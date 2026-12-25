@@ -51,6 +51,12 @@ MonoBehaviour:
     jumpCount: 2
     dashCooldownMultiplier: 1
     airDashCount: 1
+    premium: 0
+    firstRechargeGift: 0
+    pricePoints: 0
+    heldPropName: 
+    signatureName: 
+    shopBlurb: 
   - id: ashan
     displayName: "\u963F\u95EA"
     title: "\u75BE\u98CE\u65A5\u5019"
@@ -89,6 +95,12 @@ MonoBehaviour:
     jumpCount: 2
     dashCooldownMultiplier: 0.6
     airDashCount: 2
+    premium: 0
+    firstRechargeGift: 0
+    pricePoints: 0
+    heldPropName: 
+    signatureName: 
+    shopBlurb: 
   - id: axiang
     displayName: "\u963F\u7FD4"
     title: "\u4E91\u7AEF\u821E\u8005"
@@ -127,6 +139,12 @@ MonoBehaviour:
     jumpCount: 3
     dashCooldownMultiplier: 1
     airDashCount: 1
+    premium: 0
+    firstRechargeGift: 0
+    pricePoints: 0
+    heldPropName: 
+    signatureName: 
+    shopBlurb: 
   - id: aying
     displayName: "\u963F\u8424"
     title: "\u5B88\u706F\u4EBA"
@@ -165,3 +183,147 @@ MonoBehaviour:
     jumpCount: 2
     dashCooldownMultiplier: 1
     airDashCount: 1
+    premium: 0
+    firstRechargeGift: 0
+    pricePoints: 0
+    heldPropName: 
+    signatureName: 
+    shopBlurb: 
+  - id: xingrong
+    displayName: "\u661F\u7ED2"
+    title: "\u7ED2\u6708\u5076\u5E08"
+    description: "\u62B1\u7740\u6708\u5154\u7ED2\u5076\u7684\u6E29\u67D4\u5076\u5E08\u3002\u4E09\u6BB5\u8DF3\u3001\u9AD8\u8DF3\u3001\u7A7A\u4E2D\u53CC\u51B2\u523A\u3001\u51B2\u523A\u8FC5\u901F\uFF0C\u8FD8\u591A
+      4 \u9897\u5FC3\uFF08\u5171 7 \u5FC3\uFF09\u3002"
+    skin:
+      serializedVersion: 2
+      rgba: 4291814399
+    skinShade:
+      serializedVersion: 2
+      rgba: 4288985832
+    hair:
+      serializedVersion: 2
+      rgba: 4292382664
+    hairLight:
+      serializedVersion: 2
+      rgba: 4294167541
+    cloak:
+      serializedVersion: 2
+      rgba: 4292724982
+    cloakShade:
+      serializedVersion: 2
+      rgba: 4291860664
+    pants:
+      serializedVersion: 2
+      rgba: 4288568686
+    lampGlow:
+      serializedVersion: 2
+      rgba: 4294960887
+    accent:
+      serializedVersion: 2
+      rgba: 4288604159
+    speedMultiplier: 1.2
+    jumpMultiplier: 1.16
+    dashMultiplier: 1.32
+    bonusHearts: 4
+    jumpCount: 3
+    dashCooldownMultiplier: 0.56
+    airDashCount: 2
+    premium: 1
+    firstRechargeGift: 1
+    pricePoints: 0
+    heldPropName: "\u6708\u5154\u7ED2\u5076"
+    signatureName: "\u7ED2\u5154\u62B1\u62B1"
+    shopBlurb: "\u7ED8\u672C\u5154\u8033\u515C\u5E3D \xB7 \u9996\u5145 6 \u5143\u6863\u5373\u9001
+      \xB7 \u6C38\u4E45\u89D2\u8272"
+  - id: luxi
+    displayName: "\u9732\u6C50"
+    title: "\u6F6E\u97F3\u6B4C\u59EC"
+    description: "\u8F7B\u6447\u73CD\u73E0\u6D77\u87BA\u516B\u97F3\u76D2\u7684\u6F6E\u97F3\u6B4C\u59EC\u3002\u4E09\u8DF3\u9AD8\u8DF3\u3001\u6781\u901F\u51B2\u523A\u3001\u7A7A\u4E2D\u53CC\u51B2\u523A\uFF0C\u591A
+      4 \u9897\u5FC3\uFF08\u5171 7 \u5FC3\uFF09\u3002"
+    skin:
+      serializedVersion: 2
+      rgba: 4292339199
+    skinShade:
+      serializedVersion: 2
+      rgba: 4289116134
+    hair:
+      serializedVersion: 2
+      rgba: 4290684997
+    hairLight:
+      serializedVersion: 2
+      rgba: 4293455790
+    cloak:
+      serializedVersion: 2
+      rgba: 4292798367
+    cloakShade:
+      serializedVersion: 2
+      rgba: 4289894974
+    pants:
+      serializedVersion: 2
+      rgba: 4288442178
+    lampGlow:
+      serializedVersion: 2
+      rgba: 4294705129
+    accent:
+      serializedVersion: 2
+      rgba: 4289782527
+    speedMultiplier: 1.32
+    jumpMultiplier: 1.18
+    dashMultiplier: 1.36
+    bonusHearts: 4
+    jumpCount: 3
+    dashCooldownMultiplier: 0.46
+    airDashCount: 2
+    premium: 1
+    firstRechargeGift: 0
+    pricePoints: 188
+    heldPropName: "\u73CD\u73E0\u6D77\u87BA\u516B\u97F3\u76D2"
+    signatureName: "\u6F6E\u97F3\u65CB\u821E"
+    shopBlurb: "\u6D77\u6F6E\u5355\u80A9\u9C7C\u5C3E\u793C\u670D \xB7 \u263E 188
+      \u6708\u76F8 \xB7 \u6781\u901F\u6F6E\u97F3"
+  - id: feiye
+    displayName: "\u7EEF\u591C"
+    title: "\u661F\u613F\u5076\u5E08"
+    description: "\u6000\u62B1\u68A6\u8C98\u661F\u5076\u7684\u7948\u613F\u5076\u5E08\u3002\u4E09\u8DF3\u9AD8\u8DF3\u3001\u8F7B\u76C8\u6025\u901F\u3001\u7A7A\u4E2D\u53CC\u51B2\u523A\uFF0C\u8FD8\u591A
+      5 \u9897\u5FC3\uFF08\u5171 8 \u5FC3\uFF09\u3002"
+    skin:
+      serializedVersion: 2
+      rgba: 4291550975
+    skinShade:
+      serializedVersion: 2
+      rgba: 4288458720
+    hair:
+      serializedVersion: 2
+      rgba: 4283968892
+    hairLight:
+      serializedVersion: 2
+      rgba: 4289891040
+    cloak:
+      serializedVersion: 2
+      rgba: 4286140376
+    cloakShade:
+      serializedVersion: 2
+      rgba: 4284100219
+    pants:
+      serializedVersion: 2
+      rgba: 4283771979
+    lampGlow:
+      serializedVersion: 2
+      rgba: 4293977343
+    accent:
+      serializedVersion: 2
+      rgba: 4286763519
+    speedMultiplier: 1.26
+    jumpMultiplier: 1.24
+    dashMultiplier: 1.34
+    bonusHearts: 5
+    jumpCount: 3
+    dashCooldownMultiplier: 0.52
+    airDashCount: 2
+    premium: 1
+    firstRechargeGift: 0
+    pricePoints: 188
+    heldPropName: "\u68A6\u8C98\u661F\u5076"
+    signatureName: "\u661F\u613F\u665A\u5B89"
+    shopBlurb: "\u591C\u60F3\u54E5\u7279\u5F2F\u6708\u5C16\u5E3D \xB7 \u263E 188
+      \u6708\u76F8 \xB7 \u9AD8\u8DF3\u7EED\u822A"

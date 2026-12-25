@@ -74,6 +74,7 @@ namespace LumenTrail
                     "pickup_heart", "pickup_boots", "pickup_shield",
                     "pickup_magnet", "pickup_feather", "pickup_hourglass", "pickup_lucky",
                     "pickup_liflamp", "pickup_dashcrystal"
+                    , "companion_bunny"
                 };
 
                 foreach (var c in CharacterCatalog.All())
@@ -118,7 +119,7 @@ namespace LumenTrail
             if (tex == null) return null;
 
             var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
-                new Vector2(0.5f, 0.5f), PPU, 0, SpriteMeshType.FullRect);
+                new Vector2(0.5f, 0.5f), PPUForKey(key), 0, SpriteMeshType.FullRect);
             sprite.name = key;
             SpriteCache[key] = sprite;
             return sprite;
@@ -140,7 +141,8 @@ namespace LumenTrail
             int frame;
             if (TryParseHero(key, out cdef, out pose, out frame))
             {
-                w = 32; h = 40;
+                // 月相商店角色：48x60 更高密度像素画，PPU=48 保持与常驻角色相同物理大小。
+                w = cdef.premium ? 48 : 32; h = cdef.premium ? 60 : 40;
                 px = HeroPixels(cdef, pose, frame);
             }
             else
@@ -180,6 +182,7 @@ namespace LumenTrail
                     case "pickup_lucky": w = h = 32; px = PickupLucky(); break;
                     case "pickup_liflamp": w = h = 32; px = PickupLifeLamp(); break;
                     case "pickup_dashcrystal": w = h = 32; px = PickupDashCrystal(); break;
+                    case "companion_bunny": w = h = 16; px = CompanionBunnyPixels(); break;
                     case "moving_platform_l": w = h = 32; px = PlatformBlock(true, true); break;
                     case "moving_platform_m": w = h = 32; px = PlatformBlock(false, true); break;
                     case "moving_platform_r": w = h = 32; px = PlatformBlock(true, true, true); break;
@@ -285,6 +288,7 @@ namespace LumenTrail
 
         static Color32[] HeroPixels(CharacterDef d, string pose, int frame)
         {
+            if (d.premium) return PremiumHeroPixels(d, pose, frame);
             switch (pose)
             {
                 case "idle": return HeroIdle(d, frame);

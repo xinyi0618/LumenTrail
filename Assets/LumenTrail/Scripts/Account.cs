@@ -151,10 +151,11 @@ namespace LumenTrail
         /// <summary>已解锁角色数量（阿跃 + 已通关数）。</summary>
         public static int UnlockedCharacters()
         {
-            var n = 1;
-            for (var i = 0; i < LevelCatalog.LevelCount; i++)
-                if (LevelCatalog.Grade(i) > 0) n++;
-            return Mathf.Clamp(n, 1, CharacterCatalog.All().Length);
+            var n = 0;
+            var all = CharacterCatalog.All();
+            for (var i = 0; i < all.Length; i++)
+                if (CharacterCatalog.IsUnlocked(i)) n++;
+            return Mathf.Clamp(n, 1, all.Length);
         }
     }
 }

@@ -185,6 +185,8 @@ namespace LumenTrail
                 tutGo.transform.SetParent(transform, false);
                 tutGo.AddComponent<TutorialGuide>();
             }
+            // 月相小物：只有外观变化，不碰碰撞体、速度、生命上限或机关规则。
+            ShopPerks.OnLevelStart(hero);
         }
 
 
@@ -517,6 +519,21 @@ namespace LumenTrail
                 invulnUntil = Time.time + invulnTime;
                 Sound.Play("checkpoint");
                 Toast("灯灵代偿：致命伤害被灯焰吞没，生命保留 1 心");
+                BroadcastSharedHearts();
+                return;
+            }
+
+            // 月相小物·复活卡：仅单人致命伤自动消耗1张，原地保留1心并给 1.8 秒护幕。
+            // 普通受伤/非致命扣血不消耗；必蹲/必滑机关自己的回检查点规则仍然优先，不能用卡绕过。
+            if (!TwoPlayerMode && Hearts - amount <= 0 && ShopAccount.ReviveCards > 0 && ShopAccount.ConsumeReviveCard())
+            {
+                Hearts = 1;
+                invulnUntil = Time.time + 1.8f;
+                Sound.Play("checkpoint");
+                if (hero != null) hero.DoStompBounce(10.5f);
+                var fx = ParticleFx.Instance;
+                if (fx != null && hero != null) fx.Ring(hero.transform.position + Vector3.up * 0.2f);
+                Toast("复活卡自动生效：保留 1 心原地续行（剩余 " + ShopAccount.ReviveCards + " 张）");
                 BroadcastSharedHearts();
                 return;
             }

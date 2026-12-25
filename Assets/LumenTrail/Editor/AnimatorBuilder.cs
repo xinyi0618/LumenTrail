@@ -48,6 +48,43 @@ namespace LumenTrail.EditorTools
             Build();
         }
 
+        /// <summary>
+        /// 只给后加的月相角色烘焙动画 clip 与 OverrideController，不重建公共 controller / 旧角色，
+        /// 因而不改变既有场景对敌人/主角 Animator 资产的 GUID 引用。
+        /// </summary>
+        public static void BuildPremiumOverrides()
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(BasePath);
+            if (controller == null) { Build(); return; }
+            var stateMap = new Dictionary<string, AnimationClip>();
+            foreach (var st in controller.layers[0].stateMachine.states)
+                if (st.state != null && st.state.motion is AnimationClip) stateMap[st.state.name] = (AnimationClip)st.state.motion;
+            var chars = CharacterCatalog.All();
+            var made = 0;
+            for (var c = 0; c < chars.Length; c++)
+            {
+                if (!chars[c].premium) continue;
+                var clips = BuildClipsForCharacter(chars[c]);
+                var ovr = new AnimatorOverrideController();
+                ovr.runtimeAnimatorController = controller;
+                ovr.name = "Hero_" + chars[c].id;
+                for (var i = 0; i < StateNames.Length; i++)
+                {
+                    AnimationClip orig;
+                    if (!stateMap.TryGetValue(StateNames[i], out orig) || orig == null) continue;
+                    var repl = clips.ContainsKey(PoseKeys[i]) ? clips[PoseKeys[i]] : null;
+                    if (repl != null && repl != orig) ovr[orig.name] = repl;
+                }
+                var path = OverDir + "/Hero_" + chars[c].id + ".controller";
+                AssetDatabase.DeleteAsset(path);
+                AssetDatabase.CreateAsset(ovr, path);
+                made++;
+            }
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[Animator] 月相角色 Override 生成：" + made + " 个（公共/旧角色控制器未动）");
+        }
+
         public static void Build()
         {
             // 每次重建，保证 clip 引用最新烘焙的 sprite
