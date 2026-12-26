@@ -1,0 +1,37 @@
+
+=== 第 1 关 LumenTrail_Level01 ===
+  OK    带独立主题天空根节点，挂在本关相机上 [34 个主题元素]
+  OK    本关专属主题素材齐全（不是其他关换色） [全部命中 tree_0 / tree_1 / sky_canopy_0 / sky_canopy_1 / sky_mist_band / sparkle；实例数 34]
+  OK    旧版五关通用的两朵灰蓝圆云已彻底移除（本关不再有 cloud_0/1） [cloud_0=False cloud_1=False]
+  OK    五关主题素材签名互不重复（每关是另一套构图与元素） [签名元素数=6 signature=sky_canopy_0,sky_canopy_1,sky_mist_band,sparkle,tree_0,tree_1]
+  OK    本关天空主题真实运行：云/雾/极光/星子/粒子等持续视差漂浮 [抽查前5个元素有位移的=4]
+
+=== 第 2 关 LumenTrail_Level02 ===
+  OK    带独立主题天空根节点，挂在本关相机上 [31 个主题元素]
+  OK    本关专属主题素材齐全（不是其他关换色） [全部命中 sky_sun_disc / sky_windcloud_0 / sky_windcloud_1 / sky_windstreak / sky_windmill / sky_kite_0 / sky_bird；实例数 31]
+  OK    旧版五关通用的两朵灰蓝圆云已彻底移除（本关不再有 cloud_0/1） [cloud_0=False cloud_1=False]
+  OK    五关主题素材签名互不重复（每关是另一套构图与元素） [签名元素数=7 signature=sky_bird,sky_kite_0,sky_sun_disc,sky_windcloud_0,sky_windcloud_1,sky_windmill,sky_windstreak]
+  OK    本关天空主题真实运行：云/雾/极光/星子/粒子等持续视差漂浮 [抽查前5个元素有位移的=4]
+
+=== 第 3 关 LumenTrail_Level03 ===
+  OK    带独立主题天空根节点，挂在本关相机上 [26 个主题元素]
+  OK    本关专属主题素材齐全（不是其他关换色） [全部命中 sky_moon / sky_constellation_0 / sky_constellation_1 / sky_tower_0 / sky_tower_1 / sky_wisp / sky_shootingstar / sparkle；实例数 26]
+  OK    旧版五关通用的两朵灰蓝圆云已彻底移除（本关不再有 cloud_0/1） [cloud_0=False cloud_1=False]
+  OK    五关主题素材签名互不重复（每关是另一套构图与元素） [签名元素数=8 signature=sky_constellation_0,sky_constellation_1,sky_moon,sky_shootingstar,sky_tower_0,sky_tower_1,sky_wisp,sparkle]
+  OK    本关天空主题真实运行：云/雾/极光/星子/粒子等持续视差漂浮 [抽查前5个元素有位移的=3]
+
+=== 第 4 关 LumenTrail_Level04 ===
+  OK    带独立主题天空根节点，挂在本关相机上 [43 个主题元素]
+  OK    本关专属主题素材齐全（不是其他关换色） [全部命中 sky_aurora_0 / sky_aurora_1 / sky_icepeak_0 / sky_icepeak_1 / sky_rift / sky_crystal_0 / sky_crystal_1 / sky_snow；实例数 43]
+  OK    旧版五关通用的两朵灰蓝圆云已彻底移除（本关不再有 cloud_0/1） [cloud_0=False cloud_1=False]
+  OK    五关主题素材签名互不重复（每关是另一套构图与元素） [签名元素数=8 signature=sky_aurora_0,sky_aurora_1,sky_crystal_0,sky_crystal_1,sky_icepeak_0,sky_icepeak_1,sky_rift,sky_snow]
+  OK    本关天空主题真实运行：云/雾/极光/星子/粒子等持续视差漂浮 [抽查前5个元素有位移的=3]
+
+=== 第 5 关 LumenTrail_Level05 ===
+  OK    带独立主题天空根节点，挂在本关相机上 [50 个主题元素]
+  OK    本关专属主题素材齐全（不是其他关换色） [全部命中 sky_volcano / sky_ashcloud_0 / sky_ashcloud_1 / sky_windstreak / sky_ember；实例数 50]
+  OK    旧版五关通用的两朵灰蓝圆云已彻底移除（本关不再有 cloud_0/1） [cloud_0=False cloud_1=False]
+  OK    五关主题素材签名互不重复（每关是另一套构图与元素） [签名元素数=5 signature=sky_ashcloud_0,sky_ashcloud_1,sky_ember,sky_volcano,sky_windstreak]
+  OK    本关天空主题真实运行：云/雾/极光/星子/粒子等持续视差漂浮 [抽查前5个元素有位移的=5]
+
+=== 结论：检查 25 项，通过 25，失败 0 ===
