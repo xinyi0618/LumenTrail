@@ -261,7 +261,9 @@ namespace LumenTrail
             serviceText = Label(side, "Service", "支付服务：正在连接…", 15, new Color(0.72f, 0.78f, 0.95f), 20f, 686f, 190f, 92f);
             serviceText.lineSpacing = 1.1f;
 
-            content = Box(root, "Content", 272f, 140f, 1620f, 790f);
+            // 标题区钱包（26..84）与「返回主菜单」（96..144）占上方；内容统一从154开始并收短8px，
+            // 与返回按钮留出10px净空，底部仍在提示条938之前（此前140会与返回按钮重叠4px）。
+            content = Box(root, "Content", 272f, 154f, 1620f, 782f);
             noticeText = Label(root, "Notice", "", 18, new Color(0.91f, 0.87f, 1f), 276f, 938f, 1220f, 36f);
             mockPayButton = MakeButton(root, "MockPayBtn", "✓ 模拟沙箱 · 确认已付款", 19, new Color(0.24f, 0.52f, 0.43f), new Color(0.93f, 1f, 0.95f),
                 1204f, 932f, 380f, 44f, () => ConfirmMockAsync().Forget());
@@ -291,7 +293,7 @@ namespace LumenTrail
         void ClearPage()
         {
             if (pageRoot != null) Destroy(pageRoot.gameObject);
-            pageRoot = Box(content, "Page", 0f, 0f, 1620f, 790f);
+            pageRoot = Box(content, "Page", 0f, 0f, 1620f, 782f);
         }
 
         void BuildTab()

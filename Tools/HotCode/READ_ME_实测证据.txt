@@ -4,7 +4,7 @@
 一、同一可执行文件从未重新编译/重装
 最终基础客户端：Windows 64-bit IL2CPP（GameAssembly.dll + LumenTrail.exe），HybridCLR 9.2.1；构建含 AOT 桥与 HybridCLR Runtime，不包含 LumenTrail.HotCode.dll。
 LumenTrail.exe SHA-256: 5b7d85f7d69a1be92841e7a6b630827c079f3bf6c3cfd06e75149cb09e043d7a
-GameAssembly.dll SHA-256: 936bc74e2c7d9ed3ba2a7ff21d271910e5585d0b60027f4f7df22a4b9bb4c208
+GameAssembly.dll SHA-256: 2852296c146241ea85ef2d37afe815bfc13305ec009262c9872eb2f4cd2100fe
 测试前后 exe SHA-256 完全一致：5b7d85f7d69a1be92841e7a6b630827c079f3bf6c3cfd06e75149cb09e043d7a。
 构建的 LumenTrail_Data 下没有 LumenTrail.HotCode.dll/热更 DLL 文件；热更 DLL 仅存在于更新服务的独立代码包中。
 

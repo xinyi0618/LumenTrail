@@ -1,0 +1,35 @@
+《星轨疾行》月相商城 UI 重叠修复与真实 PlayMode 三页验收
+================================================================
+一、用户反馈
+月相商城里，「× 返回主菜单」按钮与下方大紫色面板重叠。
+
+二、根因（真实 RectTransform 几何）
+ShopPanel.BuildChrome 的 1920×1080 参考分辨率坐标：
+· 钱包胶囊 MoonWallet：顶部锚点，top=26，height=58 → y 26..84
+· 返回主菜单 CloseShop：Box(root, …, 1640, 96, 250, 48) → y 96..144
+· 主内容区 Content：Box(root, "Content", 272, 140, 1620, 790) → top=140
+· Content 第一个「月相充值 · 首充赠礼」Banner 从 Content 的 y=0 开始，height=112。
+因此 CloseShop 的底部 y=144 与 Banner 顶部 y=140 有 4px 垂直重叠；横向 x1640..1890 正好也在 Banner 的 x272..1892 内。主题下颜色对比让覆盖更明显。这是固定布局坐标 bug，与网络/支付/主题资源无关。
+
+三、修复
+只调整内容区整体位置与容器高度，不动任何按钮功能、字号、宽度、卡片内部排版：
+· content = Box(root,"Content",272,154,1620,782)（原 272,140,1620,790）
+· ClearPage 的 pageRoot = Box(content,"Page",0,0,1620,782)（原高度790）
+结果：CloseShop 底部144 → Content/Banner 顶部154，净空10px；钱包底部84与按钮顶部96保持12px；Content底部154+782=936在Notice y938之前。
+各页内容最高底边（相对Content）：充值说明772、角色卡704、小物提示776，均小于新高度782，无裁切。
+Notice y938、MockPayBtn顶部932、Footer y990 原坐标不动；充值说明底154+772=926，与Notice/Mock按钮净空≥6px；小物提示底154+776=930，与Notice净空8px。Sidebar x28..252与Content x272..不横交。
+
+四、实测方法与结果
+临时 Unity Editor PlayMode 探针打开真实 MainMenu→ShopPanel.Open；没有改支付数据（API指向不可用测试端口仅显示离线状态，不影响布局）。安装本地热更 1.0.5/1.0.6/1.0.7 后 active theme=1.0.7、UiKit palette overrides=24，按真实商店切换三个页签并分别截屏。探针交付前已删除。
+读取到的最终坐标：
+ShopCanvas scale=2 root=1920×1080
+CloseShop pos=(1640,-96) size=(250,48)
+Content pos=(272,-154) size=(1620,782)
+Page pos=(0,0) size=(1620,782)
+Notice pos=(276,-938) size=(1220,36)
+结论：充值页 Banner/四档充值卡/月相说明、角色橱窗四卡、小物杂货四卡与底部小物说明均无被返回按钮遮挡或裁切；顶部钱包→返回按钮→主内容三层次净空清楚。
+证据截图（111 同目录）：
+· 星轨疾行_月相商城_修复后_1.0.7_月相充值.png
+· 星轨疾行_月相商城_修复后_1.0.7_角色橱窗.png
+· 星轨疾行_月相商城_修复后_1.0.7_小物杂货.png
+报告：本文件（Tools 与111同名副本）。
