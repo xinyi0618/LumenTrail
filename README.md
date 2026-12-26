@@ -60,7 +60,8 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 > * 真实规则：第一关集齐通关所需光屑数，由 LumenTrail.HotCode.HotRules.RequiredDust(levelIndex,builtinGoal) 决定；AOT 桥 HotCodeRuntime 下载/校验/Assembly.Load 后由 HybridCLR 解释执行；GameManager.RequiredDust 同时驱动 HUD 与 AllCollected 通关判定（不是只改文字）。
 > * A/B 两个 DLL 不同：rule-1.0.1 → 8；rule-1.0.2 latest → 5；无代码→内置12；恢复→12。热更中心底部新增「应用最新代码热更（→5 光屑）」「恢复内置规则」，无需重装/重发 exe。
 > * 实测：Unity 真实 PlayMode 14/14（HUD 0/12→0/8→5/5→8/12、AllCollected 真实翻转、篡改拒绝、UI 点击路径、冷重载）；最终同一 IL2CPP exe SHA-256 前后不变 5b7d85f7…e0d7a，Player.log 记录 HybridCLR AOT metadata OK 并 RequiredDust 12→8→5→12。证据：111/星轨疾行_HybridCLR代码热更_同一exe实测.txt、星轨疾行_代码热更_*_Player.log、星轨疾行_代码热更_B_HUD_5-5.png；开发说明 Tools/HotCode/README.md；报告第二十二节。
-> * 最终真 IL2CPP 冒烟：GameAssembly.dll 3ef6c7c6…08f3；默认无代码包启动后，.NET Process.Start 在 IL2CPP 不可用，已加 kernel32!CreateProcessW 兜底，实测自动拉起随包更新服务→发现1.0.7→关游戏服务退出。
+> * 最终真 IL2CPP 冒烟：GameAssembly.dll 15c0e2c1…1dc6；默认无代码包启动后，.NET Process.Start 在 IL2CPP 不可用，已加 kernel32!CreateProcessW 兜底，实测自动拉起随包更新服务→发现1.0.7→关游戏服务退出。
+> * 排行榜 PayServer 启动误报修复：IL2CPP 下 .NET Process.Start 失败，已改 kernel32!CreateProcessW 并主菜单预热；最终实测自动启动 PayServer、/health=200，退出时与 HotUpdateServer 一并退出。
 > **2026-12-26 回合258·三主题主页整套 UI 换肤 + 局内主题氛围装饰（历史：三主题仍有效；已被回合259加入 HybridCLR 代码热更扩展）**
 > * 按用户要求：不是只换少量图标。每版 1.0.5 圣诞星愿 / 1.0.6 跨年夜（2026→2027）/ 1.0.7 新春预告各有 1280×720 全屏主题主页背景、全局 UiKit 调色板（标题/导航/页签选中光效/面板/按钮/商城与热更入口/热更中心）、主题副标题；实际截图：111/星轨疾行_主菜单_1.0.5圣诞星愿.png、星轨疾行_主菜单_1.0.6跨年夜.png、星轨疾行_主菜单_1.0.7新春预告.png。
 > * 局内自动加纯视觉氛围（sortingOrder -8，无碰撞）：圣诞雪花松星/暖金伯利恒星/冬青红果；跨年星焰/彩纸彩带/小时钟 22片；新春梅瓣/金梅星/桃花 18片；配合原有灯笼/幸运方块/光屑/光晕全部同主题。证据：星轨疾行_局内_1.0.7梅瓣氛围装饰.png。

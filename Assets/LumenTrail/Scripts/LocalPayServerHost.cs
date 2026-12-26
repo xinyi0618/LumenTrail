@@ -32,6 +32,7 @@ namespace LumenTrail
             if (string.IsNullOrEmpty(dir)) dir = Path.Combine(Path.GetDirectoryName(Application.dataPath), "PayServer");
             string exe = Path.Combine(dir, "LumenTrailPayServer.exe");
             if (!File.Exists(exe)) { LastStatus = "missing bundled exe: " + exe; yield break; }
+            string launchArgs = "--port " + port + " --exit-with-pid " + System.Diagnostics.Process.GetCurrentProcess().Id;
             try
             {
                 var psi = new System.Diagnostics.ProcessStartInfo
@@ -40,7 +41,7 @@ namespace LumenTrail
                     WorkingDirectory = dir,
                     // --exit-with-pid：让随包 PayServer 把生命周期绑定到本游戏进程。游戏关闭/崩溃后它自动退出，
                     // 不再残留后台进程锁住解压目录里的 PayServer 文件夹（否则覆盖安装/重新解压会提示“文件夹正在使用”）。
-                    Arguments = "--port " + port + " --exit-with-pid " + System.Diagnostics.Process.GetCurrentProcess().Id,
+                    Arguments = launchArgs,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
@@ -51,9 +52,20 @@ namespace LumenTrail
             }
             catch (Exception ex)
             {
-                LastStatus = "start failed: " + ex.Message;
-                Debug.LogWarning("[LocalPayServerHost] " + LastStatus);
-                yield break;
+                // IL2CPP 后端下 .NET Process.Start 的 Win32 包装在本机报 Native error=Success；
+                // 与热更演示服务相同，最终用 kernel32!CreateProcessW 直接拉起随包 PayServer。
+                int npid;
+                if (HotUpdateRuntime.StartDetachedProcessNative(exe, launchArgs, dir, out npid))
+                {
+                    LastStatus = "started native pid=" + npid + " port=" + port;
+                    Debug.Log("[LocalPayServerHost] " + LastStatus + " dir=" + dir + " (CreateProcessW fallback after: " + ex.Message + ")");
+                }
+                else
+                {
+                    LastStatus = "start failed: " + ex.Message;
+                    Debug.LogWarning("[LocalPayServerHost] " + LastStatus);
+                    yield break;
+                }
             }
             // 冷启动 .NET 服务在有些机器要 2~4 秒；等足 4.5 秒再发第一个请求，避免第一次点刷新偶发失败。
             float until = Time.realtimeSinceStartup + 4.5f;

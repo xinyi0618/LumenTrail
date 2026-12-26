@@ -52,6 +52,9 @@ namespace LumenTrail
             // 热更新只在此处读本地已校验缓存（不联网阻塞）；Art.Get 命中热更精灵时覆盖同 key 素材。
             HotUpdateRuntime.Initialize();
             HotCodeRuntime.Initialize();
+            // IL2CPP 后端：主菜单就预热随包 PayServer（全服榜/月相账本共用），避免首次打开排行榜时冷启动超时误报“未启动”。
+            // EnsureRunning 仅对回环端点生效，并用 --exit-with-pid 随游戏退出；外部自定义端点完全不动。
+            StartCoroutine(LocalPayServerHost.EnsureRunning());
             // 每个主题包带自己的完整 UI 调色板 + 主页背景/副标题/局内氛围；未装热更时恢复原版 UiKit 配色。
             HotUpdateTheme.ApplyMenuPalette();
             BuildAll();

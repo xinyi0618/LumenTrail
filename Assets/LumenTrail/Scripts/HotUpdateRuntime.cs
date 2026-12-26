@@ -124,7 +124,7 @@ namespace LumenTrail
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr hObject);
 
         /// <summary>IL2CPP 下 .NET Process.Start 的 Win32 包装可能返回 Native error=Success；直接调 CreateProcessW 并关闭继承句柄。</summary>
-        static bool StartDemoServerNative(string exe, string args, string dir, out int pid)
+        internal static bool StartDetachedProcessNative(string exe, string args, string dir, out int pid)
         {
             pid = 0;
             var si = new WinStartupInfo(); si.cb = Marshal.SizeOf(typeof(WinStartupInfo));
@@ -235,7 +235,7 @@ namespace LumenTrail
                         {
                             Debug.LogWarning("[HotUpdate] ShellExecute 也失败：" + second.Message + "；改用 kernel32!CreateProcessW");
                             int npid;
-                            if (StartDemoServerNative(exe, launchArgs, dir, out npid))
+                            if (StartDetachedProcessNative(exe, launchArgs, dir, out npid))
                             {
                                 started = true;
                                 LastMessage = "已自动拉起本机热更演示服务 pid=" + npid + " (CreateProcessW)";
