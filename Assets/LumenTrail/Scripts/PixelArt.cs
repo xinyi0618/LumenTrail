@@ -141,10 +141,9 @@ namespace LumenTrail
             int frame;
             if (TryParseHero(key, out cdef, out pose, out frame))
             {
-                // 霜绯 96x120；琳奈/心月狐/清宵为原创手制的 192x240 正面 2D 角色原画（造型/配色/服装参考官方公开角色资料，不含贴图）（见 ArtBaker 保留清单）。
-                if (cdef.id == "shuangfei") { w = 96; h = 120; }
-                else if (cdef.premium) { w = 192; h = 240; }
-                else { w = 32; h = 40; }
+                // 全部付费角色：96x120 / PPU96（与霜绯同一套手绘像素体系，物理大小 1.0x1.25）。
+                w = cdef.premium ? 96 : 32;
+                h = cdef.premium ? 120 : 40;
                 px = HeroPixels(cdef, pose, frame);
             }
             else

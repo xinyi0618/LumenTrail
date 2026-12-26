@@ -24,9 +24,6 @@ namespace LumenTrail.EditorTools
             var n = 0;
             foreach (var key in PixelArt.Keys)
             {
-                // 这三位采用原创手制的正面 2D 角色原画（非贴图/非截图转换），由 Tools/wuwa_original_2d.py 维护；
-                // 不得用旧程序化像素图覆盖（它们是真正的最终美术，不是临时缓存）。
-                if (IsOfficialReferenceKey(key)) continue;
                 var path = ResFolder + "/" + key + ".png";
                 if (!force && AssetDatabase.LoadAssetAtPath<Sprite>(path) != null) continue;
 
@@ -43,43 +40,6 @@ namespace LumenTrail.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             if (n > 0) Debug.Log("[LumenTrail] 像素资源已烘焙：" + n + " 张");
-        }
-
-        public static bool IsOfficialReferenceKey(string key)
-        {
-            return key.StartsWith("hero_xingrong_") || key.StartsWith("hero_luxi_") || key.StartsWith("hero_feiye_");
-        }
-
-        /// <summary>原创二维角色原画的导入设置：192×240、PPU192、Point。</summary>
-        public static void ConfigureWuwaReferenceSprites()
-        {
-            var n = 0;
-            foreach (var id in new[] { "xingrong", "luxi", "feiye" })
-            {
-                foreach (var key in PixelArt.Keys)
-                {
-                    if (!key.StartsWith("hero_" + id + "_")) continue;
-                    var path = ResFolder + "/" + key + ".png";
-                    var imp = AssetImporter.GetAtPath(path) as TextureImporter;
-                    if (imp == null) continue;
-                    imp.spritePixelsPerUnit = 192f;
-                    imp.filterMode = FilterMode.Point;
-                    imp.textureCompression = TextureImporterCompression.Uncompressed;
-                    imp.isReadable = true;
-                    imp.mipmapEnabled = false;
-                    imp.alphaIsTransparency = true;
-                    imp.wrapMode = TextureWrapMode.Clamp;
-                    imp.maxTextureSize = 1024;
-                    var st = new TextureImporterSettings();
-                    imp.ReadTextureSettings(st);
-                    st.spriteMeshType = SpriteMeshType.FullRect;
-                    st.spriteAlignment = (int)SpriteAlignment.Center;
-                    imp.SetTextureSettings(st);
-                    imp.SaveAndReimport();
-                    n++;
-                }
-            }
-            Debug.Log("[ArtBaker] 原创2D角色原画已配置：" + n + " 张（192×240 / PPU192 / Point / 原创手制）");
         }
 
         /// <summary>
