@@ -81,6 +81,8 @@ namespace LumenTrail
         Canvas canvas;
         RectTransform rootRt;
         Text scoreLabel, distanceLabel, dustLabel, lightLabel, speedLabel, bestLabel, heartLabel;
+        Image speedFill, speedBarFill;
+        string statusDefault = "";
         Text countdownLabel, countdownTip, toastLabel;
         Text rankInlineLabel;
         RectTransform toastBgRt;
@@ -469,7 +471,6 @@ namespace LumenTrail
             if (toastLabel == null) return;
             toastLabel.text = msg; toastLabel.color = color ?? new Color(1f, 0.88f, 0.54f, 1f);
             toastUntil = Time.unscaledTime + 1.65f;
-            if (toastBgRt != null) toastBgRt.gameObject.SetActive(true);
             var c = toastLabel.color; c.a = 1f; toastLabel.color = c;
         }
 
@@ -503,7 +504,7 @@ namespace LumenTrail
             if (gameOverTitle != null)
             {
                 gameOverTitle.text = reason == "stars_zero" ? "生命归零 · 星轨终止" : "星轨终止";
-                gameOverTitle.color = new Color(1f, 0.70f, 0.48f, 1f);
+                gameOverTitle.color = UiKit.Gold;
             }
             if (gameOverScore != null) gameOverScore.text = "本局积分  " + finalScore.ToString("N0");
             if (gameOverStats != null)
@@ -749,21 +750,24 @@ namespace LumenTrail
         {
             if (toastLabel == null) return;
             float remain = toastUntil - Time.unscaledTime;
-            var c = toastLabel.color;
-            c.a = remain <= 0f ? 0f : Mathf.Clamp01(remain / 0.35f);
-            toastLabel.color = c;
-            if (toastBgRt != null && remain <= 0f) toastBgRt.gameObject.SetActive(false);
+            if (remain <= 0f && toastUntil > 0f)
+            {
+                toastUntil = 0f;
+                toastLabel.text = statusDefault;
+                toastLabel.color = new Color(0.92f, 0.95f, 1f, 1f);
+            }
         }
 
         void RefreshHud()
         {
-            if (scoreLabel != null) scoreLabel.text = CurrentScore().ToString("000000");
-            if (distanceLabel != null) distanceLabel.text = Mathf.FloorToInt(maxDistance) + " m";
+            if (scoreLabel != null) scoreLabel.text = "积分 " + CurrentScore().ToString("N0");
             if (dustLabel != null) dustLabel.text = "光屑 ×" + dust;
             if (lightLabel != null) lightLabel.text = "光点 ×" + lightPoints;
-            if (speedLabel != null) { var v = Mathf.Abs(heroBody != null ? heroBody.velocity.x : 0f); speedLabel.text = "速度 " + Mathf.RoundToInt(v * 3.6f) + " km/h"; }
+            if (speedLabel != null) { var v = Mathf.Abs(heroBody != null ? heroBody.velocity.x : 0f); speedLabel.text = "距离 " + Mathf.FloorToInt(maxDistance) + " m · " + Mathf.RoundToInt(v * 3.6f) + " km/h"; }
             if (bestLabel != null) bestLabel.text = "历史最佳 " + Mathf.Max(best, CurrentScore()).ToString("N0");
             if (rankInlineLabel != null) rankInlineLabel.text = serverRank > 0 ? "全服最高排名 #" + serverRank : "全服榜待提交";
+            if (speedFill != null) speedFill.fillAmount = Mathf.Clamp01((runSpeed - 1f) / 1.18f);
+            if (speedBarFill != null) speedBarFill.fillAmount = Mathf.Clamp01((runSpeed - 1f) / 1.18f);
         }
 
         // ============================================================ UI
@@ -781,6 +785,40 @@ namespace LumenTrail
             return t;
         }
 
+        /// <summary>沿用五关 GameHud 的面板皮肤：深蓝圆角底 (.05,.07,.14,.88) + 圆角描边 + 顶部细高光。</summary>
+        void SkinHudPanel(RectTransform rt, Color stroke, Color topLine, float alpha = 0.88f)
+        {
+            var bg = rt.gameObject.AddComponent<Image>();
+            bg.sprite = UiSkins.RoundedPanel; bg.type = Image.Type.Sliced;
+            bg.color = new Color(0.05f, 0.07f, 0.14f, alpha); bg.raycastTarget = false;
+            var strokeRt = UiKit.Rect(rt, "Stroke"); UiKit.Stretch(strokeRt);
+            var si = strokeRt.gameObject.AddComponent<Image>(); si.sprite = UiSkins.RoundedOutline; si.type = Image.Type.Sliced; si.color = stroke; si.raycastTarget = false;
+            var tl = UiKit.Rect(rt, "TopLine");
+            tl.anchorMin = new Vector2(0.06f, 1f); tl.anchorMax = new Vector2(0.94f, 1f); tl.pivot = new Vector2(0.5f, 1f);
+            tl.anchoredPosition = new Vector2(0f, -1f); tl.sizeDelta = new Vector2(0f, 2f);
+            var tli = tl.gameObject.AddComponent<Image>(); tli.sprite = UiSkins.RoundedSolid; tli.type = Image.Type.Sliced; tli.color = topLine; tli.raycastTarget = false;
+        }
+
+        void MakeBar(RectTransform parent, string name, Vector2 pos, Vector2 size, Color bgColor, Color fillColor, out Image fill)
+        {
+            var bg = UiRect(parent, name, new Vector2(0f, 1f), new Vector2(0f, 1f), pos, size);
+            var bi = bg.gameObject.AddComponent<Image>(); bi.color = bgColor; bi.raycastTarget = false;
+            var st = UiKit.Rect(bg, "Stroke"); UiKit.Stretch(st);
+            var si = st.gameObject.AddComponent<Image>(); si.sprite = UiSkins.RoundedOutline; si.type = Image.Type.Sliced; si.color = new Color(0.3f, 0.4f, 0.6f, 0.35f); si.raycastTarget = false;
+            var fr = UiKit.Rect(bg, "Fill"); UiKit.Stretch(fr, 2, 2, 2, 2);
+            fill = UiKit.Image(fr, fillColor, UiSkins.RoundedSolid); fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Horizontal; fill.fillAmount = 0f; fill.raycastTarget = false;
+        }
+
+        static string EndlessControlsLine()
+        {
+            return KeyBindings.PrimaryName(GameAction.Jump) + " 跳跃（可连按）　" +
+                   KeyBindings.PrimaryName(GameAction.Dash) + " 冲刺破障　" +
+                   KeyBindings.PrimaryName(GameAction.Slide) + " 滑铲　" +
+                   KeyBindings.PrimaryName(GameAction.Crouch) + " 蹲伏过闸　" +
+                   KeyBindings.PrimaryName(GameAction.Pause) + " 暂停";
+        }
+
+        /// <summary>与五关 GameHud 同一套视觉语言：左上状态条（心/金计数/青蓝条）、右上金名关卡条、顶部居中目标胶囊、底部圆角提示条。</summary>
         void BuildUi()
         {
             if (FindObjectOfType<EventSystem>() == null)
@@ -792,50 +830,69 @@ namespace LumenTrail
             canvas.transform.SetParent(transform, false);
             rootRt = (RectTransform)canvas.transform;
 
-            // ---------------- 左上计分板
-            var left = UiRect(rootRt, "ScoreBoard", new Vector2(0, 1), new Vector2(0, 1), new Vector2(38, -30), new Vector2(486, 190));
-            UiKit.Image(left, new Color(0.035f, 0.055f, 0.130f, 0.80f));
-            var mode = UiLabel(left, "ModeTitle", "星轨疾行 · 无尽模式", 22, new Color(1f, 0.84f, 0.48f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(22, -12), new Vector2(440, 30));
-            scoreLabel = UiLabel(left, "Score", "000000", 58, new Color(0.96f, 0.99f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(22, -42), new Vector2(440, 70));
-            distanceLabel = UiLabel(left, "Distance", "0 m", 20, new Color(0.62f, 0.91f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -116), new Vector2(150, 28));
-            dustLabel = UiLabel(left, "Dust", "光屑 ×0", 19, new Color(0.80f, 1f, 0.95f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(176, -116), new Vector2(140, 28));
-            lightLabel = UiLabel(left, "LightPoint", "光点 ×0", 19, new Color(1f, 0.88f, 0.48f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(316, -116), new Vector2(140, 28));
-            // 心：图标横排 + 文本兜底
-            heartLabel = UiLabel(left, "HeartCount", "生命 4 / 4", 19, new Color(1f, 0.67f, 0.73f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -148), new Vector2(130, 26));
+            // ---------------- 左上状态条：位置/尺寸/底色/描边/高光与 GameHud.BuildTopLeft 一致
+            var bar = UiRect(rootRt, "StatusBar", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -26f), new Vector2(300f, 178f));
+            SkinHudPanel(bar, new Color(0.35f, 0.55f, 0.9f, 0.42f), new Color(0.6f, 0.85f, 1f, 0.28f));
             for (var i = 0; i < 5; i++)
             {
-                var rt = UiRect(left, "Heart" + i, new Vector2(0, 1), new Vector2(0, 1), new Vector2(162 + i * 38, -140), new Vector2(34, 34));
+                var rt = UiRect(bar, "Heart" + i, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f + i * 44f, -14f), new Vector2(40f, 40f));
                 var img = rt.gameObject.AddComponent<Image>(); img.sprite = Art.Get("heart_on"); img.preserveAspect = true; img.raycastTarget = false;
                 heartIcons.Add(img);
             }
+            var dustIconRt = UiRect(bar, "DustIcon", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -66f), new Vector2(28f, 28f));
+            var dustIconSp = Art.Get("dust_1");
+            if (dustIconSp != null) UiKit.SpriteImage(dustIconRt, dustIconSp);
+            else UiKit.Image(dustIconRt, UiKit.GoldSoft);
+            scoreLabel = UiLabel(bar, "Score", "积分 0", 27, UiKit.GoldSoft, TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(60f, -63f), new Vector2(226f, 34f));
+            UiKit.AddShadow(scoreLabel, new Color(0f, 0f, 0f, 0.65f), 2f);
+            dustLabel = UiLabel(bar, "Dust", "光屑 ×0", 19, new Color(0.78f, 0.87f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(60f, -98f), new Vector2(112f, 26f), FontStyle.Normal);
+            UiKit.AddShadow(dustLabel, new Color(0f, 0f, 0f, 0.6f), 1.5f);
+            lightLabel = UiLabel(bar, "LightPoint", "光点 ×0", 19, new Color(0.78f, 0.87f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(176f, -98f), new Vector2(112f, 26f), FontStyle.Normal);
+            UiKit.AddShadow(lightLabel, new Color(0f, 0f, 0f, 0.6f), 1.5f);
+            var runLbl = UiLabel(bar, "RunLabel", "跑速", 17, new Color(0.72f, 0.82f, 0.95f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -136f), new Vector2(54f, 24f), FontStyle.Normal);
+            UiKit.AddShadow(runLbl, new Color(0f, 0f, 0f, 0.6f), 1.5f);
+            Image spFill; MakeBar(bar, "RunBar", new Vector2(78f, -141f), new Vector2(194f, 16f), new Color(0.10f, 0.13f, 0.20f, 1f), new Color(0.45f, 0.75f, 1f, 1f), out spFill); speedFill = spFill;
 
-            // ---------------- 右上最佳/速度 + 全服榜按钮
-            var right = UiRect(rootRt, "BestBoard", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-38, -30), new Vector2(400, 132));
-            UiKit.Image(right, new Color(0.035f, 0.055f, 0.130f, 0.74f));
-            bestLabel = UiLabel(right, "Best", "历史最佳 0", 23, new Color(1f, 0.86f, 0.48f, 1f), TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -10), new Vector2(334, 32));
-            speedLabel = UiLabel(right, "Speed", "速度 0 km/h", 19, new Color(0.68f, 0.90f, 1f, 1f), TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -48), new Vector2(334, 28));
-            rankInlineLabel = UiLabel(right, "RankInline", "全服榜待提交", 18, new Color(0.86f, 0.80f, 1f, 1f), TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -86), new Vector2(334, 28));
-            var boardBtnRt = UiRect(rootRt, "OpenBoardBtn", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-38, -172), new Vector2(224, 46));
-            var boardBtn = UiKit.Button(boardBtnRt, "全服排行榜", 20, new Color(0.22f, 0.48f, 0.56f, 1f), Color.white);
+            // ---------------- 右上关卡条：金名/速度/进度条，与五关 TopRight 同酒店? 同款 Gold 描边与金色进度
+            var right = UiRect(rootRt, "TopRight", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -26f), new Vector2(350f, 158f));
+            SkinHudPanel(right, new Color(1f, 0.85f, 0.4f, 0.35f), new Color(1f, 0.9f, 0.6f, 0.30f), 0.90f);
+            var title = UiLabel(right, "ModeTitle", "星轨疾行 · 无尽", 26, UiKit.Gold, TextAnchor.MiddleRight, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -12f), new Vector2(310f, 34f));
+            UiKit.AddShadow(title, new Color(0f, 0f, 0f, 0.75f), 2.5f);
+            speedLabel = UiLabel(right, "Speed", "距离 0 m · 速度 0 km/h", 22, new Color(0.82f, 0.88f, 0.98f, 1f), TextAnchor.MiddleRight, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -48f), new Vector2(310f, 28f), FontStyle.Normal);
+            UiKit.AddShadow(speedLabel, new Color(0f, 0f, 0f, 0.6f), 2f);
+            var pLabel = UiLabel(right, "ProgLabel", "跑速", 17, new Color(0.72f, 0.82f, 0.95f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -88f), new Vector2(60f, 24f), FontStyle.Normal);
+            UiKit.AddShadow(pLabel, new Color(0f, 0f, 0f, 0.6f), 1.5f);
+            Image spdFill; MakeBar(right, "ProgBg", new Vector2(74f, -93f), new Vector2(256f, 14f), new Color(0.18f, 0.23f, 0.34f, 1f), UiKit.Gold, out spdFill); speedBarFill = spdFill;
+            bestLabel = UiLabel(right, "Best", "历史最佳 0", 18, new Color(0.72f, 0.82f, 0.95f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -120f), new Vector2(170f, 26f), FontStyle.Normal);
+            UiKit.AddShadow(bestLabel, new Color(0f, 0f, 0f, 0.6f), 1.5f);
+            rankInlineLabel = UiLabel(right, "RankInline", "全服榜待提交", 18, new Color(0.84f, 0.80f, 1f, 1f), TextAnchor.MiddleRight, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -120f), new Vector2(180f, 26f), FontStyle.Normal);
+            UiKit.AddShadow(rankInlineLabel, new Color(0f, 0f, 0f, 0.6f), 1.5f);
+            var boardBtnRt = UiRect(rootRt, "OpenBoardBtn", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -196f), new Vector2(200f, 46f));
+            var boardBtn = UiKit.Button(boardBtnRt, "全 服 排 行 榜", 19, UiKit.PanelHi, UiKit.TextMain);
             boardBtn.onClick.AddListener(delegate { OpenLeaderboard(); });
 
-            // ---------------- 底部操作提示
-            var hint = UiLabel(rootRt, "Hint", "空格 / W / ↑  跳跃（连按可多段）     Shift / L  冲刺破障     S / ↓  下蹲滑行     C  滑铲     Esc  暂停", 18, new Color(0.72f, 0.82f, 1f, 0.86f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(1300, 28), FontStyle.Normal);
+            // ---------------- 顶部居中目标胶囊（与五关 GoalBg 同位置/同色/同字重）
+            var goalBg = UiRect(rootRt, "GoalBg", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(820f, 44f));
+            var goalImg = goalBg.gameObject.AddComponent<Image>(); goalImg.sprite = UiSkins.RoundedPanel; goalImg.type = Image.Type.Sliced; goalImg.color = new Color(0.04f, 0.06f, 0.12f, 0.72f); goalImg.raycastTarget = false;
+            toastBgRt = goalBg;
+            statusDefault = "目标：拾取光屑 (+10) 与光点 (+50) · 撞障扣 1 心 · 直到生命归零才结束";
+            toastLabel = UiLabel(goalBg, "GoalText", statusDefault, 20, new Color(0.92f, 0.95f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(800f, 38f), FontStyle.Normal);
+            UiKit.AddShadow(toastLabel, new Color(0f, 0f, 0f, 0.7f), 2f);
 
-            // ---------------- 提示条
-            var toastBg = UiRect(rootRt, "ToastBg", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -156), new Vector2(740, 46));
-            toastBgRt = toastBg;
-            UiKit.Image(toastBg, new Color(0.03f, 0.05f, 0.11f, 0.56f));
-            toastLabel = UiLabel(toastBg, "ToastText", "", 25, new Color(1f, 0.88f, 0.54f, 0f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720, 40));
-            toastBg.gameObject.SetActive(false);
+            // ---------------- 底部操作提示条：与五关 ControlsBg 同款圆角底/蓝描边/17号字
+            var ctrlBg = UiRect(rootRt, "ControlsBg", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1180f, 44f));
+            SkinHudPanel(ctrlBg, new Color(0.35f, 0.55f, 0.9f, 0.28f), new Color(0.6f, 0.85f, 1f, 0.12f), 0.82f);
+            var ctrl = UiLabel(ctrlBg, "Controls", EndlessControlsLine(), 17, new Color(0.86f, 0.92f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(1150f, 32f), FontStyle.Normal);
+            UiKit.AddShadow(ctrl, new Color(0f, 0f, 0f, 0.85f), 2f);
 
-            // ---------------- 起跑倒计时
-            countdownBox = UiRect(rootRt, "CountdownBox", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 90), new Vector2(1000, 280));
-            UiKit.Image(countdownBox, new Color(0.025f, 0.04f, 0.10f, 0.68f));
+            // ---------------- 起跑倒计时：同款深蓝圆角面板+金描边
+            countdownBox = UiKit.PanelBox(rootRt, new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(840f, 270f), new Color(0.09f, 0.12f, 0.21f, 0.97f), new Color(1f, 0.85f, 0.4f, 0.55f));
             var chosen = CharacterCatalog.SafeCurrent;
-            UiLabel(countdownBox, "StartTitle", "准备开跑 · " + (chosen != null ? chosen.displayName : "提灯人"), 28, new Color(1f, 0.85f, 0.50f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(920, 38));
-            countdownLabel = UiLabel(countdownBox, "CountdownNum", "3", 112, new Color(0.94f, 0.99f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(600, 130));
-            countdownTip = UiLabel(countdownBox, "StartTip", "自动向前奔跑 · 躲开星障或冲刺撞碎橙色碎障\n撞到只扣1心，生命归零才结束 · 捡光屑+10 / 光点+50", 21, new Color(0.78f, 0.90f, 1f, 0.95f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(930, 62), FontStyle.Normal);
+            var cTitle = UiLabel(countdownBox, "StartTitle", "准备开跑 · " + (chosen != null ? chosen.displayName : "提灯人"), 28, UiKit.Gold, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(760f, 38f));
+            UiKit.AddShadow(cTitle, new Color(0f, 0f, 0f, 0.8f), 3f);
+            countdownLabel = UiLabel(countdownBox, "CountdownNum", "3", 108, UiKit.GoldSoft, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(600f, 122f));
+            UiKit.AddShadow(countdownLabel, new Color(0f, 0f, 0f, 0.85f), 3.5f);
+            countdownTip = UiLabel(countdownBox, "StartTip", "自动向前奔跑 · 滑铲过紫粉悬闸 · 冲刺破橙色碎障\n撞到只扣 1 心 · 生命归零才结束 · 光屑 +10 / 光点 +50", 20, new Color(0.86f, 0.92f, 1f, 0.96f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(800f, 60f), FontStyle.Normal);
 
             BuildPauseOverlay();
             BuildGameOverOverlay();
@@ -845,47 +902,55 @@ namespace LumenTrail
         void BuildPauseOverlay()
         {
             pauseOverlay = UiRect(rootRt, "PauseOverlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 2400));
-            UiKit.Image(pauseOverlay, new Color(0.01f, 0.02f, 0.06f, 0.80f));
-            var box = UiKit.PanelBox(pauseOverlay, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620, 520), new Color(0.06f, 0.09f, 0.19f, 0.98f), new Color(0.45f, 0.72f, 1f, 0.75f));
-            UiLabel(box, "Title", "暂 停 · 星轨定格", 40, new Color(1f, 0.88f, 0.54f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -42), new Vector2(540, 56));
-            UiLabel(box, "Desc", "当前积分 " + CurrentScore().ToString("N0") + "　奔跑 " + Mathf.FloorToInt(maxDistance) + " m\n道具与对手都不会暂停时间以外的任何数据", 21, new Color(0.76f, 0.86f, 1f, 0.95f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(540, 70), FontStyle.Normal);
-            var cont = UiRect(box, "ContinueBtn", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 34), new Vector2(430, 62));
-            var cb = UiKit.Button(cont, "继 续 奔 跑", 27, new Color(0.24f, 0.68f, 0.62f, 1f), new Color(0.03f, 0.10f, 0.09f, 1f)); cb.onClick.AddListener(ResumeRun);
-            var restart = UiRect(box, "RestartBtn", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(430, 56));
-            var rb = UiKit.Button(restart, "重 新 开 始", 24, new Color(0.24f, 0.38f, 0.66f, 1f), Color.white); rb.onClick.AddListener(RestartRun);
-            var menu = UiRect(box, "MenuBtn", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -112), new Vector2(430, 56));
-            var mb = UiKit.Button(menu, "返 回 主 菜 单", 24, new Color(0.26f, 0.31f, 0.44f, 1f), Color.white); mb.onClick.AddListener(GoMenu);
-            var boardBtnRt = UiRect(box, "BoardBtn", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -184), new Vector2(430, 50));
-            var bb = UiKit.Button(boardBtnRt, "查 看 全 服 排 行 榜", 22, new Color(0.35f, 0.30f, 0.62f, 1f), Color.white); bb.onClick.AddListener(OpenLeaderboard);
+            UiKit.Image(pauseOverlay, new Color(0.01f, 0.02f, 0.05f, 0.82f));
+            var box = UiKit.PanelBox(pauseOverlay, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(590f, 620f), new Color(0.09f, 0.12f, 0.21f, 0.97f), new Color(1f, 0.85f, 0.4f, 0.50f));
+            var title = UiLabel(box, "T", "暂 停", 44, UiKit.Gold, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(460f, 56f));
+            UiKit.AddShadow(title, new Color(0f, 0f, 0f, 0.8f), 3f);
+            var divider = UiRect(box, "Divider", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(340f, 2f));
+            var dvImg = divider.gameObject.AddComponent<Image>(); dvImg.sprite = UiSkins.RoundedSolid; dvImg.type = Image.Type.Sliced; dvImg.color = new Color(1f, 0.85f, 0.4f, 0.28f); dvImg.raycastTarget = false;
+            var desc = UiLabel(box, "Desc", "当前积分 " + CurrentScore().ToString("N0") + "　距离 " + Mathf.FloorToInt(maxDistance) + " m\n生命余 " + hearts + " / " + maxHearts + "　历史最佳 " + Mathf.Max(best, CurrentScore()).ToString("N0"), 21, new Color(0.88f, 0.92f, 1f, 0.98f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(520f, 72f), FontStyle.Normal);
+            UiKit.AddShadow(desc, new Color(0f, 0f, 0f, 0.55f), 1.5f);
+            var labels = new[] { "继续奔跑", "放弃本局（重新开始）", "查看全服排行榜", "返回主菜单" };
+            for (var i = 0; i < labels.Length; i++)
+            {
+                var rt = UiRect(box, "B" + i, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -198f - i * 70f), new Vector2(430f, 56f));
+                var bg = i == 1 ? new Color(0.58f, 0.28f, 0.24f) : UiKit.PanelHi;
+                var b = UiKit.Button(rt, labels[i], i == 1 ? 20 : 22, bg, UiKit.TextMain);
+                if (i == 0) b.onClick.AddListener(ResumeRun); else if (i == 1) b.onClick.AddListener(RestartRun);
+                else if (i == 2) b.onClick.AddListener(OpenLeaderboard); else b.onClick.AddListener(GoMenu);
+            }
+            var hint = UiLabel(box, "Hint", "快捷键：" + KeyBindings.PrimaryName(GameAction.Pause) + " 继续　按提示选择操作", 16, new Color(0.62f, 0.70f, 0.84f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(520f, 24f), FontStyle.Normal);
             pauseOverlay.gameObject.SetActive(false);
         }
 
         void BuildGameOverOverlay()
         {
             gameOverOverlay = UiRect(rootRt, "GameOverOverlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 2400));
-            UiKit.Image(gameOverOverlay, new Color(0.01f, 0.02f, 0.07f, 0.82f));
-            var box = UiKit.PanelBox(gameOverOverlay, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920, 730), new Color(0.065f, 0.080f, 0.18f, 0.985f), new Color(0.95f, 0.71f, 0.38f, 0.76f));
-            gameOverTitle = UiLabel(box, "Title", "星轨终止", 44, new Color(1f, 0.70f, 0.48f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -38), new Vector2(820, 62));
-            gameOverScore = UiLabel(box, "Score", "本局积分  0", 48, new Color(0.96f, 0.99f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(820, 66));
-            gameOverStats = UiLabel(box, "Stats", "", 24, new Color(0.78f, 0.88f, 1f, 0.98f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -194), new Vector2(840, 104), FontStyle.Normal);
-            gameOverBest = UiLabel(box, "Best", "", 25, new Color(1f, 0.86f, 0.48f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -308), new Vector2(820, 36));
+            UiKit.Image(gameOverOverlay, new Color(0.01f, 0.02f, 0.05f, 0.85f));
+            var box = UiKit.PanelBox(gameOverOverlay, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920, 730), new Color(0.09f, 0.12f, 0.21f, 0.97f), new Color(1f, 0.85f, 0.4f, 0.55f));
+            gameOverTitle = UiLabel(box, "Title", "星轨终止", 44, UiKit.Gold, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -38), new Vector2(820, 62));
+            UiKit.AddShadow(gameOverTitle, new Color(0f, 0f, 0f, 0.85f), 3.5f);
+            gameOverScore = UiLabel(box, "Score", "本局积分  0", 48, new Color(0.88f, 0.92f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(820, 66));
+            UiKit.AddShadow(gameOverScore, new Color(0f, 0f, 0f, 0.8f), 3f);
+            gameOverStats = UiLabel(box, "Stats", "", 24, new Color(0.88f, 0.92f, 1f, 0.98f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -194), new Vector2(840, 104), FontStyle.Normal);
+            gameOverBest = UiLabel(box, "Best", "", 25, UiKit.Gold, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -308), new Vector2(820, 36));
             var rankBg = UiRect(box, "RankBg", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -362), new Vector2(770, 74));
-            UiKit.Image(rankBg, new Color(0.04f, 0.07f, 0.17f, 0.92f));
+            var rankImg = rankBg.gameObject.AddComponent<Image>(); rankImg.sprite = UiSkins.RoundedPanel; rankImg.type = Image.Type.Sliced; rankImg.color = new Color(0.04f, 0.06f, 0.12f, 0.72f); rankImg.raycastTarget = false;
             gameOverRank = UiLabel(rankBg, "ServerRank", "全服排行榜提交中…", 24, new Color(0.88f, 0.82f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(750, 60));
             var againRt = UiRect(box, "AgainBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-185, 42), new Vector2(340, 64));
-            var again = UiKit.Button(againRt, "再 来 一 次", 27, new Color(0.24f, 0.68f, 0.62f, 1f), new Color(0.03f, 0.10f, 0.09f, 1f)); again.onClick.AddListener(RestartRun);
+            var again = UiKit.Button(againRt, "再 来 一 次", 25, UiKit.Green, new Color(0.05f, 0.12f, 0.07f, 1f)); again.onClick.AddListener(RestartRun);
             var menuRt = UiRect(box, "MenuBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(185, 42), new Vector2(340, 64));
-            var menu = UiKit.Button(menuRt, "返 回 主 菜 单", 25, new Color(0.26f, 0.32f, 0.50f, 1f), Color.white); menu.onClick.AddListener(GoMenu);
+            var menu = UiKit.Button(menuRt, "返 回 主 菜 单", 24, UiKit.PanelHi, UiKit.TextMain); menu.onClick.AddListener(GoMenu);
             var boardRt = UiRect(box, "BoardBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 116), new Vector2(520, 48));
-            var board = UiKit.Button(boardRt, "查 看 全 服 排 行 榜", 23, new Color(0.38f, 0.31f, 0.64f, 1f), Color.white); board.onClick.AddListener(OpenLeaderboard);
+            var board = UiKit.Button(boardRt, "查 看 全 服 排 行 榜", 21, UiKit.PanelHi, UiKit.TextMain); board.onClick.AddListener(OpenLeaderboard);
             gameOverOverlay.gameObject.SetActive(false);
         }
 
         void BuildLeaderboardOverlay()
         {
             boardOverlay = UiRect(rootRt, "LeaderboardOverlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 2400));
-            UiKit.Image(boardOverlay, new Color(0.01f, 0.02f, 0.06f, 0.84f));
-            var box = UiKit.PanelBox(boardOverlay, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1210, 900), new Color(0.055f, 0.073f, 0.160f, 0.99f), new Color(0.44f, 0.78f, 0.96f, 0.8f));
+            UiKit.Image(boardOverlay, new Color(0.01f, 0.02f, 0.05f, 0.85f));
+            var box = UiKit.PanelBox(boardOverlay, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1210, 900), new Color(0.09f, 0.12f, 0.21f, 0.97f), new Color(1f, 0.85f, 0.4f, 0.55f));
             UiLabel(box, "Title", "全服排行榜 · 星轨疾行", 42, new Color(1f, 0.86f, 0.52f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(1080, 56));
             UiLabel(box, "Sub", "同一 LumenTrailPayServer 的全部玩家共享 · 每人只保留最高积分 · 积分 = 距离 + 光屑×10 + 光点×50", 21, new Color(0.76f, 0.88f, 1f, 0.92f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -86), new Vector2(1120, 34), FontStyle.Normal);
             boardStatus = UiLabel(box, "Status", "", 22, new Color(0.85f, 0.93f, 1f, 0.95f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(1100, 34), FontStyle.Normal);
@@ -911,9 +976,9 @@ namespace LumenTrail
                 boardRowAssigned[i] = false;
             }
             var refreshRt = UiRect(box, "RefreshBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-190, 16), new Vector2(340, 52));
-            var refresh = UiKit.Button(refreshRt, "刷 新 排 行 榜", 24, new Color(0.22f, 0.56f, 0.64f, 1f), Color.white); refresh.onClick.AddListener(delegate { if (!boardRefreshBusy) StartCoroutine(FetchBoard()); });
+            var refresh = UiKit.Button(refreshRt, "刷 新 排 行 榜", 22, UiKit.Blue, Color.white); refresh.onClick.AddListener(delegate { if (!boardRefreshBusy) StartCoroutine(FetchBoard()); });
             var closeRt = UiRect(box, "CloseBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(190, 16), new Vector2(340, 52));
-            var close = UiKit.Button(closeRt, "返 回 星 轨", 24, new Color(0.34f, 0.32f, 0.52f, 1f), Color.white); close.onClick.AddListener(CloseLeaderboard);
+            var close = UiKit.Button(closeRt, "返 回 星 轨", 22, UiKit.PanelHi, UiKit.TextMain); close.onClick.AddListener(CloseLeaderboard);
             boardOverlay.gameObject.SetActive(false);
         }
         bool boardRefreshBusy;
