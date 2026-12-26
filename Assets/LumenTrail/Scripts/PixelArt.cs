@@ -192,9 +192,18 @@ namespace LumenTrail
                     // ---------- 收集
                     case "dust_0": w = h = 16; px = Dust(0); break;
                     case "dust_1": w = h = 16; px = Dust(1); break;
-                    case "dust_2": w = h = 16; px = Dust(2); break;
-                    case "dust_3": w = h = 16; px = Dust(3); break;
-                    case "wick_0": w = h = 24; px = Wick(0); break;
+            case "dust_2": w = h = 16; px = Dust(2); break;
+            case "dust_3": w = h = 16; px = Dust(3); break;
+            // 无尽模式专用高精度拾取物：24px 棱面星屑晶片 / 40px 曜光星核 / 独立柔光晕。
+            case "endless_dust_0": w = h = 24; px = EndlessDustShard(0); break;
+            case "endless_dust_1": w = h = 24; px = EndlessDustShard(1); break;
+            case "endless_dust_2": w = h = 24; px = EndlessDustShard(2); break;
+            case "endless_light_0": w = h = 40; px = EndlessLightCore(0); break;
+            case "endless_light_1": w = h = 40; px = EndlessLightCore(1); break;
+            case "endless_light_2": w = h = 40; px = EndlessLightCore(2); break;
+            case "endless_halo_32": w = h = 32; px = EndlessHalo(32); break;
+            case "endless_halo_64": w = h = 64; px = EndlessHalo(64); break;
+            case "wick_0": w = h = 24; px = Wick(0); break;
                     case "wick_1": w = h = 24; px = Wick(1); break;
                     case "heart_on": w = h = 20; px = Heart(true); break;
                     case "heart_off": w = h = 20; px = Heart(false); break;
@@ -1050,6 +1059,168 @@ namespace LumenTrail
         }
 
         // ============================================================ 收集与目标
+
+        static void PickSet(Color32[] px, int w, int h, int x, int yFromTop, Color32 c)
+        {
+            if (x < 0 || x >= w || yFromTop < 0 || yFromTop >= h) return;
+            px[(h - 1 - yFromTop) * w + x] = c;
+        }
+
+        static Color32 PickMix(Color32 a, Color32 b, float t)
+        {
+            t = Mathf.Clamp01(t);
+            return new Color32((byte)(a.r + (b.r - a.r) * t), (byte)(a.g + (b.g - a.g) * t), (byte)(a.b + (b.b - a.b) * t), (byte)(a.a + (b.a - a.a) * t));
+        }
+
+        /// <summary>独立的柔光晕贴图（白底+径向alpha），运行时按尘/点分别染色，避免把所有东西都画成生硬的十字。</summary>
+        static Color32[] EndlessHalo(int n)
+        {
+            var px = Fill(n, n, new Color32(255, 255, 255, 0));
+            float c = (n - 1) * 0.5f, rad = n * 0.5f;
+            for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                {
+                    float dx = x - c, dy = y - c, d = Mathf.Sqrt(dx * dx + dy * dy) / rad;
+                    if (d >= 1f) continue;
+                    float t = 1f - d;
+                    byte a = (byte)Mathf.Clamp(Mathf.Pow(t, 2.15f) * 235f, 0f, 235f);
+                    px[y * n + x] = new Color32(255, 255, 255, a);
+                }
+            return px;
+        }
+
+        /// <summary>
+        /// 光屑：24×24 手绘像素晶片。深靛描边、四象限不同明度的琥珀切面、中心脊线、左上高光与右下青蓝返光，
+        /// 三帧只改变高光/小星芒的位置和亮度，不再是旧版一团棕黄圆点。
+        /// </summary>
+        static Color32[] EndlessDustShard(int frame)
+        {
+            const int w = 24, h = 24;
+            var px = Fill(w, h, new Color32(0, 0, 0, 0));
+            // 低透明暖色光晕（自带柔和外圈）
+            float glowStrength = frame == 1 ? 1.22f : frame == 2 ? 0.82f : 1f;
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    float dx = x - 11.5f, dy = y - 11.5f, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d >= 11.5f) continue;
+                    float t = 1f - d / 11.5f;
+                    px[(h - 1 - y) * w + x] = new Color32(255, 176, 66, (byte)Mathf.Clamp(Mathf.Pow(t, 2.3f) * 92f * glowStrength, 0f, 110f));
+                }
+
+            var inside = new bool[w, h];
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    float half;
+                    if (y < 8) half = 0.75f + (y - 2) * (6.25f / 6f);
+                    else if (y <= 13) half = 7.0f;
+                    else half = Mathf.Max(0.75f, 7.0f - (y - 13) * (6.25f / 9f));
+                    inside[x, y] = y >= 2 && y <= 22 && Mathf.Abs(x - 11.5f) <= half;
+                }
+            for (var y = 2; y <= 22; y++)
+                for (var x = 3; x <= 20; x++)
+                {
+                    if (!inside[x, y]) continue;
+                    bool edge = x == 0 || y == 0 || x == w - 1 || y == h - 1 || !inside[x - 1, y] || !inside[x + 1, y] || !inside[x, y - 1] || !inside[x, y + 1];
+                    if (edge) { PickSet(px, w, h, x, y, new Color32(78, 43, 61, 255)); continue; }
+                    bool left = x <= 11;
+                    Color32 c;
+                    if (y < 8) c = left ? new Color32(255, 247, 201, 255) : new Color32(255, 222, 107, 255);
+                    else if (y <= 13) c = left ? new Color32(255, 227, 113, 255) : new Color32(246, 176, 53, 255);
+                    else c = left ? new Color32(246, 168, 52, 255) : new Color32(201, 111, 37, 255);
+                    // 内切面的明暗线：让晶片不是一块平涂菱形。
+                    float dx = x - 11.5f, dy = y - 11.5f;
+                    if (y < 12 && Mathf.Abs(dy - dx * 0.68f) < 0.55f) c = PickMix(c, new Color32(255, 246, 175, 255), 0.56f);
+                    if (y > 12 && Mathf.Abs(dy + dx * 0.62f) < 0.55f) c = PickMix(c, new Color32(173, 88, 43, 255), 0.48f);
+                    if (x == 11 || x == 12) c = PickMix(c, new Color32(255, 252, 223, 255), 0.46f);
+                    if (x == 5 || x == 18) c = PickMix(c, new Color32(255, 243, 188, 255), 0.35f);
+                    PickSet(px, w, h, x, y, c);
+                }
+            // 切面高光/青蓝折射（随帧换位，形成流动星芒）
+            if (frame == 1) { PickSet(px, w, h, 9, 9, new Color32(255, 255, 248, 255)); PickSet(px, w, h, 10, 9, new Color32(255, 255, 238, 255)); PickSet(px, w, h, 9, 10, new Color32(255, 251, 210, 255)); }
+            else { PickSet(px, w, h, 8, 9, new Color32(255, 255, 240, 255)); PickSet(px, w, h, 9, 8, new Color32(255, 252, 216, 255)); PickSet(px, w, h, 9, 9, new Color32(255, 242, 165, 255)); }
+            PickSet(px, w, h, 13, 15, new Color32(188, 251, 241, 255)); PickSet(px, w, h, 14, 16, new Color32(157, 231, 221, 255));
+            // 晶片外的小星点（三帧不同）
+            Color32 spark = new Color32(255, 243, 182, (byte)(frame == 2 ? 210 : 255));
+            int sx = frame == 0 ? 20 : frame == 1 ? 21 : 3, sy = frame == 0 ? 4 : frame == 1 ? 6 : 6;
+            PickSet(px, w, h, sx, sy, new Color32(255, 252, 232, 255));
+            PickSet(px, w, h, sx - 1, sy, spark); PickSet(px, w, h, sx + 1, sy, spark); PickSet(px, w, h, sx, sy - 1, spark); PickSet(px, w, h, sx, sy + 1, spark);
+            return px;
+        }
+
+        /// <summary>
+        /// 光点：40×40 手绘像素「曜光星核」。层叠暖金光晕→四向柔芒→深色描边圆核→由橙到乳白的同心切面，
+        /// 右下青蓝折射、左上白热高光、外圈旋转的小星子；三帧轻微呼吸+相位轮转。与细碎晶片的光屑明显区分。
+        /// </summary>
+        static Color32[] EndlessLightCore(int frame)
+        {
+            const int w = 40, h = 40;
+            var px = Fill(w, h, new Color32(0, 0, 0, 0));
+            float cx = 19.5f, cy = 19.5f;
+            // 大范围暖光晕；外圈偏金橙、内圈渐亮。
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    float dx = x - cx, dy = y - cy, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d >= 19.3f) continue;
+                    float t = 1f - d / 19.3f;
+                    byte a = (byte)Mathf.Clamp(Mathf.Pow(t, 2.05f) * 124f * (frame == 1 ? 1.12f : 1f), 0f, 140f);
+                    Color32 gc = PickMix(new Color32(255, 152, 57, 255), new Color32(255, 223, 112, 255), Mathf.Clamp01((14f - d) / 8f));
+                    px[(h - 1 - y) * w + x] = new Color32(gc.r, gc.g, gc.b, a);
+                }
+            // 四向柔金长芒（很细、外侧渐隐；是星核的“光”而非生硬大十字）
+            for (var y = 6; y <= 33; y++)
+                for (var x = 6; x <= 33; x++)
+                {
+                    float dx = x - cx, dy = y - cy, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d < 11.6f || d > 18.5f) continue;
+                    float along = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)), cross = Mathf.Min(Mathf.Abs(dx), Mathf.Abs(dy));
+                    float width = Mathf.Max(0.35f, 1.75f * (1f - along / 19f));
+                    if (cross <= width)
+                    {
+                        byte a = (byte)Mathf.Lerp(95f, 230f, Mathf.Clamp01((along - 11f) / 6f));
+                        var rc = PickMix(new Color32(255, 171, 66, 255), new Color32(255, 244, 190, 255), Mathf.Clamp01((17.5f - d) / 5f));
+                        px[(h - 1 - y) * w + x] = new Color32(rc.r, rc.g, rc.b, a);
+                    }
+                }
+            // 主星核：深梅色1px描边 + 从外橙到内白的同心切面
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    float dx = x - cx, dy = y - cy, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d > 12.35f) continue;
+                    if (d > 11.25f) { PickSet(px, w, h, x, y, new Color32(76, 41, 58, 255)); continue; }
+                    Color32 c;
+                    if (d > 10.1f) c = new Color32(227, 133, 43, 255);
+                    else if (d > 8.5f) c = new Color32(255, 183, 55, 255);
+                    else if (d > 6.6f) c = new Color32(255, 212, 77, 255);
+                    else if (d > 4.2f) c = new Color32(255, 236, 133, 255);
+                    else if (d > 2.1f) c = new Color32(255, 249, 199, 255);
+                    else c = new Color32(255, 255, 244, 255);
+                    // 右下青蓝折射弧（与左下暖金形成冷暖对比）
+                    if (dx > 1.3f && dy > 1.0f && d > 4.6f && d < 8.0f) c = PickMix(c, new Color32(142, 234, 228, 255), 0.48f);
+                    // 左下淡紫暖反光
+                    if (dx < -3.5f && dy > 2.0f && d > 6.3f && d < 9.2f) c = PickMix(c, new Color32(255, 194, 142, 255), 0.38f);
+                    PickSet(px, w, h, x, y, c);
+                }
+            // 主高光（左上乳白弧形）和内核最亮处
+            for (var k = 0; k < 6; k++) { PickSet(px, w, h, 14 - (k > 3 ? 1 : 0), 14 - k + 1, new Color32(255, 255, 247, 255)); PickSet(px, w, h, 15, 13 - k + 1, PickMix(new Color32(255, 254, 234, 255), new Color32(255, 255, 255, 255), 0.45f)); }
+            PickSet(px, w, h, 19, 19, new Color32(255, 255, 255, 255)); PickSet(px, w, h, 20, 19, new Color32(255, 255, 249, 255)); PickSet(px, w, h, 19, 20, new Color32(255, 255, 237, 255));
+            // 环绕的小星子：随帧转动12°，亮度呼吸
+            float off = frame * 12f * Mathf.Deg2Rad;
+            for (var k = 0; k < 8; k++)
+            {
+                float ang = k * 45f * Mathf.Deg2Rad + off;
+                float rr = (k % 2 == 0) ? 14.3f : 13.6f;
+                int sx = Mathf.RoundToInt(cx + Mathf.Cos(ang) * rr), sy = Mathf.RoundToInt(cy + Mathf.Sin(ang) * rr);
+                byte a = (byte)((k % 2 == 0) ? 225 : 160);
+                Color32 cc = k % 2 == 0 ? new Color32(255, 247, 186, a) : new Color32(255, 215, 122, a);
+                PickSet(px, w, h, sx, sy, new Color32(255, 253, 232, a));
+                if (k % 2 == 0) { PickSet(px, w, h, sx - 1, sy, cc); PickSet(px, w, h, sx + 1, sy, cc); PickSet(px, w, h, sx, sy - 1, cc); PickSet(px, w, h, sx, sy + 1, cc); }
+            }
+            return px;
+        }
 
         static Color32[] Dust(int frame)
         {

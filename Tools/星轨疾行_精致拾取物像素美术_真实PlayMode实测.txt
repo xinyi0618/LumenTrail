@@ -1,0 +1,12 @@
+=== 新拾取物像素美术实测（真实 Endless 场景）
+  OK    光屑为3帧独立手绘贴图 [endless_dust_0/endless_dust_1/endless_dust_2 尺寸 24×24]
+  OK    光点为3帧独立手绘贴图 [endless_light_0/endless_light_1/endless_light_2 尺寸 40×40]
+  OK    新贴图均保持 Point 像素锐利（不再用旧16px圆点放大） [dust=Point light=Point]
+  OK    场景所有拾取物都换成新贴图（旧圆点0个） [光屑帧实例 424 光点帧实例 64 旧贴图 0]
+  OK    运行中尘/点都在三相帧间轮换，带呼吸/微旋与柔光强度变化 [光屑出现帧 endless_dust_2,endless_dust_0,endless_dust_1；光点出现帧 endless_light_0,endless_light_1,endless_light_2]
+  OK    每枚光屑/光点都有独立径向柔光层（不是硬邦邦的实心圆） [有光晕的光屑实例 424 / 光点 64]
+  OK    木台仍正常生成 [木台数 6]
+  OK    换新拾取物后仍能落到木台并实际拾取到光点/光屑 [落台=True 光屑+2 光点+1]
+  OK    拾取物计分保持：光屑每枚+10、光点每枚+50（另含距离分） [积分变化+70 = 光屑2×10 + 光点1×50 = 70]
+
+=== 结论：检查 9 项，通过 9，失败 0 ===

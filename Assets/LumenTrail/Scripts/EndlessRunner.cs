@@ -33,7 +33,7 @@ namespace LumenTrail
 
         class Pickup
         {
-            public PickupKind kind; public GameObject go; public Vector3 home; public float phase; public float x; public bool taken;
+            public PickupKind kind; public GameObject go; public Vector3 home; public float phase; public float x; public bool taken; public SpriteRenderer sr; public SpriteRenderer glow;
         }
 
         class FloorChunk
@@ -50,6 +50,11 @@ namespace LumenTrail
         Sprite dustSprite;
         Sprite lightSprite;
         Sprite sparkleSprite;
+        Sprite[] dustFrames = new Sprite[3];
+        Sprite[] lightFrames = new Sprite[3];
+        Sprite halo32Sprite, halo64Sprite;
+        const float DustPickupScale = 0.86f;
+        const float LightPickupScale = 0.94f;
         Texture2D whiteTex;
         Transform starRoot;
 
@@ -159,9 +164,12 @@ namespace LumenTrail
             whiteTex.wrapMode = TextureWrapMode.Clamp; whiteTex.filterMode = FilterMode.Bilinear;
             whiteSprite = Sprite.Create(whiteTex, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 1f);
             whiteSprite.name = "EndlessWhitePixel";
-            dustSprite = Art.Get("dust_0");
-            lightSprite = Art.Get("dust_1"); if (lightSprite == null) lightSprite = Art.Get("sparkle");
             sparkleSprite = Art.Get("sparkle");
+            for (var i = 0; i < 3; i++) { dustFrames[i] = Art.Get("endless_dust_" + i); lightFrames[i] = Art.Get("endless_light_" + i); }
+            if (dustFrames[0] == null) { dustFrames[0] = dustFrames[1] = dustFrames[2] = Art.Get("dust_0"); }
+            if (lightFrames[0] == null) { lightFrames[0] = lightFrames[1] = lightFrames[2] = Art.Get("dust_1"); if (lightFrames[0] == null) lightFrames[0] = lightFrames[1] = lightFrames[2] = sparkleSprite; }
+            dustSprite = dustFrames[0]; lightSprite = lightFrames[0];
+            halo32Sprite = Art.Get("endless_halo_32"); halo64Sprite = Art.Get("endless_halo_64");
         }
 
         void BuildCamera()
@@ -485,24 +493,26 @@ namespace LumenTrail
 
         void SpawnPickup(PickupKind kind, float x, float y)
         {
-            var go = new GameObject(kind == PickupKind.Dust ? "EndlessDust" : "EndlessLightPoint");
+            var isDust = kind == PickupKind.Dust;
+            var go = new GameObject(isDust ? "EndlessDustShard" : "EndlessLightCore");
             go.transform.position = new Vector3(x, y, 0f);
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = kind == PickupKind.Dust ? dustSprite : lightSprite;
+            sr.sprite = isDust ? dustFrames[0] : lightFrames[0];
             if (sr.sprite == null) sr.sprite = whiteSprite;
-            sr.sortingOrder = 1;
-            sr.color = kind == PickupKind.Dust ? new Color(1f, 0.95f, 0.80f, 1f) : new Color(1f, 0.94f, 0.68f, 1f);
-            go.transform.localScale = kind == PickupKind.Dust ? Vector3.one * 1.05f : Vector3.one * 1.75f;
-            if (kind == PickupKind.LightPoint)
+            sr.sortingOrder = 2; sr.color = Color.white; // 新像素画自带暖金/青蓝配色，不再用整张贴图染色。
+            go.transform.localScale = Vector3.one * (isDust ? DustPickupScale : LightPickupScale);
+            // 柔光用径向alpha的独立光晕贴图，按尘/点分别染色；它负责发光感，不再用生硬的X形大星芒。
+            var haloSp = isDust ? halo32Sprite : halo64Sprite;
+            SpriteRenderer glowSr = null;
+            if (haloSp != null)
             {
-                if (sparkleSprite != null)
-                {
-                    var halo = new GameObject("LightHalo"); halo.transform.SetParent(go.transform, false);
-                    halo.transform.localPosition = Vector3.zero; halo.transform.localRotation = Quaternion.Euler(0f, 0f, 18f); halo.transform.localScale = Vector3.one * 1.05f;
-                    var hsr = halo.AddComponent<SpriteRenderer>(); hsr.sprite = sparkleSprite; hsr.color = new Color(1f, 0.86f, 0.42f, 0.52f); hsr.sortingOrder = 0;
-                }
+                var halo = new GameObject("PickupGlow"); halo.transform.SetParent(go.transform, false);
+                halo.transform.localPosition = new Vector3(0f, 0f, 0.03f);
+                halo.transform.localScale = Vector3.one * (isDust ? 0.90f : 1.34f);
+                glowSr = halo.AddComponent<SpriteRenderer>(); glowSr.sprite = haloSp; glowSr.sortingOrder = 0;
+                glowSr.color = isDust ? new Color(1f, 0.72f, 0.28f, 0.36f) : new Color(1f, 0.78f, 0.38f, 0.64f);
             }
-            pickups.Add(new Pickup { kind = kind, go = go, home = new Vector3(x, y, 0f), phase = x * 0.31f, x = x });
+            pickups.Add(new Pickup { kind = kind, go = go, home = new Vector3(x, y, 0f), phase = x * 0.31f, x = x, sr = sr, glow = glowSr });
         }
 
         void AddObstacle(ObstacleKind kind, float x)
@@ -932,10 +942,25 @@ namespace LumenTrail
                 if (dx > 14f) continue; // 只让进视野的收集物浮动/发光
                 var b = p.home; b.y += Mathf.Sin(Time.time * 4.2f + p.phase) * 0.11f;
                 p.go.transform.position = b;
-                if (p.kind == PickupKind.LightPoint)
+                if (p.kind == PickupKind.Dust)
                 {
-                    var k = 1f + Mathf.Sin(Time.time * 6.0f + p.phase) * 0.08f;
-                    p.go.transform.localScale = new Vector3(1.75f * k, 1.75f * k, 1f);
+                    int f = ((int)(Time.time * 8.5f + p.phase * 1.7f)) % 3; if (f < 0) f += 3;
+                    if (p.sr != null && dustFrames[f] != null) p.sr.sprite = dustFrames[f];
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 5.2f + p.phase);
+                    var k = DustPickupScale * (0.965f + pulse * 0.065f);
+                    p.go.transform.localScale = new Vector3(k, k, 1f);
+                    p.go.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 2.3f + p.phase) * 8f);
+                    if (p.glow != null) { var c = p.glow.color; c.a = 0.25f + pulse * 0.22f; p.glow.color = c; var gs = 0.86f + pulse * 0.14f; p.glow.transform.localScale = new Vector3(gs, gs, 1f); }
+                }
+                else
+                {
+                    int f = ((int)(Time.time * 5.2f + p.phase * 0.9f)) % 3; if (f < 0) f += 3;
+                    if (p.sr != null && lightFrames[f] != null) p.sr.sprite = lightFrames[f];
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 4.6f + p.phase);
+                    var k = LightPickupScale * (0.96f + pulse * 0.085f);
+                    p.go.transform.localScale = new Vector3(k, k, 1f);
+                    p.go.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 1.7f + p.phase) * 5f);
+                    if (p.glow != null) { var c = p.glow.color; c.a = 0.50f + pulse * 0.24f; p.glow.color = c; var gs = 1.31f + pulse * 0.16f; p.glow.transform.localScale = new Vector3(gs, gs, 1f); }
                 }
             }
         }
@@ -1159,7 +1184,7 @@ namespace LumenTrail
                 heartIcons.Add(img);
             }
             var dustIconRt = UiRect(bar, "DustIcon", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -66f), new Vector2(28f, 28f));
-            var dustIconSp = Art.Get("dust_1");
+            var dustIconSp = Art.Get("endless_dust_0"); if (dustIconSp == null) dustIconSp = Art.Get("dust_1");
             if (dustIconSp != null) UiKit.SpriteImage(dustIconRt, dustIconSp);
             else UiKit.Image(dustIconRt, UiKit.GoldSoft);
             scoreLabel = UiLabel(bar, "Score", "积分 0", 27, UiKit.GoldSoft, TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(60f, -63f), new Vector2(226f, 34f));
