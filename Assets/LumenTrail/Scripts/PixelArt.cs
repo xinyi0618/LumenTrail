@@ -69,6 +69,9 @@ namespace LumenTrail
 
                     // 特效
                     "particle", "sparkle", "ring", "dustcloud",
+                    // 四位月相角色招牌动作的专属特效形状（每人一套，互不共用）
+                    "sigfx_beam", "sigfx_paint", "sigfx_fox", "sigfx_bolt", "sigfx_moon",
+                    "sigfx_sword", "sigfx_string", "sigfx_heart", "sigfx_butterfly", "sigfx_frost", "sigfx_snow",
 
                     // 道具（32x32）
                     "pickup_heart", "pickup_boots", "pickup_shield",
@@ -275,6 +278,17 @@ namespace LumenTrail
                     case "sparkle": w = h = 12; px = Sparkle(); break;
                     case "ring": w = h = 32; px = Ring(); break;
                     case "dustcloud": w = h = 16; px = DustCloud(); break;
+                    case "sigfx_beam": w = 48; h = 8; px = SigFxBeam(); break;
+                    case "sigfx_paint": w = h = 16; px = SigFxPaint(); break;
+                    case "sigfx_fox": w = 40; h = 28; px = SigFxFox(); break;
+                    case "sigfx_bolt": w = 12; h = 48; px = SigFxBolt(); break;
+                    case "sigfx_moon": w = h = 48; px = SigFxMoon(); break;
+                    case "sigfx_sword": w = 8; h = 40; px = SigFxSword(); break;
+                    case "sigfx_string": w = 48; h = 2; px = SigFxString(); break;
+                    case "sigfx_heart": w = 18; h = 16; px = SigFxHeart(); break;
+                    case "sigfx_butterfly": w = 22; h = 20; px = SigFxButterfly(); break;
+                    case "sigfx_frost": w = 56; h = 12; px = SigFxFrost(); break;
+                    case "sigfx_snow": w = h = 17; px = SigFxSnow(); break;
 
                     default:
                         if (TryBossPixels(key, out w, out h, out px)) break;

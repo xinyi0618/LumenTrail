@@ -1,0 +1,27 @@
+﻿=== 四位月相角色招牌动作：真实 PlayMode 局内特效实测 ===
+  xingrong 生成：sigfx_beam sigfx_beam sigfx_beam sigfx_paint sigfx_paint
+  OK    xingrong 生成专属特效 sigfx_beam
+  OK    xingrong 生成专属特效 sigfx_paint
+  OK    xingrong 不再生成公共光环/星屑（ring/sparkle/particle） [sigfx_beam,sigfx_paint]
+  OK    xingrong 特效精灵全部加载成功（非空 Sprite） [5/5]
+  luxi 生成：sigfx_bolt sigfx_bolt sigfx_fox sigfx_fox sigfx_moon
+  OK    luxi 生成专属特效 sigfx_fox
+  OK    luxi 生成专属特效 sigfx_bolt
+  OK    luxi 生成专属特效 sigfx_moon
+  OK    luxi 不再生成公共光环/星屑（ring/sparkle/particle） [sigfx_bolt,sigfx_fox,sigfx_moon]
+  OK    luxi 特效精灵全部加载成功（非空 Sprite） [5/5]
+  feiye 生成：sigfx_heart sigfx_string sigfx_string sigfx_sword sigfx_sword sigfx_sword sigfx_sword sigfx_sword
+  OK    feiye 生成专属特效 sigfx_sword
+  OK    feiye 生成专属特效 sigfx_heart
+  OK    feiye 生成专属特效 sigfx_string
+  OK    feiye 不再生成公共光环/星屑（ring/sparkle/particle） [sigfx_heart,sigfx_string,sigfx_sword]
+  OK    feiye 特效精灵全部加载成功（非空 Sprite） [8/8]
+  shuangfei 生成：sigfx_butterfly sigfx_butterfly sigfx_butterfly sigfx_frost sigfx_snow
+  OK    shuangfei 生成专属特效 sigfx_butterfly
+  OK    shuangfei 生成专属特效 sigfx_frost
+  OK    shuangfei 生成专属特效 sigfx_snow
+  OK    shuangfei 不再生成公共光环/星屑（ring/sparkle/particle） [sigfx_butterfly,sigfx_frost,sigfx_snow]
+  OK    shuangfei 特效精灵全部加载成功（非空 Sprite） [5/5]
+  OK    四人的特效形状组合互不相同 [sigfx_beam,sigfx_paint | sigfx_bolt,sigfx_fox,sigfx_moon | sigfx_heart,sigfx_string,sigfx_sword | sigfx_butterfly,sigfx_frost,sigfx_snow]
+
+=== 结论：检查 20 项，通过 20，失败 0 ===

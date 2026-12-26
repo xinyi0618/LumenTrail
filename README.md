@@ -55,6 +55,11 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 > * “全服”范围：同一个 PayServer 实例的所有客户端共享榜单；出厂配置只绑本机127.0.0.1，跨电脑/公网需把 PayServer 部署到共享地址并让客户端用 `LUMEN_PAY_URL`/全局键 `LumenTrail.ShopEndpoint` 指向它（不携带任何真实生产密钥）。当前按用户名记榜，信任客户端上传的距离/收集数量，非电竞反作弊。
 > * 新代码：`EndlessRunner.cs`、`EndlessLeaderboard.cs`、PayServer 两接口、MainMenu 入口、EndlessSceneBuilder（场景）；HeroController仅加无尽速度缩放/IsDashing，既有玩法不变。真实 Endless PlayMode 23/23、独立 PayServer 三用户实测与最终构建/包校验见 `Tools/星轨疾行_无尽跑酷与全服榜_验收报告.txt`、`Tools/星轨疾行_无尽跑酷_真实PlayMode实测.txt` 与111截图/哈希。
 
+> **2026-12-26 回合245·四充值角色招牌动作按人设彻底拆开（真正最新）**
+> * 根因：上一版四人第2/3帧仍各画一条大斜刃、身体都是站姿；实测同帧跨角色整帧剪影 IoU 0.632、线条走向余弦 0.972。
+> * 本轮（PaidActionArt.cs 重写）：琳奈=滑铲取粉→冲刺取青→腾空取黄→三色平射+棱镜（直线与喷漆）；心月狐=自己不动，开尾→狐影出→分形金雷→照心满月；清宵=站定，横弦→三层竖剑→心剑一线→归鞘；霜绯=凌空→踏雪地霜→V字霜蝶寻珍→收刃栖蝶。不再使用斜向弧形刀光。
+> * 相似度：整帧 IoU 0.632→0.514；特效层跨角色 IoU 本版平均 0.028（几乎不重叠），走向余弦 0.972→0.783。
+> * 局内特效同步拆开：新增 sigfx_beam/paint、sigfx_fox/bolt/moon、sigfx_sword/string/heart、sigfx_butterfly/frost/snow，四人不再套公共光环；真实 PlayMode 20/20。Buff/数值/帧数/资源名不变。图：111/四充值角色_新招牌动作_四帧设计.png、111/四充值角色_招牌特效层对照.png。
 > **2026-12-26 回合244·无尽攻击与四角色动作重做（真正最新）**
 > * S/C根因已改：旧版把 Crouch 也塞进 slidePressed，按S当然和C一样滑铲。现在只C触发slidePressed；S/↓按住=持续蹲行（48%速度，稳定钻低拱/蛾翼下，不能过棘苔），C=1.75倍短促滑铲（过棘苔/低拱，有收势与冷却）。PlayMode实测S→IsCrouching=True/IsSliding=False，C相反。
 > * 无尽新增两种动态攻击敌怪（复用五关苔甲虫/雾灯蛾4帧美术）：第7/8段固定先教学后随权重出现；苔甲虫地面巡逻±0.42格，Shift冲刺可撞碎/跳踩弹起、侧碰扣心，击破计slainCount并星火toast；雾灯蛾低空波浪巡飞，S蹲/C滑从翼下过或Shift冲刺击落；攻击段占比旧71%→84%，两新敌合计32%；积分公式不变，仍每段1光点且只在对应解法路线。结算增“击破敌怪”。PlayMode 9/9（生成/移动/rect跟随/击破回调/资源）。
