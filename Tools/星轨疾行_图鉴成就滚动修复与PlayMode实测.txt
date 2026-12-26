@@ -1,0 +1,33 @@
+《跃光小径》图鉴成就页滚动修复与 PlayMode 实测
+============================================================
+一、用户反馈
+图鉴成就页最下方全局操作键位文字与部分图鉴/成就内容重叠，要求加可上下移动的滑轨。
+
+二、根因
+MainMenu.BuildCodexPage 把 7 条成就和全部图鉴卡片直接挂在固定 1460×650 的 CodexBox 上，没有 Viewport/Mask/ScrollRect。成就 7 行本身可容纳，但图鉴实际已有 21 条（17/21 为已解锁数，不是总数），按 3 列排成 7 行：行高90，最后一行底边在面板 y724，超出面板高650共74px。溢出的卡片继续绘制到面板之外，正好穿过页面底部的「A/D选择…」与「游戏中…」全局键位提示，造成重叠。
+
+三、修复（仅 MainMenu.cs 的 BuildCodexPage 及其滚动表现）
+1) 外层面板 CodexBox 仍固定 1460×650；标题、统计、分隔线、两列列头、左下存档小提示保持固定。
+2) 新建 ScrollViewport：相对面板左上 (34,100)，尺寸1392×500；挂透明可射线命中的 Graphics（接收滚轮/拖动）、RectMask2D（裁切溢出）与 ScrollRect（vertical=true,horizontal=false,movementType=Clamped,scrollSensitivity=36）。
+3) 新建 ScrollContent：宽度随视口，高1284（物理像素，即设计642）；成就7行与图鉴21张卡片（共28个子项）都挂在这里一起上下滚动，列位置仍对齐原布局：成就在内容x0，图鉴从x458开始、3列×300宽、行距90。
+4) 在面板右侧加常显 VerticalScrollbar（10宽，高500，与视口同高）：深色轨道+金色圆角滑块，Scrollbar.direction=BottomToTop、handleRect=Handle、targetGraphic=Handle、interactable=true。可拖动滑块/点轨道，也可在列表区滚轮或按住拖动。
+5) 成就内容高442，图鉴内容底624；Content高度642（图鉴底624+18底留白）。视口500，所以滚动范围142设计像素。顶部滚到1时显示开头，底部滚到0时最后一行全部进入视口且底留18px；超出视口的内容由RectMask2D裁掉，绝不会再画到面板外/键位提示上。
+
+四、真实 PlayMode 实测（临时探针，交付前已删除）
+环境：Unity 2022.3.62f3c1 Editor PlayMode，真实加载 MainMenu，应用本地热更主题 1.0.7，UiKit palette overrides=24，选择真实「图鉴成就」页。
+组件与层级：
+· CodexBox 逻辑 1460×650
+· ScrollViewport 逻辑1392×500，RectMask2D=true
+· ScrollContent 逻辑642高，children=28（Ach_=7，Codex_=21）
+· VerticalScrollbar 逻辑10×500，Handle初始高389.4，Scrollbar.size=0.7788（=500/642），direction=BottomToTop，targetGraphic有值，interactable=true
+· ScrollRect vertical=True horizontal=False mode=Clamped sensitivity=36 barVis=Permanent mask=True
+· 页面底部全局 Hint 逻辑 y40..64（自屏幕底），Keys y16..38；滚动视口底边设计像素自屏幕底161，即视口底部在提示上方97px。视口外内容被裁切，二者不再相交。
+三态滚动读数（物理屏幕像素，CanvasScale=2）：
+· 顶部 verticalNormalized=1.000，Scrollbar.value=1.000，Handle y=543.2..1322（顶部对齐），最后一行卡片y=74..242；低于视口底322的部分被遮罩裁掉，顶部截图可见金色滑块在最上。
+· 中部 verticalNormalized=0.500，Scrollbar.value=0.500，Handle y=432.6..1211.4（滑轨中段），内容滚到中间。
+· 底部 verticalNormalized=0.000，Scrollbar.value=0.000，Handle y=322..1100.8（底部对齐）；最后一行心月狐/清宵/霜绯卡片 y=358..526，完全落在视口y322..1322内且距底36物理像素（18设计像素），完整显示；键位提示仍在面板外，无任何卡片压在其上。
+截图证据（均为最终代码 PlayMode + 1.0.7 主题实际渲染）：
+· 星轨疾行_图鉴成就_滚动修复_1.0.7_顶部.png（滑块顶部，成就7行+图鉴前5行多）
+· 星轨疾行_图鉴成就_滚动修复_1.0.7_中部.png（滑块中段）
+· 星轨疾行_图鉴成就_滚动修复_1.0.7_底部.png（滑块底部，最后一行完整可见；底部提示不受遮挡）
+探针源码与启动器已从工程删除，不进入最终发布包。报告同时保存在Tools与111。

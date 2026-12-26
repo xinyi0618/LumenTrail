@@ -2052,6 +2052,63 @@ namespace LumenTrail
             UiKit.Place(lineRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(1396f, 2f));
             UiKit.Image(lineRt, new Color(0.35f, 0.5f, 0.8f, 0.32f)).raycastTarget = false;
 
+            // -------- 共同滚动区：21条图鉴为7行，必须可上下滚动；RectMask2D只裁切内容，
+            // 溢出卡片不会再画到面板外、压住最下方全局操作键位提示。标题/列头/存档提示保持固定。
+            const float viewportX = 34f, viewportY = 100f, viewportW = 1392f, viewportH = 500f;
+            var viewportRt = UiKit.Rect(box, "ScrollViewport");
+            UiKit.Place(viewportRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(viewportX, -viewportY), new Vector2(viewportW, viewportH));
+            // 需要一个可被射线命中的透明 Graphic，鼠标滚轮/按住拖动才会交给 ScrollRect。
+            var viewportHit = viewportRt.gameObject.AddComponent<Image>();
+            viewportHit.color = new Color(0f, 0f, 0f, 0.002f);
+            viewportHit.raycastTarget = true;
+            viewportRt.gameObject.AddComponent<RectMask2D>();
+
+            int achRows = achs.Count;
+            int codexRows = (entries.Count + 2) / 3;
+            float contentHeight = Mathf.Max(achRows * 64f - 6f, codexRows * 90f - 6f) + 18f;
+            var contentRt = UiKit.Rect(viewportRt, "ScrollContent");
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = new Vector2(0f, contentHeight);
+
+            var scroll = viewportRt.gameObject.AddComponent<ScrollRect>();
+            scroll.content = contentRt;
+            scroll.viewport = viewportRt;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.inertia = true;
+            scroll.scrollSensitivity = 36f;
+
+            // 常显的右侧滑轨：窄轨道 + 金色滑块，既能看到当前在列表中的位置，也可直接拖动。
+            var barRt = UiKit.Rect(box, "VerticalScrollbar");
+            UiKit.Place(barRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -viewportY), new Vector2(10f, viewportH));
+            var trackImg = barRt.gameObject.AddComponent<Image>();
+            trackImg.sprite = UiSkins.RoundedSolid;
+            trackImg.type = Image.Type.Sliced;
+            trackImg.color = new Color(0.12f, 0.15f, 0.27f, 0.98f);
+            trackImg.raycastTarget = true;
+            var handleRt = UiKit.Rect(barRt, "Handle");
+            handleRt.anchorMin = Vector2.zero;
+            handleRt.anchorMax = Vector2.one;
+            handleRt.offsetMin = Vector2.zero;
+            handleRt.offsetMax = Vector2.zero;
+            var handleImg = handleRt.gameObject.AddComponent<Image>();
+            handleImg.sprite = UiSkins.RoundedSolid;
+            handleImg.type = Image.Type.Sliced;
+            handleImg.color = new Color(1f, 0.76f, 0.38f, 0.98f);
+            handleImg.raycastTarget = true;
+            var sb = barRt.gameObject.AddComponent<Scrollbar>();
+            sb.handleRect = handleRt;
+            sb.targetGraphic = handleImg;
+            sb.direction = Scrollbar.Direction.BottomToTop;
+            scroll.verticalScrollbar = sb;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+            scroll.verticalScrollbarSpacing = 0f;
+            scroll.verticalNormalizedPosition = 1f;
+
             // -------- 左列：成就
             var achHead = UiKit.Rect(box, "AchHead");
             UiKit.Place(achHead, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(34f, -66f), new Vector2(430f, 28f));
@@ -2060,8 +2117,8 @@ namespace LumenTrail
             for (var i = 0; i < achs.Count; i++)
             {
                 var a = achs[i];
-                var row = UiKit.Rect(box, "Ach_" + a.id);
-                UiKit.Place(row, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(34f, -100f - i * 64f), new Vector2(430f, 58f));
+                var row = UiKit.Rect(contentRt, "Ach_" + a.id);
+                UiKit.Place(row, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -i * 64f), new Vector2(430f, 58f));
                 UiKit.Image(row, a.unlocked ? new Color(0.15f, 0.23f, 0.35f, 0.94f) : new Color(0.08f, 0.10f, 0.17f, 0.9f)).raycastTarget = false;
 
                 var stripe = UiKit.Rect(row, "Stripe");
@@ -2095,16 +2152,16 @@ namespace LumenTrail
             UiKit.Place(codexHead, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(492f, -66f), new Vector2(600f, 28f));
             UiKit.Label(codexHead, "收 集 图 鉴　" + foundEntries + " / " + totalEntries, 23, UiKit.GoldSoft, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-            // 17 条图鉴 → 3 列 6 行；卡片高度压到 84 以保证最后一行仍在 650 高的面板内
+            // 全部图鉴 → 3 列（当前 21 条为 7 行）；放进与成就共用的滚动内容，不再超出面板。
             const float cardW = 300f, cardH = 84f, gapX = 12f, gapY = 6f;
             for (var i = 0; i < entries.Count; i++)
             {
                 var e = entries[i];
                 var col = i % 3;
                 var row = i / 3;
-                var card = UiKit.Rect(box, "Codex_" + e.id);
+                var card = UiKit.Rect(contentRt, "Codex_" + e.id);
                 UiKit.Place(card, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(492f + col * (cardW + gapX), -100f - row * (cardH + gapY)), new Vector2(cardW, cardH));
+                    new Vector2(458f + col * (cardW + gapX), -row * (cardH + gapY)), new Vector2(cardW, cardH));
                 UiKit.Image(card, e.unlocked ? new Color(0.11f, 0.15f, 0.27f, 0.95f) : new Color(0.065f, 0.08f, 0.14f, 0.9f)).raycastTarget = false;
 
                 // 左侧强调色条：已解锁金色，未解锁灰蓝
