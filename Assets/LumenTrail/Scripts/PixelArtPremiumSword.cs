@@ -192,66 +192,7 @@ namespace LumenTrail
         static Color32[] PSwordSignature(CharacterDef d, int frame)
         {
             var f = ((frame % 4) + 4) % 4;
-            var px = SWBuildCore(d, -1, 0, f == 2, f);
-            SOutline(px);
-            if (px.Length != SW * SH) return px;
-            // 四帧大幅剑舞：整身随招式倾斜/上挑/回旋并抬离地面，避免只在原站姿上叠一层小光效。
-            if (f == 0) px = PTransformCanvas(px, SW, SH, 48f, 4f, -4f, 0.93f, 0.95f, 0, 1, false);
-            else if (f == 1) px = PTransformCanvas(px, SW, SH, 48f, 4f, 6f, 0.92f, 1.01f, 1, 3, false);
-            else if (f == 2) px = PTransformCanvas(px, SW, SH, 48f, 4f, -7f, 0.93f, 1.01f, -1, 2, false);
-            else px = PTransformCanvas(px, SW, SH, 48f, 4f, 5f, 0.93f, 0.93f, 1, 0, false);
-            var rose = new Color32(0xF2, 0x4B, 0x6C, 255);
-            var pink = new Color32(0xFF, 0x8F, 0xA4, 255);
-            var pale = new Color32(0xFF, 0xE1, 0xE6, 255);
-            if (f == 0)
-            {
-                // 立刀起手：刀尖红白渐变初亮，左右各有绯白花雪聚拢。
-                SPetalBurst(px, 8, 93, 4, pink, rose);
-                SPetalBurst(px, 16, 104, 3, pale, pink);
-                SPetalBurst(px, 36, 112, 3, pink, rose);
-                SPoint(px, 10, 86, Color.white); SPoint(px, 22, 111, Color.white);
-                SPoint(px, 18, 102, rose); SPoint(px, 9, 100, pale);
-            }
-            else if (f == 1)
-            {
-                // 霜月一文字：高扬太刀，左上斩出绯→白渐变巨弧。
-                SGradArc(px, 48, 70, 42, 132, 212, 3);
-                SGradArc(px, 47, 69, 36, 146, 204, 2);
-                SPetalBurst(px, 7, 82, 4, pink, rose);
-                SPetalBurst(px, 23, 109, 4, pale, pink);
-                SPetalBurst(px, 14, 63, 3, pale, rose);
-                SPetalBurst(px, 42, 112, 3, pink, rose);
-                SPoint(px, 5, 92, rose); SPoint(px, 33, 116, Color.white); SPoint(px, 6, 72, pink);
-            }
-            else if (f == 2)
-            {
-                // 旋身扬刀：单眼轻眨，八枚五瓣花雪绕裙摆成环，绯白双弧交错（不遮脸）。
-                for (var i = 0; i < 10; i++)
-                {
-                    var a = (i * 36f + 18f) * Mathf.Deg2Rad;
-                    var sx = Mathf.Clamp(Mathf.RoundToInt(48 + Mathf.Cos(a) * 38f), 4, 92);
-                    var sy = Mathf.Clamp(Mathf.RoundToInt(43 + Mathf.Sin(a) * 31f), 5, 116);
-                    if (sy > 70 && sx > 30 && sx < 66) continue;
-                    if (i % 2 == 0) SPetalBurst(px, sx, sy, (i % 4 == 0) ? 4 : 3, pale, pink);
-                    else SPetalBurst(px, sx, sy, 3, pink, rose);
-                }
-                SGradArc(px, 48, 43, 33, 12, 164, 2);
-                SGradArc(px, 48, 43, 35, 198, 346, 2);
-                SPoint(px, 9, 34, Color.white); SPoint(px, 86, 56, Color.white);
-                SPoint(px, 18, 69, rose); SPoint(px, 80, 21, pale);
-            }
-            else
-            {
-                // 落刀定雪：刀身斜落左下，红白弧光与花雪从刃尖沉降。
-                SGradArc(px, 39, 51, 36, 168, 257, 3);
-                SPetalBurst(px, 11, 24, 5, pink, rose);
-                SPetalBurst(px, 24, 11, 4, pale, pink);
-                SPetalBurst(px, 9, 45, 4, pale, rose);
-                SPetalBurst(px, 48, 17, 3, pink, pale);
-                SPetalBurst(px, 30, 37, 3, pale, pink);
-                SPoint(px, 7, 12, Color.white); SPoint(px, 19, 34, rose); SPoint(px, 15, 7, pink);
-            }
-            return px;
+            return PaidSnowSignature(d, f);
         }
 
         static Color32[] SWBuildCore(CharacterDef d, int walk, int air, bool wink, int sig)

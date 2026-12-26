@@ -23,12 +23,13 @@ namespace LumenTrail
         const string BestScoreKey = "Endless.BestScore";
         const string BestDistanceKey = "Endless.BestDistance";
 
-        enum ObstacleKind { Spikes, Thorns, LowTunnel, Crates }
+        enum ObstacleKind { Spikes, Thorns, LowTunnel, Crates, Beetle, Moth }
         enum PickupKind { Dust, LightPoint }
 
         class Obstacle
         {
             public ObstacleKind kind; public Rect rect; public GameObject go; public float x; public bool gone;
+            public float homeX, baseY, phase, w, h; public Sprite[] anim; public SpriteRenderer view;
         }
 
         class Pickup
@@ -79,9 +80,11 @@ namespace LumenTrail
         int chunkIndex;
         int pendingKind = -1;
         int missedDust, missedLight, perfectChunks;
+        int slainCount;
+        bool hintBeetle, hintMoth;
         FloorChunk spawningChunk;
         CharacterGuideHud charGuide;
-        // 仅测试/自动演示用：外部可指定下一段类型（-2 自动；0 地面收集、1 木板平台、2 地刺、3 荆棘丛需滑铲、4 低拱土崖需蹲/滑、5 叠木箱需冲刺）
+        // 仅测试/自动演示用：外部可指定下一段类型（-2 自动；0 地面收集、1 木板平台、2 地刺、3 荆棘丛需滑铲、4 低拱土崖需蹲行/滑铲、5 叠木箱需冲刺、6 苔甲虫、7 雾灯蛾）
         [NonSerialized] public int debugNextPattern = -2;
 
         bool running, paused, gameOver, boardHeldRun;
@@ -480,14 +483,16 @@ namespace LumenTrail
             else if (chunkIndex == 3) kind = 3;
             else if (chunkIndex == 4) kind = 4;
             else if (chunkIndex == 5) kind = 5;
+            else if (chunkIndex == 6) kind = 6; // 固定让玩家尽早遇到第一只苔甲虫
+            else if (chunkIndex == 7) kind = 7; // 再学会低身躲雾灯蛾
             else if (pendingKind >= 0) { kind = pendingKind; pendingKind = -1; }
             else
             {
-                // 权重：木板平台/地刺/荆棘/低拱/木箱混合；纯收集段喘口气。不连续同种障碍，避免无脑同一键。
+                // 权重：木板平台/地刺/荆棘/低拱/木箱/苔甲虫/雾灯蛾混合；攻击机关占比提高，六种解法轮换。不连续同种。
                 var r = rng.Next(0, 100);
-                if (r < 22) kind = 1; else if (r < 44) kind = 2; else if (r < 62) kind = 3;
-                else if (r < 81) kind = 4; else if (r < 93) kind = 5; else kind = 0;
-                if (kind >= 2 && kind == lastPattern) kind = kind == 5 ? 2 : kind + 1;
+                if (r < 4) kind = 0; else if (r < 16) kind = 1; else if (r < 30) kind = 2; else if (r < 44) kind = 3;
+                else if (r < 57) kind = 4; else if (r < 68) kind = 5; else if (r < 84) kind = 6; else kind = 7;
+                if (kind >= 2 && kind == lastPattern) kind = kind == 7 ? 2 : kind + 1;
             }
             spawningChunk = chunks[chunks.Count - 1];
             SpawnPattern(kind, start, len, center);
@@ -589,7 +594,7 @@ namespace LumenTrail
                     }
                 }
             }
-            else
+            else if (kind == ObstacleKind.Crates)
             {
                 // 叠放两只五关木箱：冲刺（Shift）直接撞碎不扣心；不冲刺硬撞扣1心；也可高跳越过。
                 r = new Rect(x - 0.52f, 0f, 1.04f, 1.98f);
@@ -602,6 +607,32 @@ namespace LumenTrail
                     if (crate != null) sr.sprite = crate; else { sr.sprite = whiteSprite; sr.color = new Color(0.48f, 0.31f, 0.17f, 1f); sr.transform.localScale = new Vector3(0.98f, 0.98f, 1f); }
                     sr.sortingOrder = 5;
                 }
+            }
+            else if (kind == ObstacleKind.Beetle)
+            {
+                // 五关同款苔甲虫：个头小但会来回巡逻；Shift冲刺可撞碎，从上方踩也会碎并弹起，侧面碰到扣心。
+                r = new Rect(x - 0.54f, 0f, 1.08f, 0.72f);
+                var anim = new Sprite[4];
+                for (var i = 0; i < 4; i++) anim[i] = Art.Get("beetle_" + i);
+                var go = new GameObject("EndlessBeetle_苔甲虫"); go.transform.SetParent(root.transform, false);
+                go.transform.localPosition = new Vector3(0f, 0.36f, 0.1f); go.transform.localScale = new Vector3(1.08f, 1.04f, 1f);
+                var sr = go.AddComponent<SpriteRenderer>(); sr.sortingOrder = 6;
+                if (anim[0] != null) sr.sprite = anim[0]; else sr.sprite = whiteSprite;
+                obstacles.Add(new Obstacle { kind = kind, rect = r, go = root, x = x, homeX = x, w = 1.08f, h = 0.72f, baseY = 0f, anim = anim, view = sr, phase = x * 0.21f });
+                obstaclesSpawned++; return;
+            }
+            else
+            {
+                // 五关同款雾灯蛾：在低空扇翅来回巡飞，比站立角色胸口略高；按住S蹲行或C滑铲从下方穿过，Shift冲刺可击落。
+                r = new Rect(x - 0.54f, 1.10f, 1.08f, 0.76f);
+                var anim = new Sprite[4];
+                for (var i = 0; i < 4; i++) anim[i] = Art.Get("moth_" + i);
+                var go = new GameObject("EndlessMoth_雾灯蛾"); go.transform.SetParent(root.transform, false);
+                go.transform.localPosition = new Vector3(0f, 1.48f, 0.1f); go.transform.localScale = new Vector3(1.12f, 1.08f, 1f);
+                var sr = go.AddComponent<SpriteRenderer>(); sr.sortingOrder = 6; sr.color = new Color(0.88f, 1f, 0.98f, 1f);
+                if (anim[0] != null) sr.sprite = anim[0]; else sr.sprite = whiteSprite;
+                obstacles.Add(new Obstacle { kind = kind, rect = r, go = root, x = x, homeX = x, w = 1.08f, h = 0.76f, baseY = 1.48f, anim = anim, view = sr, phase = x * 0.17f });
+                obstaclesSpawned++; return;
             }
             obstacles.Add(new Obstacle { kind = kind, rect = r, go = root, x = x });
             obstaclesSpawned++;
@@ -664,12 +695,28 @@ namespace LumenTrail
                 for (var i = -2; i <= 2; i++) AddDust(sx + i * 0.80f, 0.48f);
                 AddLightPoint(sx, 0.56f);
             }
-            else
+            else if (kind == 5)
             {
                 // 叠木箱：Shift冲刺撞碎；7枚光屑排成贯穿木箱的水平线，1枚光点在木箱中心。
                 AddObstacle(ObstacleKind.Crates, sx);
                 for (var i = -3; i <= 3; i++) AddDust(sx + i * 0.88f, 1.12f);
                 AddLightPoint(sx, 1.02f);
+            }
+            else if (kind == 6)
+            {
+                // 苔甲虫：沿地面来回巡逻的活体敌怪。Shift冲刺撞碎（主收集路线：贯穿它的7枚光屑线+中心光点），
+                // 也可从上方踩碎弹起；侧面/正面硬碰会扣1心。和静止木箱不同，它会动、会咬人，也会反击出星火。
+                AddObstacle(ObstacleKind.Beetle, sx);
+                for (var i = -3; i <= 3; i++) AddDust(sx + i * 0.88f, 1.08f + Mathf.Sin(i * 0.9f) * 0.05f);
+                AddLightPoint(sx, 1.03f);
+            }
+            else
+            {
+                // 雾灯蛾：低空巡飞+波浪振翅。主路线是按住S蹲行或C滑铲从下方穿过（低位5光屑+1光点），
+                // Shift冲刺可把它击落；站立跳进它的航线会扣1心。它的位置不再只在一个固定踏板，而是真的在飞。
+                AddObstacle(ObstacleKind.Moth, sx);
+                for (var i = -2; i <= 2; i++) AddDust(sx + i * 0.80f, 0.48f + Mathf.Sin(i * 0.8f) * 0.025f);
+                AddLightPoint(sx, 0.56f);
             }
         }
 
@@ -699,6 +746,7 @@ namespace LumenTrail
             invulnUntil = 0f; flashUntil = 0f; toastUntil = 0f;
             distance = 0f; maxDistance = 0f; dust = 0; lightPoints = 0; hitCount = 0; brokenCount = 0; obstaclesSpawned = 0; serverRank = -1; serverTotal = 0;
             missedDust = 0; missedLight = 0; perfectChunks = 0; spawningChunk = null;
+            slainCount = 0; hintBeetle = false; hintMoth = false;
             maxHearts = 3 + Mathf.Clamp(hero.Character != null ? hero.Character.bonusHearts : 0, 0, 2);
             hearts = maxHearts;
             user = Account.IsLoggedIn ? (Account.CurrentUser ?? "") : (Account.CurrentUser ?? "");
@@ -807,7 +855,7 @@ namespace LumenTrail
             if (gameOverScore != null) gameOverScore.text = "本局积分  " + finalScore.ToString("N0");
             if (gameOverStats != null)
             gameOverStats.text = "奔跑距离 " + finalDistance + " m     光屑 " + dust + "/" + (dust + missedDust) + "（+" + (dust * DustScore) + "）     光点 " + lightPoints + "/" + (lightPoints + missedLight) + "（+" + (lightPoints * LightPointScore) + "）\n" +
-                "承受伤害 " + hitCount + " 次    冲刺碎箱 " + brokenCount + " 次    完美段落 " + perfectChunks + "    漏接 " + (missedDust + missedLight) + " 枚\n" +
+                "承受伤害 " + hitCount + " 次    冲刺碎箱 " + brokenCount + " 次    击破敌怪 " + slainCount + " 只    完美段落 " + perfectChunks + "    漏接 " + (missedDust + missedLight) + " 枚\n" +
                 "历史最高 " + best.ToString("N0") + "　·　每段只有1枚光点，沿木板/弧线/滑铲/低头/冲刺路线可以全部收入";
             if (gameOverBest != null) gameOverBest.text = wasBest ? "★ 新纪录！已保存到本账号" : "历史最佳 " + best.ToString("N0");
             if (gameOverRank != null) gameOverRank.text = "正在向全服榜提交成绩…";
@@ -886,7 +934,7 @@ namespace LumenTrail
                 {
                     running = true;
                     if (countdownBox != null) countdownBox.gameObject.SetActive(false);
-                    ShowToast("开跑！跳上木板捡光点 · 滑铲过棘苔 · 蹲过土拱 · 冲刺碎木箱", new Color(0.72f, 0.95f, 1f, 1f));
+                    ShowToast("开跑！S按住蹲行钻土拱 · C滑铲高速过棘苔/低拱 · Shift冲刺碎箱·击破苔甲虫·击落雾灯蛾", new Color(0.72f, 0.95f, 1f, 1f));
                     hero.Sim.move = 1f;
                 }
                 RefreshHud();
@@ -903,7 +951,9 @@ namespace LumenTrail
                 hero.Sim.jumpHeld = KeyBindings.Down(GameAction.Jump);
                 hero.Sim.dashPressed = KeyBindings.Pressed(GameAction.Dash);
                 hero.Sim.crouchHeld = KeyBindings.Down(GameAction.Crouch);
-                hero.Sim.slidePressed = KeyBindings.Pressed(GameAction.Slide) || KeyBindings.Pressed(GameAction.Crouch);
+                // S/↓ 与 C 明确分工：S 只负责持续蹲行（减速48%、能钻低拱、不会自动滑铲）；
+                // C 才触发短促高速滑铲（1.75倍、能过棘苔和低拱，有滑铲硬直/冷却）。以前两者都塞进 slidePressed，手感当然一样。
+                hero.Sim.slidePressed = KeyBindings.Pressed(GameAction.Slide);
             }
 
             // 提速只影响奔跑上限，最高约2.18倍；不改跳跃/冲刺距离，所以任何障碍组合始终有解。
@@ -920,6 +970,7 @@ namespace LumenTrail
         void LateUpdate()
         {
             if (gameOver || !running || paused || hero == null) { UpdateCamera(); return; }
+            UpdateHazards();
             MovePickups(Time.deltaTime);
             CheckPerfectChunks();
             CheckCollisions();
@@ -999,8 +1050,20 @@ namespace LumenTrail
                 if (o.x < hero.transform.position.x - 4f) continue;
                 // 荆棘丛：滑铲有低姿短暂无敌，直接从棘苔上滑过去（不跳过、不消掉荆棘）。
                 if (o.kind == ObstacleKind.Thorns && hero.IsSliding) continue;
+                // 雾灯蛾贴地低飞时，滑铲的完整低姿态可从翼下钻过（S蹲到足够低也能靠碰撞盒自然避开）。
+                if (o.kind == ObstacleKind.Moth && hero.IsSliding) continue;
                 var r = o.rect;
                 if (hx1 < r.xMin || hx0 > r.xMax || hy1 < r.yMin || hy0 > r.yMax) continue;
+                if (o.kind == ObstacleKind.Beetle || o.kind == ObstacleKind.Moth)
+                {
+                    if (hero.IsDashing) { SlayEnemy(o, "冲刺击破"); continue; }
+                    if (o.kind == ObstacleKind.Beetle && heroBody != null && heroBody.velocity.y < -0.8f && hy0 > r.y + r.height * 0.52f)
+                    {
+                        SlayEnemy(o, "踩头击碎");
+                        heroBody.velocity = new Vector2(heroBody.velocity.x, Mathf.Max(heroBody.velocity.y, 14.5f));
+                        continue;
+                    }
+                }
                 if (o.kind == ObstacleKind.Crates && hero.IsDashing)
                 {
                     brokenCount++;
@@ -1016,10 +1079,69 @@ namespace LumenTrail
                 if (o.go != null) Destroy(o.go);
                 var src = o.kind == ObstacleKind.Spikes ? "地刺（要跳过去）"
                     : o.kind == ObstacleKind.Thorns ? "棘苔丛（要滑铲穿过）"
-                    : o.kind == ObstacleKind.LowTunnel ? "低拱土崖（要下蹲或滑铲钻过）"
+                    : o.kind == ObstacleKind.LowTunnel ? "低拱土崖（按住S蹲行或C滑铲钻过）"
+                    : o.kind == ObstacleKind.Beetle ? "苔甲虫（Shift冲刺击破，或从上方跳踩）"
+                    : o.kind == ObstacleKind.Moth ? "雾灯蛾（按住S蹲行或C滑铲从下方穿过，Shift冲刺可击落）"
                     : "叠木箱（未冲刺硬撞）";
                 TakeHit(src);
             }
+        }
+
+        void UpdateHazards()
+        {
+            if (hero == null) return;
+            float tt = Time.time;
+            for (var i = 0; i < obstacles.Count; i++)
+            {
+                var o = obstacles[i]; if (o == null || o.gone || o.go == null) continue;
+                if (o.kind != ObstacleKind.Beetle && o.kind != ObstacleKind.Moth) continue;
+                if (o.kind == ObstacleKind.Beetle)
+                {
+                    o.x = o.homeX + Mathf.Sin(tt * 1.75f + o.phase) * 0.42f;
+                    o.go.transform.position = new Vector3(o.x, 0f, 0f);
+                    o.rect = new Rect(o.x - o.w * 0.5f, 0f, o.w, o.h);
+                    if (o.view != null && o.anim != null && o.anim.Length == 4)
+                    {
+                        var fr = ((int)(tt * 10f + o.phase * 2f) % 4 + 4) % 4;
+                        if (o.anim[fr] != null) o.view.sprite = o.anim[fr];
+                        // 巡逻小跳/顿步的反向倾斜：不是木箱的静止贴图。
+                        o.view.transform.localScale = new Vector3(Mathf.Sin(tt * 8.5f + o.phase) * 0.045f < 0f ? -1.08f : 1.08f, 1.04f + 0.035f * Mathf.Sin(tt * 8.5f + o.phase), 1f);
+                    }
+                    if (!hintBeetle && o.x - hero.transform.position.x < 8.5f && o.x > hero.transform.position.x - 1f)
+                    {
+                        hintBeetle = true; ShowToast("新敌·苔甲虫：Shift 冲刺撞碎，或从上方踩碎弹起；侧面硬碰会扣心", new Color(1f, 0.80f, 0.52f, 1f));
+                    }
+                }
+                else
+                {
+                    float cy = o.baseY + Mathf.Sin(tt * 2.45f + o.phase) * 0.19f;
+                    o.x = o.homeX + Mathf.Sin(tt * 1.3f + o.phase) * 0.30f;
+                    o.go.transform.position = new Vector3(o.x, cy - o.baseY, 0f);
+                    o.rect = new Rect(o.x - o.w * 0.5f, cy - o.h * 0.5f, o.w, o.h);
+                    if (o.view != null && o.anim != null && o.anim.Length == 4)
+                    {
+                        var fr = ((int)(tt * 9f + o.phase * 2f) % 4 + 4) % 4;
+                        if (o.anim[fr] != null) o.view.sprite = o.anim[fr];
+                        o.view.transform.localScale = new Vector3(1.12f + 0.05f * Mathf.Sin(tt * 8f + o.phase), 1.08f, 1f);
+                    }
+                    if (!hintMoth && o.x - hero.transform.position.x < 8.5f && o.x > hero.transform.position.x - 1f)
+                    {
+                        hintMoth = true; ShowToast("新敌·雾灯蛾：按住 S 蹲行 或 C 滑铲 从翼下穿过；Shift 冲刺也可击落", new Color(0.68f, 1f, 0.92f, 1f));
+                    }
+                }
+            }
+        }
+
+        void SlayEnemy(Obstacle o, string how)
+        {
+            if (o == null || o.gone) return;
+            o.gone = true; slainCount++;
+            var px = o.x; var py = o.kind == ObstacleKind.Moth ? o.rect.center.y : 0.42f;
+            SpawnSpark(px, py, o.kind == ObstacleKind.Beetle ? new Color(0.65f, 1f, 0.55f, 1f) : new Color(0.68f, 0.95f, 1f, 1f), 1.15f);
+            SpawnSpark(px + 0.35f, py + 0.22f, Color.white, 0.72f);
+            if (o.go != null) Destroy(o.go);
+            Sound.Play("walljump");
+            ShowToast(how + " " + (o.kind == ObstacleKind.Beetle ? "苔甲虫" : "雾灯蛾") + "！累计击破 " + slainCount, new Color(1f, 0.88f, 0.52f, 1f));
         }
 
         /// <summary>一个段落的全部光屑/光点都被吃掉时立即正反馈；漏接则分子小于分母，绝不可能满分假象。</summary>
@@ -1178,8 +1300,8 @@ namespace LumenTrail
         {
             return KeyBindings.PrimaryName(GameAction.Jump) + " 跳跃（可连按）　" +
                    KeyBindings.PrimaryName(GameAction.Dash) + " 冲刺破障　" +
-                   KeyBindings.PrimaryName(GameAction.Slide) + " 滑铲　" +
-                   KeyBindings.PrimaryName(GameAction.Crouch) + " 蹲伏过闸　" +
+                   KeyBindings.PrimaryName(GameAction.Slide) + " 滑铲(高速过棘苔)　" +
+                   KeyBindings.PrimaryName(GameAction.Crouch) + "/↓ 蹲行(钻低拱)　" +
                    KeyBindings.PrimaryName(GameAction.Pause) + " 暂停";
         }
 
@@ -1242,7 +1364,7 @@ namespace LumenTrail
             var goalBg = UiRect(rootRt, "GoalBg", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(820f, 44f));
             var goalImg = goalBg.gameObject.AddComponent<Image>(); goalImg.sprite = UiSkins.RoundedPanel; goalImg.type = Image.Type.Sliced; goalImg.color = new Color(0.04f, 0.06f, 0.12f, 0.72f); goalImg.raycastTarget = false;
             toastBgRt = goalBg;
-            statusDefault = "目标：路线全收集！光屑+10 / 每段1枚光点+50 · 漏接会显示在计数里 · 撞障扣1心";
+            statusDefault = "目标：每段全收 · S按住蹲行钻拱 · C滑铲高速过棘苔 · 甲虫可冲/踩 · 雾蛾低身过/冲落";
             toastLabel = UiLabel(goalBg, "GoalText", statusDefault, 20, new Color(0.92f, 0.95f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(800f, 38f), FontStyle.Normal);
             UiKit.AddShadow(toastLabel, new Color(0f, 0f, 0f, 0.7f), 2f);
 
@@ -1259,7 +1381,7 @@ namespace LumenTrail
             UiKit.AddShadow(cTitle, new Color(0f, 0f, 0f, 0.8f), 3f);
             countdownLabel = UiLabel(countdownBox, "CountdownNum", "3", 108, UiKit.GoldSoft, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(600f, 122f));
             UiKit.AddShadow(countdownLabel, new Color(0f, 0f, 0f, 0.85f), 3.5f);
-            countdownTip = UiLabel(countdownBox, "StartTip", "每段只有1枚光点：跳上木台 / 跳过地刺弧线 / 滑过棘苔 / 蹲过低拱 / 冲刺穿木箱，就能把本段光点与光屑全收！\n自动奔跑 · 撞到只扣 1 心 · 生命归零才结束 · 光屑 +10 / 光点 +50", 19, new Color(0.86f, 0.92f, 1f, 0.96f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(840f, 62f), FontStyle.Normal);
+            countdownTip = UiLabel(countdownBox, "StartTip", "每段1枚光点：木台 / 地刺弧线 / C滑铲棘苔 / S蹲过低拱 / Shift冲碎木箱，沿正确路线全收\nS/↓ 按住=蹲行（减速但稳定，只钻低拱） · C=滑铲（1.75倍高速过棘苔，也能钻低拱，有冷却）\n新敌：苔甲虫=Shift冲刺撞碎或从上方踩碎 · 雾灯蛾=按住S或C低身从翼下穿过，Shift冲刺可击落", 17, new Color(0.86f, 0.92f, 1f, 0.96f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(900f, 90f), FontStyle.Normal);
 
             BuildPauseOverlay();
             BuildGameOverOverlay();

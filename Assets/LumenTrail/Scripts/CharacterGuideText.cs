@@ -62,10 +62,10 @@ namespace LumenTrail
                 case "ashan": return "原地旋身，吹起追风刃击退近身敌人并获得速度感。";
                 case "axiang": return "踏云起舞，借风跃过更高的地形与台阶。";
                 case "aying": return "巡夜灯灵环身，守护灯火与同行者。";
-                case "xingrong": return "街头涂鸦般的折光姿态，把跃/冲/滑取下的颜色折成弹光。";
-                case "luxi": return "万相随心的狐步回身，调度冲刺与分形金雷。";
-                case "feiye": return "清冷琴剑的云隐剑式，凝护体剑光护佑自身。";
-                case "shuangfei": return "霜月太刀回舞，唤来寻珍霜蝶。";
+                case "xingrong": return "压低枪身蓄三色光，侧滑连射；腾空展开棱镜，落地溅出虹彩。";
+                case "luxi": return "敛息聚狐火，踏月飞身；分形出双狐影，最后落月定心。";
+                case "feiye": return "按剑听弦，拔剑升龙斜斩，回身一线横断，最后归鞘。";
+                case "shuangfei": return "踏雪点刃，迎风上挑，垂霜下劈，最后收刃让霜蝶起飞。";
                 default: return "举起提灯向同伴问好，灯火会回应你的招呼。";
             }
         }

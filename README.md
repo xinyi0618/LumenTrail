@@ -55,6 +55,10 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 > * “全服”范围：同一个 PayServer 实例的所有客户端共享榜单；出厂配置只绑本机127.0.0.1，跨电脑/公网需把 PayServer 部署到共享地址并让客户端用 `LUMEN_PAY_URL`/全局键 `LumenTrail.ShopEndpoint` 指向它（不携带任何真实生产密钥）。当前按用户名记榜，信任客户端上传的距离/收集数量，非电竞反作弊。
 > * 新代码：`EndlessRunner.cs`、`EndlessLeaderboard.cs`、PayServer 两接口、MainMenu 入口、EndlessSceneBuilder（场景）；HeroController仅加无尽速度缩放/IsDashing，既有玩法不变。真实 Endless PlayMode 23/23、独立 PayServer 三用户实测与最终构建/包校验见 `Tools/星轨疾行_无尽跑酷与全服榜_验收报告.txt`、`Tools/星轨疾行_无尽跑酷_真实PlayMode实测.txt` 与111截图/哈希。
 
+> **2026-12-26 回合244·无尽攻击与四角色动作重做（真正最新）**
+> * S/C根因已改：旧版把 Crouch 也塞进 slidePressed，按S当然和C一样滑铲。现在只C触发slidePressed；S/↓按住=持续蹲行（48%速度，稳定钻低拱/蛾翼下，不能过棘苔），C=1.75倍短促滑铲（过棘苔/低拱，有收势与冷却）。PlayMode实测S→IsCrouching=True/IsSliding=False，C相反。
+> * 无尽新增两种动态攻击敌怪（复用五关苔甲虫/雾灯蛾4帧美术）：第7/8段固定先教学后随权重出现；苔甲虫地面巡逻±0.42格，Shift冲刺可撞碎/跳踩弹起、侧碰扣心，击破计slainCount并星火toast；雾灯蛾低空波浪巡飞，S蹲/C滑从翼下过或Shift冲刺击落；攻击段占比旧71%→84%，两新敌合计32%；积分公式不变，仍每段1光点且只在对应解法路线。结算增“击破敌怪”。PlayMode 9/9（生成/移动/rect跟随/击破回调/资源）。
+> * 四名月相充值角色招牌动作重做：旧WWSignature/PSwordSignature共用同一组全身绕轴旋转模板是根因；新增PaidActionArt.cs四套独立四拍——琳奈压枪蓄色→侧滑连射→腾空三棱镜→落地溅彩；心月狐聚狐火→踏月跃→分形双狐影→落月金弧；清宵按剑听弦→拔剑升龙→一线横断→归鞘；霜绯踏雪点刃→迎风上挑→垂霜下劈→收刃蝶起。16张96×120 PNG重烘焙，资源名/动画/Buff不变。图：111/四充值角色_新招牌动作_四帧设计.png。
 > **2026-12-26 局内体验修订（真正最新）**
 > * 全服榜报 Cannot connect 的原因：默认端点本机127.0.0.1:47810的随包LumenTrailPayServer没被旧版游戏启动。新增 LocalPayServerHost：回环端点先GET /health，未起就自动启动同目录 PayServer\LumenTrailPayServer.exe 等健康后照常走真实/api/endless/top|submit；非回环不碰、不伪造榜。中文失败指引提供手动bat后备。隔离副本+测试端口实测自动拉起→提交243分→回读成功。
 > * 合作印记不再是普通木板 platform_thin_m：五关全部8处 CoopSwitchPad 运行时换成大型发光「协作星印」——脚下金青星盘coop_sigil_pad+悬浮双环星徽/双翼coop_sigil_crest+柔光柱，待踩暖金、踩亮/印记点亮青绿，浮动呼吸旋转；原Trigger/switchId/联动不动。提示文字统一为协作星印。真实PlayMode 41/41。

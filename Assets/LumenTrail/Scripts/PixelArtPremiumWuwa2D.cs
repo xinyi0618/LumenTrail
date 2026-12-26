@@ -827,124 +827,12 @@ namespace LumenTrail
 
         static Color32[] WWSignature(CharacterDef d, int frame)
         {
+            // 四色月相角色不再共用“整身绕脚旋转”的模板；各用独立四帧动作（具体作画见 PaidActionArt.cs）。
             var f = ((frame % 4) + 4) % 4;
-            var px = WWCore(d, -1, 0, f == 2, f);
-            SOutline(px);
-            if (px.Length != SW * SH) return px;
-            if (f == 0) px = PTransformCanvas(px, SW, SH, 48f, 4f, -4f, 0.93f, 0.95f, 0, 1, false);
-            else if (f == 1) px = PTransformCanvas(px, SW, SH, 48f, 4f, 6f, 0.92f, 1.01f, 1, 3, false);
-            else if (f == 2) px = PTransformCanvas(px, SW, SH, 48f, 4f, -7f, 0.93f, 1.01f, -1, 2, false);
-            else px = PTransformCanvas(px, SW, SH, 48f, 4f, 5f, 0.93f, 0.93f, 1, 0, false);
-
-            if (d.id == "luxi")
-            {
-                var goldC = WC(0xFFE18C); var goldD = WC(0xF0B95A); var redC = WC(0xF0475C); var redD = WC(0xA81E2E); var jadeC = WC(0x7BEFE4);
-                if (f == 0)
-                {
-                    WArc(px, 48, 60, 40, 198, 342, 3, goldC); WArc(px, 48, 60, 44, 205, 335, 1, goldD);
-                    WArc(px, 48, 60, 36, 208, 332, 2, redC);
-                    for (var i = 0; i < 7; i++) { var a = (i * 51f + 20f) * Mathf.Deg2Rad; WStar(px, Mathf.Clamp(Mathf.RoundToInt(48 + Mathf.Cos(a) * 36f), 4, 91), Mathf.Clamp(Mathf.RoundToInt(60 + Mathf.Sin(a) * 32f), 5, 116), i % 2 == 0 ? 3 : 2, i % 2 == 0 ? goldC : redC); }
-                }
-                else if (f == 1)
-                {
-                    WArc(px, 46, 63, 41, 30, 155, 3, goldC); WArc(px, 46, 63, 36, 25, 146, 2, redC);
-                    WArcGrad(px, 48, 66, 30, 40, 150, 2, new[] { goldC, goldD, redC, redD });
-                    for (var i = 0; i < 9; i++) { var a = (i * 40f + 12f) * Mathf.Deg2Rad; WStar(px, Mathf.Clamp(Mathf.RoundToInt(48 + Mathf.Cos(a) * 37f), 4, 91), Mathf.Clamp(Mathf.RoundToInt(62 + Mathf.Sin(a) * 34f), 5, 116), i % 3 == 0 ? 3 : 2, i % 2 == 0 ? goldC : redC); }
-                }
-                else if (f == 2)
-                {
-                    WRing(px, 48, 58, 43, 2, goldC); WRing(px, 48, 58, 37, 2, redC); WRing(px, 48, 58, 31, 1, goldD);
-                    for (var i = 0; i < 9; i++)
-                    {
-                        var a = (i * 40f + 10f) * Mathf.Deg2Rad; var r = 31 + (i % 3) * 5;
-                        var x = Mathf.RoundToInt(48 + Mathf.Cos(a) * r); var y = Mathf.RoundToInt(58 + Mathf.Sin(a) * r);
-                        SCircle(px, x, y, 2, i % 2 == 0 ? goldC : redC);
-                        SLine(px, x, y, x + Mathf.RoundToInt(Mathf.Cos(a) * 5f), y + Mathf.RoundToInt(Mathf.Sin(a) * 5f), 1, goldD);
-                    }
-                }
-                else
-                {
-                    WArc(px, 48, 61, 41, 240, 360, 3, goldC); WArc(px, 48, 61, 36, 232, 350, 2, redC);
-                    SLine(px, 48, 118, 48, 88, 2, goldC); SLine(px, 44, 113, 52, 113, 1, goldD);
-                    SLine(px, 44, 104, 52, 100, 1, goldD); SLine(px, 44, 96, 52, 92, 1, goldD);
-                    for (var i = 0; i < 5; i++) WStar(px, 18 + i * 15, 98 - (i % 2) * 7, 2, i % 2 == 0 ? jadeC : goldC);
-                }
-                return px;
-            }
-            if (d.id == "feiye")
-            {
-                var cyan = WC(0xB8FFF4); var tealC = WC(0x52DDD6); var white = WC(0xFFFFFF); var goldC = WC(0xFFE7A1);
-                if (f == 0)
-                {
-                    WArc(px, 48, 62, 40, 150, 302, 3, cyan); WArc(px, 48, 62, 44, 158, 294, 1, tealC);
-                    for (var i = 0; i < 4; i++)
-                    {
-                        var a = (i * 78f + 30f) * Mathf.Deg2Rad;
-                        var x = Mathf.RoundToInt(48 + Mathf.Cos(a) * 37f); var y = Mathf.RoundToInt(62 + Mathf.Sin(a) * 33f);
-                        SLine(px, x, y, x + Mathf.RoundToInt(Mathf.Cos(a) * 7f), y + Mathf.RoundToInt(Mathf.Sin(a) * 7f), 2, white);
-                        SCircle(px, x + Mathf.RoundToInt(Mathf.Cos(a) * 7f), y + Mathf.RoundToInt(Mathf.Sin(a) * 7f), 1, tealC);
-                    }
-                }
-                else if (f == 1)
-                {
-                    WArc(px, 47, 65, 41, 35, 170, 3, tealC); WArc(px, 47, 65, 36, 40, 164, 2, white);
-                    WArcGrad(px, 48, 66, 30, 40, 160, 2, new[] { white, cyan, tealC, cyan });
-                    for (var i = 0; i < 8; i++) { var a = (i * 45f) * Mathf.Deg2Rad; WStar(px, Mathf.Clamp(Mathf.RoundToInt(48 + Mathf.Cos(a) * 36f), 4, 91), Mathf.Clamp(Mathf.RoundToInt(64 + Mathf.Sin(a) * 33f), 5, 116), i % 2 == 0 ? 2 : 3, i % 2 == 0 ? cyan : goldC); }
-                }
-                else if (f == 2)
-                {
-                    WRing(px, 48, 62, 42, 2, tealC); WRing(px, 48, 62, 35, 1, cyan); WRing(px, 48, 62, 28, 1, white);
-                    for (var i = 0; i < 8; i++)
-                    {
-                        var a = (i * 45f + 22f) * Mathf.Deg2Rad;
-                        var x0 = Mathf.RoundToInt(48 + Mathf.Cos(a) * 20f); var y0 = Mathf.RoundToInt(62 + Mathf.Sin(a) * 20f);
-                        var x1 = Mathf.RoundToInt(48 + Mathf.Cos(a) * 40f); var y1 = Mathf.RoundToInt(62 + Mathf.Sin(a) * 40f);
-                        SLine(px, x0, y0, x1, y1, 2, i % 2 == 0 ? white : cyan);
-                        SCircle(px, x1, y1, 1, tealC);
-                    }
-                }
-                else
-                {
-                    SLine(px, 48, 117, 48, 84, 3, white); SLine(px, 48, 117, 48, 84, 1, cyan);
-                    SLine(px, 44, 110, 52, 110, 2, tealC); SLine(px, 45, 100, 51, 100, 1, tealC);
-                    for (var i = -2; i <= 2; i++) { SLine(px, 48 + i * 7, 86 - Mathf.Abs(i) * 3, 48 + i * 13, 30, 1, cyan); WStar(px, 48 + i * 13, 30, 2, white); }
-                    WArc(px, 48, 60, 42, 20, 160, 2, tealC);
-                }
-                return px;
-            }
-            // 琳奈：虹彩光谱
-            var cols = new[] { WC(0x58E8E3), WC(0x8CCDFF), WC(0xD793FF), WC(0xFF88C8), WC(0xFFD16A), WC(0xB7FFD9) };
-            if (f == 0)
-            {
-                WArcGrad(px, 62, 80, 24, 20, 165, 3, cols);
-                WArcGrad(px, 62, 80, 30, 30, 155, 1, cols);
-                for (var i = 0; i < 7; i++) { var a = (i * 52f + 12f) * Mathf.Deg2Rad; WStar(px, Mathf.Clamp(Mathf.RoundToInt(48 + Mathf.Cos(a) * 38f), 4, 91), Mathf.Clamp(Mathf.RoundToInt(60 + Mathf.Sin(a) * 38f), 5, 116), i % 2 == 0 ? 3 : 2, cols[i % cols.Length]); }
-            }
-            else if (f == 1)
-            {
-                WArcGrad(px, 48, 64, 42, 122, 228, 4, cols);
-                WArcGrad(px, 48, 64, 35, 130, 215, 2, cols);
-                for (var i = 0; i < 9; i++) { var a = (i * 38f + 10f) * Mathf.Deg2Rad; WStar(px, Mathf.Clamp(Mathf.RoundToInt(48 + Mathf.Cos(a) * 38f), 4, 91), Mathf.Clamp(Mathf.RoundToInt(62 + Mathf.Sin(a) * 34f), 5, 116), i % 3 == 0 ? 3 : 2, cols[i % cols.Length]); }
-            }
-            else if (f == 2)
-            {
-                WRing(px, 48, 59, 44, 2, cols[0]); WRing(px, 48, 59, 40, 2, cols[3]); WRing(px, 48, 59, 36, 2, cols[4]);
-                WArcGrad(px, 48, 59, 47, 20, 342, 1, cols);
-                for (var i = 0; i < 10; i++) { var a = (i * 36f) * Mathf.Deg2Rad; WStar(px, Mathf.RoundToInt(48 + Mathf.Cos(a) * 30f), Mathf.RoundToInt(59 + Mathf.Sin(a) * 30f), 2, cols[i % cols.Length]); }
-            }
-            else
-            {
-                WArcGrad(px, 56, 74, 30, 28, 175, 3, cols);
-                for (var k = 0; k < 10; k++)
-                {
-                    var a = (-100f + k * 16f) * Mathf.Deg2Rad;
-                    var x1 = 78 + Mathf.RoundToInt(Mathf.Cos(a) * (26 + (k % 3) * 9)); var y1 = 72 + Mathf.RoundToInt(Mathf.Sin(a) * (26 + (k % 3) * 9));
-                    SLine(px, 78, 72, x1, y1, k % 2 == 0 ? 2 : 1, cols[k % cols.Length]);
-                }
-                WRing(px, 78, 72, 6, 1, cols[0]); WRing(px, 78, 72, 3, 1, cols[4]);
-                for (var i = 0; i < 6; i++) WStar(px, 66 + i * 4, 96 + (i % 2) * 7, 2, cols[i % cols.Length]);
-            }
-            return px;
+            if (d.id == "xingrong") return PaidLinSignature(d, f);
+            if (d.id == "luxi") return PaidFoxSignature(d, f);
+            if (d.id == "feiye") return PaidQingSignature(d, f);
+            var px = WWCore(d, -1, 0, f == 2, f); SOutline(px); return px;
         }
     }
 }

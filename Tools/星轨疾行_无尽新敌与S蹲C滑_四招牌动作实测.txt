@@ -1,0 +1,17 @@
+﻿=== 无尽新敌怪 / S只蹲C才滑 / 四收费角色招牌动作 真实PlayMode实测 ===
+等待开局 running=True waited=2.50s
+  S按：IsCrouching=True IsSliding=False  C按：IsCrouching=False IsSliding=True
+  OK    只按S：进入蹲行而不是滑铲
+  OK    C才触发滑铲（S不再被当成C）
+  OK    6号段生成真·苔甲虫（有4帧行走动画与碰撞矩形） [kind=Beetle rect=(x:114.46, y:0.00, width:1.08, height:0.72)]
+  OK    7号段生成真·雾灯蛾（有4帧振翅动画与空中碰撞矩形） [kind=Moth rect=(x:143.46, y:1.10, width:1.08, height:0.76)]
+  甲虫 x 115.000→114.797  rect.x→114.257；雾蛾 x 144.000→143.718 y 1.100→1.209
+  OK    苔甲虫在真实轨道上来回巡逻（位置与碰撞矩形同步移动）
+  OK    雾灯蛾低空波浪巡飞（碰撞矩形跟着飞）
+  OK    击破苔甲虫：gone=true、slainCount真实+1 [slain=1]
+  击破提示 toast="探针击破 苔甲虫！累计击破 1"
+  OK    击破后即时提示新敌名与累计击破数
+  付费招牌资源：96x120有效帧=16/16，非空签名=16/16
+  OK    四位充值角色共16帧招牌动作资源全部存在且96×120非空
+
+=== 结论：检查 9 项，通过 9，失败 0 ===
