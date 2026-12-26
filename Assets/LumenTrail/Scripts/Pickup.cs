@@ -41,6 +41,13 @@ namespace LumenTrail
         void Awake()
         {
             sr = GetComponent<SpriteRenderer>();
+            // 关卡里的拾取物贴图是编辑期烘焙的引用；进入关卡（单人 / 局域网双人）时重新按当前热更层取图，
+            // 否则本地玩家与远端玩家会看到旧版默认的羽毛/幸运方块。没有热更时 Art.Get 仍返回原素材。
+            if (sr != null)
+            {
+                var themed = Art.Get(SpriteName(kind));
+                if (themed != null) sr.sprite = themed;
+            }
             LumenFx.ApplyPulse(sr);
             home = transform.position;
             phase = Random.Range(0f, 6.28f);
@@ -89,10 +96,11 @@ namespace LumenTrail
                     case PickupKind.Hourglass:
                         sr.color = new Color(1f, 0.86f * pulse, 0.55f * pulse, 1f);
                         break;
-                    case PickupKind.Lucky:
-                        // 幸运方块：颜色在 6 种间循环，营造「随机」感
-                        sr.color = RainbowColor(t * 0.6f);
-                        break;
+        case PickupKind.Lucky:
+            // 幸运方块：颜色在 6 种间循环，营造「随机」感
+            // 应用热更皮肤时保持主题原色（圣诞红绿礼盒 / 跨年蓝紫礼盒 / 新春朱红福盒），不再用彩虹色染花。
+            sr.color = HotUpdateRuntime.GetSprite("pickup_lucky") != null ? Color.white : RainbowColor(t * 0.6f);
+            break;
 
                     case PickupKind.LifeLamp:
                         sr.color = new Color(1f, 0.90f * pulse, 0.55f * pulse, 1f);

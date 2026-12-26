@@ -29,6 +29,8 @@ namespace LumenTrail
                 hg.transform.localScale = Vector3.one * 0.90f;
                 halo = hg.AddComponent<SpriteRenderer>();
                 halo.sprite = haloSp; halo.color = new Color(1f, 0.72f, 0.28f, 0.36f);
+                // 热更主题光晕自带配色（圣诞暖金绿 / 跨年午夜紫 / 新春梅红金），不再用旧版橙色乘染。
+                if (HotUpdateRuntime.GetSprite("endless_halo_32") != null) halo.color = new Color(1f, 1f, 1f, 0.60f);
                 halo.sortingOrder = sr != null ? sr.sortingOrder - 1 : 5;
             }
             home = transform.position;

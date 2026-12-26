@@ -392,19 +392,16 @@ namespace LumenTrail
             string shaShort = string.IsNullOrEmpty(v.sha256) ? "" : v.sha256.Substring(0, 10);
             UiKit.Label(Box(card, "Meta", 600f, 18f, 180f, 26f), (v.size / 1024f).ToString("0.0") + " KB · " + shaShort, 14, new Color(0.52f, 0.63f, 0.82f), TextAnchor.MiddleRight);
 
+            // 卡片只放“一句话概览 + 主更新项摘要”，保证任何长度的发布说明都不会把三张卡片撑叠；
+            // 完整 notes 由清单/验收报告与最终答复承载。
             var body = new StringBuilder();
             if (!string.IsNullOrEmpty(v.summary)) body.Append(v.summary);
-            if (v.notes != null)
+            if (v.notes != null && v.notes.Count > 0)
             {
-                int maxNotes = 3;
-                for (int i = 0; i < v.notes.Count && i < maxNotes; i++)
-                {
-                    if (body.Length > 0) body.Append("\n");
-                    body.Append("• ").Append(v.notes[i]);
-                }
-                if (v.notes.Count > maxNotes) body.Append("\n• 等 ").Append(v.notes.Count).Append(" 项更新");
+                body.Append("\n• ").Append(Compact(v.notes[0], 58));
+                if (v.notes.Count > 1) body.Append("（共 ").Append(v.notes.Count).Append(" 项）");
             }
-            var bodyLbl = UiKit.Label(Box(card, "Body", 20f, 76f, 740f, 78f), body.ToString(), 15, UiKit.TextMain, TextAnchor.UpperLeft);
+            var bodyLbl = UiKit.Label(Box(card, "Body", 20f, 75f, 750f, 78f), body.ToString(), 14, UiKit.TextMain, TextAnchor.UpperLeft);
             bodyLbl.horizontalOverflow = HorizontalWrapMode.Wrap;
             bodyLbl.lineSpacing = 1.03f;
 
@@ -431,7 +428,7 @@ namespace LumenTrail
                 string tip = HotUpdateRuntime.GetString("event_tip");
                 previewTitle.text = string.IsNullOrEmpty(title) ? "已应用热更新 " + HotUpdateRuntime.ActiveVersion : title;
                 previewSlogan.text = slogan ?? "";
-                previewTip.text = tip ?? "";
+                previewTip.text = Compact(tip ?? "", 108);
             }
             else
             {
@@ -439,6 +436,13 @@ namespace LumenTrail
                 previewSlogan.text = "尚未安装热更新。\n点击下方检查更新，体验无需重装即可换新的外观内容。";
                 previewTip.text = "所有热更包都可一键恢复到内置版本，原有存档与设置保持不变。";
             }
+        }
+
+        static string Compact(string s, int max)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            s = s.Replace("\r", "").Replace("\n", " ").Replace("  ", " ");
+            return s.Length <= max ? s : s.Substring(0, max) + "…";
         }
     }
 }

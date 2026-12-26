@@ -34,6 +34,7 @@ namespace LumenTrail
 
         // 联机相关
         Text lanStatusText;
+        Text lanRoomText;
         InputField lanIpField;
         GameObject lanP2Panel;
         int lanP2CharIndex;
@@ -112,6 +113,12 @@ namespace LumenTrail
             // 房主通知开局
             if (evt.StartsWith("start:"))
             {
+                var lan = LanNetwork.Instance;
+                if (lan != null && lan.HotVersionMismatch)
+                {
+                    ShowToast("双方热更新版本不一致，无法加入开局；请统一版本后由房主重新开始");
+                    return;
+                }
                 int idx;
                 if (int.TryParse(evt.Substring(6), out idx))
                 {
@@ -1103,7 +1110,7 @@ namespace LumenTrail
 
             var sub = UiKit.Rect(box, "Sub");
             UiKit.Place(sub, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(820f, 26f));
-            UiKit.Label(sub, "局域网直连 · 无需注册账号 · 一人建房，另一人输入房主 IP 加入", 17, UiKit.TextDim);
+            UiKit.Label(sub, "局域网直连 · 无需注册账号 · 一人创建 4 位房间号，另一人输入房间号加入（同一 Wi-Fi/网段）", 17, UiKit.TextDim);
 
             var net = LanNetwork.Instance;
 
@@ -1122,27 +1129,27 @@ namespace LumenTrail
                 Destroy(tmp.gameObject);
             }
 
-            var ipLabel = UiKit.Rect(box, "IpLabel");
-            UiKit.Place(ipLabel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -108f), new Vector2(820f, 30f));
-            var ipText = UiKit.Label(ipLabel, "本机 IP：" + ip + "　　端口：" + LanNetwork.DefaultPort, 19, UiKit.Cyan);
-            ipText.name = "IpText";
+            var ipLabel = UiKit.Rect(box, "RoomCodeLabel");
+            UiKit.Place(ipLabel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -108f), new Vector2(820f, 32f));
+            lanRoomText = UiKit.Label(ipLabel, "房间号：点「创建房间」生成 4 位数字", 24, UiKit.Cyan, TextAnchor.MiddleCenter, FontStyle.Bold);
+            lanRoomText.name = "RoomCodeText";
 
             // 提示行
             var ipHint = UiKit.Rect(box, "IpHint");
             UiKit.Place(ipHint, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -136f), new Vector2(820f, 24f));
-            UiKit.Label(ipHint, "把 IP 告诉队友；多网卡选同一网段；连不上请管理员运行包内“启用局域网联机防火墙.bat”", 15,
+            UiKit.Label(ipHint, "房间号无需输入 IP/域名，自动在同一局域网发现房主；连不上请放行 UDP 47778 + TCP 47777（包内一键脚本）", 15,
                 new Color(0.6f, 0.68f, 0.82f));
 
             // 主机
             var hostRt = UiKit.Rect(box, "HostBtn");
             UiKit.Place(hostRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(56f, -184f), new Vector2(366f, 58f));
-            var hostBtn = UiKit.Button(hostRt, "创建房间（我当房主）", 21, UiKit.Green, new Color(0.05f, 0.12f, 0.07f));
+            var hostBtn = UiKit.Button(hostRt, "创建房间（生成房间号）", 21, UiKit.Green, new Color(0.05f, 0.12f, 0.07f));
             hostBtn.onClick.AddListener(() =>
             {
                 EnsureNetwork();
-                LanNetwork.Instance.StartHost("Host");
+                LanNetwork.Instance.StartHostWithCode(LanNetwork.GenerateRoomCode());
                 RefreshLanStatus();
-                ShowToast("房间已创建，把本机 IP 告诉队友；连不上请先放行防火墙（包内一键脚本）");
+                ShowToast("房间已创建：4 位房间号 " + LanNetwork.Instance.RoomCode + "，告诉同一局域网的队友输入加入");
             });
 
             // 加入
@@ -1151,14 +1158,14 @@ namespace LumenTrail
             var joinBtn = UiKit.Button(joinRt, "加入房间", 21, UiKit.Blue, Color.white);
             joinBtn.onClick.AddListener(() =>
             {
-                var ip2 = lanIpField != null ? lanIpField.text.Trim() : "";
-                if (string.IsNullOrEmpty(ip2)) { ShowToast("请先填写房主的 IP 地址"); return; }
+                var code2 = lanIpField != null ? lanIpField.text.Trim() : "";
+                if (!LanNetwork.IsFourDigitCode(code2)) { ShowToast("请输入房主告诉你的 4 位数字房间号（1000~9999）"); return; }
                 EnsureNetwork();
-                LanNetwork.Instance.JoinGame(ip2);
+                LanNetwork.Instance.JoinByRoomCode(code2);
                 RefreshLanStatus();
             });
 
-            // 输入框：填房主 IP
+            // 输入框：填房主给的 4 位房间号
             var inputRt = UiKit.Rect(box, "IpInput");
             UiKit.Place(inputRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -262f), new Vector2(720f, 52f));
             var inBg = UiKit.Image(inputRt, new Color(0.06f, 0.08f, 0.14f, 1f));
@@ -1169,7 +1176,7 @@ namespace LumenTrail
 
             var phRt = UiKit.Rect(inputRt, "Placeholder");
             UiKit.Stretch(phRt, 16, 6, 16, 6);
-            var ph = UiKit.Label(phRt, "输入房主的 IP，例如 192.168.1.100", 18,
+            var ph = UiKit.Label(phRt, "输入 4 位房间号，例如 5832", 20,
                 new Color(0.5f, 0.56f, 0.68f), TextAnchor.MiddleLeft);
             ph.fontStyle = FontStyle.Italic;
 
@@ -1177,7 +1184,8 @@ namespace LumenTrail
             lanIpField.textComponent = txt;
             lanIpField.placeholder = ph;
             lanIpField.targetGraphic = inBg;
-            lanIpField.characterLimit = 32;
+            lanIpField.characterLimit = 4;
+            lanIpField.characterValidation = InputField.CharacterValidation.Integer;
 
             // 状态
             var stRt = UiKit.Rect(box, "Status");
@@ -1241,6 +1249,12 @@ namespace LumenTrail
                 if (net == null || !net.IsConnected)
                 {
                     ShowToast("还没连上队友，无法开始");
+                    return;
+                }
+
+                if (net.HotVersionMismatch)
+                {
+                    ShowToast("双方热更新版本不一致（我 " + net.LocalHotVersion + " / 队友 " + (string.IsNullOrEmpty(net.RemoteHotVersion) ? "旧版" : net.RemoteHotVersion) + "），请都到热更新中心应用同一版本再开始");
                     return;
                 }
 
@@ -1327,6 +1341,11 @@ namespace LumenTrail
         {
             var net = LanNetwork.Instance;
             if (net == null) return;
+            if (net.HotVersionMismatch)
+            {
+                ShowToast("双方热更新版本不一致，已阻止开局；请统一热更版本后再试");
+                return;
+            }
 
             // 通知客人进入同一关
             net.SendEvent("start:" + selLevel);
@@ -1413,6 +1432,24 @@ namespace LumenTrail
             if (lanStatusText == null) return;
 
             var net = LanNetwork.Instance;
+            if (lanRoomText != null)
+            {
+                if (net != null && net.CurrentRole == LanNetwork.Role.Host && !string.IsNullOrEmpty(net.RoomCode))
+                {
+                    lanRoomText.text = "当前房间号：" + net.RoomCode + "　（同一局域网/热点输入加入）";
+                    lanRoomText.color = UiKit.Cyan;
+                }
+                else if (net != null && net.IsConnected && !net.IsMasterClient)
+                {
+                    lanRoomText.text = "已加入房主房间 · 联机热更版本 " + net.LocalHotVersion + " 已同步核验";
+                    lanRoomText.color = UiKit.Green;
+                }
+                else
+                {
+                    lanRoomText.text = "房间号：输入 4 位数字加入好友的房间";
+                    lanRoomText.color = UiKit.TextDim;
+                }
+            }
             if (net == null)
             {
                 lanStatusText.text = "状态：未连接";
@@ -1428,8 +1465,17 @@ namespace LumenTrail
                 if (net.IsMasterClient) extra += "　·　房主";
             }
 
-            lanStatusText.text = "状态：" + net.StatusMessage + extra;
-            lanStatusText.color = net.IsConnected ? UiKit.Green : UiKit.Gold;
+            if (net.IsConnected && net.HotVersionMismatch)
+            {
+                // 联机画面必须一致：低版本玩家不能继续看到旧贴图混进同一房间
+                lanStatusText.text = "热更版本不一致：我 " + net.LocalHotVersion + " / 队友 " + (string.IsNullOrEmpty(net.RemoteHotVersion) ? "旧版" : net.RemoteHotVersion) + "　请都到热更新中心应用同一版本";
+                lanStatusText.color = new Color(1f, 0.62f, 0.54f, 1f);
+            }
+            else
+            {
+                lanStatusText.text = "状态：" + net.StatusMessage + extra + (net.IsConnected ? "　·　热更 " + net.LocalHotVersion + " 已同步" : "");
+                lanStatusText.color = net.IsConnected ? UiKit.Green : UiKit.Gold;
+            }
 
             RefreshLanStartBtn(net);
         }
@@ -1445,14 +1491,21 @@ namespace LumenTrail
             var connected = net != null && net.IsConnected;
             var isHost = net != null && net.IsMasterClient;
 
-            if (!connected)
-            {
-                if (txt != null) txt.text = "等 待 队 友 加 入";
-                if (img != null) img.color = new Color(0.28f, 0.30f, 0.36f);
-                if (txt != null) txt.color = UiKit.TextDim;
-                lanStartBtn.interactable = false;
-            }
-            else if (!isHost)
+        if (!connected)
+        {
+            if (txt != null) txt.text = "等 待 队 友 加 入";
+            if (img != null) img.color = new Color(0.28f, 0.30f, 0.36f);
+            if (txt != null) txt.color = UiKit.TextDim;
+            lanStartBtn.interactable = false;
+        }
+        else if (net.HotVersionMismatch)
+        {
+            if (txt != null) txt.text = "热 更 版 本 不 一 致";
+            if (img != null) img.color = new Color(0.48f, 0.20f, 0.22f);
+            if (txt != null) txt.color = new Color(1f, 0.78f, 0.72f);
+            lanStartBtn.interactable = false;
+        }
+        else if (!isHost)
             {
                 if (txt != null) txt.text = "等 待 房 主 开 始";
                 if (img != null) img.color = new Color(0.30f, 0.42f, 0.62f);

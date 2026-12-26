@@ -525,7 +525,9 @@ namespace LumenTrail
                 halo.transform.localPosition = new Vector3(0f, 0f, 0.03f);
                 halo.transform.localScale = Vector3.one * (isDust ? 0.90f : 1.34f);
                 glowSr = halo.AddComponent<SpriteRenderer>(); glowSr.sprite = haloSp; glowSr.sortingOrder = 0;
-                glowSr.color = isDust ? new Color(1f, 0.72f, 0.28f, 0.36f) : new Color(1f, 0.78f, 0.38f, 0.64f);
+                bool themedHalo = HotUpdateRuntime.GetSprite(isDust ? "endless_halo_32" : "endless_halo_64") != null;
+                glowSr.color = themedHalo ? new Color(1f, 1f, 1f, isDust ? 0.64f : 0.86f)
+                    : (isDust ? new Color(1f, 0.72f, 0.28f, 0.36f) : new Color(1f, 0.78f, 0.38f, 0.64f));
             }
             var pc = new Pickup { kind = kind, go = go, home = new Vector3(x, y, 0f), phase = x * 0.31f, x = x, sr = sr, glow = glowSr, chunk = spawningChunk };
             if (spawningChunk != null) spawningChunk.pickupTotal++;

@@ -289,6 +289,7 @@ C. 最终构建：BuildPlayer.Run 成功、错误0；新版 PayServer exe 已随
 
 
 十九、2026-12-26 追加（回合256）：资源/内容热更新底座 + 三个可连续发布的演示热更版本（1.0.2 / 1.0.3 / 1.0.4）
+【修订：本节的三版霜灯节/花朝巡行/星夜巡礼为旧草案，已被第二十节最终三主题（1.0.5 圣诞星愿 / 1.0.6 跨年夜 / 1.0.7 新春预告）全部替换并作废；最终以第二十节和包内 manifest 为准。】
 【1】定位与边界（不改原有大框架）
 · 基础安装包内部版本仍为 1.0.1；原有主菜单六页签、商城、关卡/房间/联机、无尽、存档、云账号、PayServer、全部数值与代码都不重构。
 · 新增独立增量模块：HotUpdateRuntime（静态运行时）、HotUpdateCenter（主菜单入口与热更中心面板）、Art.Get 顶部一行覆盖查询、MainMenu 两处挂接；原 Resources/PixelArt/场景/UI 调用全部保持。
@@ -331,3 +332,35 @@ C. 最终构建：BuildPlayer.Run 成功、错误0；新版 PayServer exe 已随
 · 新构建启动存活并响应，窗口标题「跃光小径」，Player.log 无异常。
 · 未手工启动服务时游戏自动拉起随包 HotUpdateServer\LumenTrailHotUpdateServer.exe（--port 47899 --dir ...\Updates --exit-with-pid <游戏PID>），自动检查日志：`[HotUpdate] check 发现新版本 1.0.4（当前 1.0.1）· 可一键更新或选择版本。`；临时缓存生成 manifest_cache.json 2646 bytes（此阶段只检查未自动下载，符合“用户确认后再装”）。
 · 关闭游戏后自动拉起的 HotUpdateServer 进程自动退出（watchdog，无残留锁文件）。
+
+
+二十、2026-12-26 追加（回合257·最终主题修订 + 联机房间号）：仅保留 圣诞 / 跨年 / 过新年预告 三版，并同步全部联机环节
+【0】主题作废与重发声明
+· 用户澄清：只要三个主题——圣诞节、马上 2026→2027 的公历跨年、传统春节的“过新年预告”；跨年与传统过年不能有高度重合元素。第十九节里的霜灯节/花朝巡行/星夜巡礼为旧草案，整体作废并从服务器与所有交付包删除。
+· 最终清单只有三版（版本号升级以作废旧缓存）：1.0.5 圣诞星愿、1.0.6 跨年夜、1.0.7 新春预告（latest=1.0.7）。基础包内置仍 1.0.1；旧安装过的 1.0.2~1.0.4 缓存因不在新清单前缀中会被自动清除。每版 20 个美术键（去掉未实际渲染的 pickup_lucky_plain），打包为真实增量层。
+· 元素隔离原则：
+   - 圣诞=松绿/莓红/雪白/暖金，冬青花环、松枝圣诞球、圣诞星、三层松树、彩灯、礼物盒、雪晶。
+   - 跨年=午夜紫蓝/虹青/洋红/香槟金，2026→2027、COUNTDOWN、Art-Deco 钟楼 00:00、霓虹焰火、现代城市天际线、彩带纸屑、午夜蓝紫水晶几何灯、倒计时星焰球、星愿流羽、倒数礼盒；没有福/红灯笼/梅花/剪纸/压岁钱/年礼盒。
+   - 过新年预告=朱红/宫金/梅粉/少量翡翠绿，剪纸团花、金边福、梅花枝、朱红福字宫灯、压岁福字金币、梅羽、年礼盒；没有钟楼/倒计时数字/霓虹焰火/香槟彩纸；文案强调纯外观预告、不代表活动或奖励开启。
+· 三版资源/文案实测：清单只返回1.0.5圣诞星愿、1.0.6跨年夜、1.0.7新春预告；1.0.5→1.0.6→1.0.7 各增量1层，最终20美术键；标题/提示词与主题一致（1.0.6 标题含2027、提示含钟楼焰火且不含福/红灯笼/梅花/剪纸；1.0.7 标题含过新年、提示含福/宫灯/梅花/剪纸且不含钟楼/焰火/彩纸）；冷重载保持1.0.7三层20键。新横幅/精灵预览见111/星轨疾行_三版热更主题横幅_最终.png、星轨疾行_三版热更素材一览.png。
+· 热更中心卡片修正：发布说明变长后，改为“简短 summary + 首条亮点摘要 + 共N项”，避免三张卡片文字互相叠压；完整 notes 保留在清单与本报告。
+
+【1】联机改成 4 位房间号（不再填 IP/域名）
+· LanNetwork 新增生成 4 位数字码（1000~9999，RNGCryptoServiceProvider）；StartHostWithCode 用原有 TCP 47777 继续当权威房主，同时启动后台 UDP 广播线程：每350ms向 255.255.255.255 + 各活动网卡定向广播地址 + 本机回环发 `LUMEN_TRAIL_ROOM_V1|<4位房间号>|47777`（DiscoveryPort=47778，仅局域网，不联网/不解析域名）。
+· 玩家点加入只输入 4 位数字（InputField Integer、characterLimit=4）；JoinByRoomCode 绑定 UDP 47778 复用地址监听最多3秒，匹配房间号后取广播来源 IP，再调用原 JoinGame→TCP 47777→HELLO/WELCOME 全流程。找不到给明确中文原因（房间号错误/不同网段/防火墙）。
+· 联机 UI：顶部“局域网直连·…一人创建4位房间号…”；“当前房间号：xxxx（同一局域网/热点输入加入）”；创建按钮“创建房间（生成房间号）”；输入框 placeholder“输入 4 位房间号，例如 5832”；不再显示/要求本机 IP 或域名。防火墙脚本更新为同时放行 TCP 47777 与 UDP 47778。实机截图：111/星轨疾行_联机页_四位房间号.png（真实 PlayMode 中房主创建4827并显示）。
+· 实测：房主 StartHostWithCode("4827").RoomCode=="4827"；LAN 页显示当前房间号与4位提示；UDP 监听真实收到 `LUMEN_TRAIL_ROOM_V1|6391|47777` 广播。
+
+【2】联机画面与热更新全量对齐（不是只改主菜单/单人）
+· 握手协议向后兼容扩展：HELLO|room|name|HOT|version 与 WELCOME|id|room|HOT|version。LanNetwork 新增 LocalHotVersion、RemoteHotVersion、HotVersionMismatch、HotVersionSynced；双方一致才允许开始：状态显示“热更 1.0.7 已同步”；不一致（含旧客户端不带HOT）LAN 页红字“热更版本不一致：我 x / 队友 y”，开始按钮变红禁用；StartLanGame 与收到房主 start: 时再二次拦截并 toast。联机房间不能混入旧版贴图。
+· 修复真实表现缺口：关卡拾取物精灵原为编辑期烘焙引用，Pickup.Awake 从不重新取图 → 现 Awake 用 Art.Get(SpriteName(kind)) 刷新（幸运方块→当前主题礼物盒，羽毛图标由 LuckyReveal 用 Art.Get 已同步）；有热更幸运方块皮肤时关闭原本的彩虹染色，保留主题原色。
+· LumenDust（光屑）原本每帧 Art.Get("endless_dust_"+f) 已走覆盖；本轮再让 LumenDust 与 EndlessRunner 在检测到热更光晕时用白色乘染，显示主题自带光晕颜色（否则跨年紫光会被旧橙色染成棕）。Checkpoint 原本已用 Art.Get("lantern_"+...) 无需重写。粒子/爆闪/UI月相币/横幅均走 Art.Get。
+· 真实 PlayMode 载入 LumenTrail_Level01（与联机同一关卡场景）：实际场景的3个幸运方块对象 SpriteRenderer.sprite=hot_1.0.7_pickup_lucky；实际 LumenDust 帧为 hot_1.0.7_endless_dust_2、光晕为 hot_1.0.7_endless_halo_32 且乘色r=1.00；实际 Checkpoint 灯笼为 hot_1.0.7_lantern_2。双方装同一版本时这些均由各自本地热更层即时应用到主机与客机场景，远端角色镜像继续用 Art.Get 读取角色帧；不需要改联机数值或移动同步。
+· 联机实测：房主 WELCOME 带 HOT|1.0.7；队友 HELLO HOT|1.0.7 → RemoteHotVersion=1.0.7、HotVersionSynced=true；模拟旧队友 HOT|1.0.1 → HotVersionMismatch=true；UDP 广播数据正确；整套 FinalHotLanProbe 真实 PlayMode 20/20 通过（记录：Tools/星轨疾行_热更新与联机房间号_真实PlayMode实测.txt）。
+
+【3】交付物更新
+· 新源码：LanNetwork.cs（4位房间码/UDP发现/热更握手）、MainMenu.cs（房间号UI/热更版本状态/禁开）、Pickup.cs（关卡/联机热更取图与主题原色）、LumenDust.cs/EndlessRunner.cs（光晕主题原色）、HotUpdateCenter.cs（卡片摘要修复）。
+· 新热更内容包：Tools/HotUpdateServer/Updates/packs/hot_1.0.5.json、hot_1.0.6.json、hot_1.0.7.json + manifest.json（旧 hot_1.0.2/3/4 已删除）；生成脚本 generate_demo_packs.py 更新；使用说明/防火墙脚本更新。最终安装包、RAR、总源包均重新构建；新证据图/报告同步替换旧草案图。
+
+【4】最终成品冒烟与打包（修订后）
+· 最终构建 LumenTrail.exe 启动存活、响应、窗口标题「跃光小径」；Player.log 无异常；未手工起服务时自动拉起随包 HotUpdateServer（--port 47899 --dir ...\Updates --exit-with-pid），日志「[HotUpdate] check 发现新版本 1.0.7（当前 1.0.1）· 可一键更新或选择版本。」；临时缓存仅生成 manifest_cache.json 3384 bytes；关游戏后自动拉起的服务进程自动退出。
