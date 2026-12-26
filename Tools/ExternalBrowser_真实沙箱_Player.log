@@ -13,7 +13,7 @@ Direct3D:
 <RI> Input initialized.
 <RI> Initialized touch support.
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-UnloadTime: 0.601300 ms
+UnloadTime: 0.563600 ms
 [Screen] 应用全屏 2560x1440（窗口分辨率记忆 2560x1440）
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
@@ -25,19 +25,18 @@ UnityEngine.Debug:Log(Object)
 LumenTrail.HotCodeRuntime:Initialize()
 LumenTrail.MainMenu:Start()
 
-[ExternalBrowser] selftest ok=True method=native-edge:C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe pid=97136 urlLength=956
+[ExternalBrowser] selftest ok=True method=native-shell-open-url:ret=42 urlLength=956
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.MainMenu:Start()
 
-[CloudAccount] 已恢复云会话：xinyi · rev 188
+[CloudAccount] 已恢复云会话：xinyi · rev 200
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.CloudAccount:RestoreSessionOnStartup()
 LumenTrail.MainMenu:Start()
 
-Curl error 28: Connection timed out after 1001 milliseconds
-Curl error 7: Failed to connect to 127.0.0.1 port 47899 after 2037 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 47899 after 2041 ms: Could not connect to server
 [HotUpdate] check 未连接更新服务（更新服务未连接（Cannot connect to destination host））；离线仍按 1.0.1 正常运行。
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)

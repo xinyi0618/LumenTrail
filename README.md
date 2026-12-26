@@ -55,9 +55,13 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 > * “全服”范围：同一个 PayServer 实例的所有客户端共享榜单；出厂配置只绑本机127.0.0.1，跨电脑/公网需把 PayServer 部署到共享地址并让客户端用 `LUMEN_PAY_URL`/全局键 `LumenTrail.ShopEndpoint` 指向它（不携带任何真实生产密钥）。当前按用户名记榜，信任客户端上传的距离/收集数量，非电竞反作弊。
 > * 新代码：`EndlessRunner.cs`、`EndlessLeaderboard.cs`、PayServer 两接口、MainMenu 入口、EndlessSceneBuilder（场景）；HeroController仅加无尽速度缩放/IsDashing，既有玩法不变。真实 Endless PlayMode 23/23、独立 PayServer 三用户实测与最终构建/包校验见 `Tools/星轨疾行_无尽跑酷与全服榜_验收报告.txt`、`Tools/星轨疾行_无尽跑酷_真实PlayMode实测.txt` 与111截图/哈希。
 
-> **2026-12-26 回合262·修复 IL2CPP 下支付宝沙箱收银台不能自动开浏览器（真正最新）**
+> **2026-12-26 回合264·支付宝沙箱自动用正常默认浏览器打开（ShellExecuteW），不再白屏（真正最新）**
+> * 用户实测反馈：上版虽能弹出 Edge，却是 Low 权限独立 PayBrowserProfile 配置，一直白屏；手动粘贴到正常 Edge 可用。根因是独立 Low 配置渲染路线，不是订单/链接。此路线废弃。
+> * 最终 ExternalBrowser 首选 shell32!ShellExecuteW("open", payUrl)，由 Windows 交给正常默认浏览器（正常 Edge 新标签）；失败再 explorer.exe URL→正常配置 msedge→Application.OpenURL，剪贴板仅最后兜底。
+> * 最终 IL2CPP 新包实测：Player.log method=native-shell-open-url:ret=42；用户正常 Edge PID716 从「支付宝沙箱·支付返回 和另外2个页面」→「支付宝 - 网上支付 安全快速！和另外3个页面」，正常配置新标签加载真实沙箱收银台成功。真沙箱页面截图 111/星轨疾行_支付宝沙箱收银台_真实内容.png；报告第二十四节。GameAssembly 新哈希 936bc74e…c208，exe仍5b7d85…0d7a。请用最新 ZIP/RAR，旧白屏窗口可关闭；先运行原 PayServer_SandboxLive 服务再启动新游戏充值。
+> **2026-12-26 回合262·修复 IL2CPP 下支付宝沙箱收银台不能自动开浏览器（历史：已由回合264更换为正常默认浏览器 ShellExecuteW；旧独立配置版会白屏）**
 > * 漏迁根因：ExternalBrowser 仍用 System.Diagnostics.Process.Start，在 IL2CPP 下报 Native error=Success，造成下午 Mono 可用、最终 IL2CPP 包又退回剪贴板。已改 kernel32!CreateProcessW 直接启动 msedge 独立 profile；MainMenu 增仅诊断用 LT_EXTERNAL_BROWSER_SELFTEST_URL 入口。
-> * 最终 IL2CPP exe 实测：真 SandboxLive 隔离副本生成真实 pending 沙箱订单（openapi-sandbox.dl.alipaydev.com HTTPS+签名 URL）；Player.log selftest ok=True method=native-edge…pid=97136；真实 Edge 独立 profile 主窗口标题「支付宝 - 网上支付 安全快速！」自动出现，无需粘贴。测试未付款、未改原始账本/目录。GameAssembly 新哈希 8b1605fc…64f7f8，exe 5b7d85…0d7a。请用最新 ZIP/RAR；真正沙箱请先启动原 D:\UnityProjects\PayServer_SandboxLive 的服务（包内 PayServer=供演示的 mock）。证据：111/星轨疾行_支付宝沙箱_自动打开浏览器_实测.txt 与 Player.log；报告第二十三节。
+> * 最终 IL2CPP exe 实测：真 SandboxLive 隔离副本生成真实 pending 沙箱订单（openapi-sandbox.dl.alipaydev.com HTTPS+签名 URL）；Player.log selftest ok=True method=native-edge…pid=97136；真实 Edge 独立 profile 主窗口标题「支付宝 - 网上支付 安全快速！」自动出现，无需粘贴。测试未付款、未改原始账本/目录。GameAssembly 新哈希 936bc74e…c208，exe 5b7d85…0d7a。请用最新 ZIP/RAR；真正沙箱请先启动原 D:\UnityProjects\PayServer_SandboxLive 的服务（包内 PayServer=供演示的 mock）。证据：111/星轨疾行_支付宝沙箱_自动打开浏览器_实测.txt 与 Player.log；报告第二十三节。
 > **2026-12-26 回合259·HybridCLR 真 C# 代码热更落地：同一 IL2CPP exe 不重发，规则 0/12→0/8→5/5（历史：回合259仍有效；已被回合262浏览器修复扩展）**
 > * 接入 com.code-philosophy.hybridclr 9.2.1；最终 Windows 客户端改为 IL2CPP（GameAssembly.dll + LumenTrail.exe）；热更程序集 LumenTrail.HotCode.dll 独立编译、不烘焙进 AOT/Data。
 > * 真实规则：第一关集齐通关所需光屑数，由 LumenTrail.HotCode.HotRules.RequiredDust(levelIndex,builtinGoal) 决定；AOT 桥 HotCodeRuntime 下载/校验/Assembly.Load 后由 HybridCLR 解释执行；GameManager.RequiredDust 同时驱动 HUD 与 AllCollected 通关判定（不是只改文字）。
