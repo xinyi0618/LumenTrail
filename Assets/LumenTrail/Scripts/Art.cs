@@ -12,6 +12,10 @@ namespace LumenTrail
 
         public static Sprite Get(string key)
         {
+            // 热更新只做“同 key 的外观覆盖”：有通过校验的内容包时优先返回热更精灵，
+            // 否则原样走 Resources/PixelArt；不改变任何调用方的资源名与游戏流程。
+            var hot = HotUpdateRuntime.GetSprite(key);
+            if (hot != null) return hot;
             Sprite s;
             if (Cache.TryGetValue(key, out s) && s != null) return s;
 

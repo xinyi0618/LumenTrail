@@ -48,6 +48,8 @@ namespace LumenTrail
         {
             // 回到主菜单时默认按单人处理；只有联机页的“开始双人游戏”/收到房主开局事件才会切到双人
             GameManager.TwoPlayerMode = false;
+            // 热更新只在此处读本地已校验缓存（不联网阻塞）；Art.Get 命中热更精灵时覆盖同 key 素材。
+            HotUpdateRuntime.Initialize();
             BuildAll();
             ApplyTab(Tab.Levels);
             EnsureMenuAudio();
@@ -278,6 +280,7 @@ namespace LumenTrail
             BuildTitle(root);
             BuildTabs(root);
             BuildShopEntry(root);
+            HotUpdateCenter.Mount(root);
 
             // 内容区：顶部从导航栏下方开始，底部到页脚上方，
             // 这样任何页签的面板都不会与导航栏或页脚重叠。

@@ -1,0 +1,5 @@
+{
+  "manifestUrl": "http://127.0.0.1:47899/manifest.json",
+  "autoCheck": true,
+  "timeoutSeconds": 2.5
+}

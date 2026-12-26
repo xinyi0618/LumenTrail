@@ -286,3 +286,48 @@ C. 最终构建：BuildPlayer.Run 成功、错误0；新版 PayServer exe 已随
   修正：独立 Edge profile 改到 `Application.persistentDataPath\PayBrowserProfile`（即 `C:\Users\ASUS\AppData\LocalLow\DefaultCompany\跃光小径\PayBrowserProfile`，Unity 创建的 LocalLow 带 Low label，游戏可写且启动的 Edge 子进程继承可读写）。代码 `ExternalBrowser.cs` 同步修改；本机另将旧 `%LOCALAPPDATA%\LumenTrail` 空目录授予 Low 标签，使尚未重启的旧进程也能继续测试。新包重新构建/打包；压缩包内文件哈希更新。
   实测：在 persistentDataPath 下目录创建成功；用与修正后代码相同的独立 profile 参数启动 Edge，`about:blank - 用户配置 1 - Microsoft Edge` 新窗口正常出现；重新构建后 Assembly-CSharp.dll 含 `PayBrowserProfile` 与 `OpenPaymentUrl`。旧游戏 16:33/16:44 启动的进程需关闭并重新解压新包。
 · 本修复不触碰支付数额/钱包逻辑/沙箱密钥，不改 PayServer；仅在普通/提升权限混用的 Windows Edge 环境修正“打开浏览器”这一段。新包重新构建，`ExternalBrowser` 已编译进 Assembly-CSharp.dll。
+
+
+十九、2026-12-26 追加（回合256）：资源/内容热更新底座 + 三个可连续发布的演示热更版本（1.0.2 / 1.0.3 / 1.0.4）
+【1】定位与边界（不改原有大框架）
+· 基础安装包内部版本仍为 1.0.1；原有主菜单六页签、商城、关卡/房间/联机、无尽、存档、云账号、PayServer、全部数值与代码都不重构。
+· 新增独立增量模块：HotUpdateRuntime（静态运行时）、HotUpdateCenter（主菜单入口与热更中心面板）、Art.Get 顶部一行覆盖查询、MainMenu 两处挂接；原 Resources/PixelArt/场景/UI 调用全部保持。
+· 只做“资源/内容热更新”：下载的内容包只含 PNG 美术（base64）与活动文本字符串；“同 key 覆盖”已有精灵或提供新键（hot_event_banner）。不加载远程 DLL/C#、不换场景、不执行远端逻辑，不能把它当成代码热更/热修复框架。
+· 不触碰存档/账号/月相账本/PayServer/商城价格/支付、不改变角色数值/Buff/掉落/碰撞/机关/敌怪/计分与联机规则；纯外观与活动文案。
+【2】功能与数据流
+· 更新源：默认清单 http://127.0.0.1:47899/manifest.json（新工具 Tools/HotUpdateServer，最终包根目录带 hot_update_config.json，可配置 HTTPS 静态对象存储，或用环境变量 LT_HOT_MANIFEST 覆盖）。默认回环演示地址且随包有服务时会自动拉起本地 HotUpdateServer（传 --exit-with-pid，游戏退出即停）；远端地址不触发本地进程。
+· 主菜单左上新增「热更新 · 内置/发现 x.x.x/已应用」胶囊入口（独立于原六页签，不挤占标题、商店入口或关卡内容）。启动时异步静默检查（2.5秒超时，不阻塞可玩），点击打开「热更新中心」：左侧列出各版本标题、大小、短哈希、更新事项，右侧显示当前热更活动横幅与主题文案/提示，底部有检查更新、一键更新到最新、恢复内置版本。
+· 版本模型：内置 1.0.1 → 1.0.2 → 1.0.3 → 1.0.4 逐层增量；1.0.2 是 18 个美术键；1.0.3 在 1.0.2 基础上叠加 21 个键（含新增花翎/幸运方块/星夜前的花朝皮肤）；1.0.4 再覆盖 21 个键（含星羽/星愿幸运方块）。加载按版本升序叠加，高层同 key 覆盖低层；未覆盖的美术键完全回退原 Resources/PixelArt 精灵。
+· 校验/持久化：每个内容包下载后校验清单声明的大小 + 整包 SHA-256，再校验逐文件 SHA-256、文件名安全（不含路径分隔符/..）、PNG 可解码；只有预检全部通过才原子写入 `persistentDataPath\HotUpdates\packs\<version>.json` 并保存 state.json。启动只读本机已校验缓存，不联网阻塞；缓存损坏/缺失自动丢弃该层回落；篡改包不会应用也不改变已装版本或留下包文件。支持降级/切换：选低版本会先清缓存从内置重装到该版本，不留高版本层；恢复内置即清 packs 与清单缓存。
+· 更新后自动重载主菜单使 UI 重新取精灵（无需重启 exe；Art.Get 先查 HotUpdateRuntime.GetSprite(key)，命中即返回，否则原路径）。活动文本键 event_title/event_slogan/event_tip 来自热更层。
+【3】发布的三版演示热更内容（全部已实际生成并随演示服务分发）
+· 1.0.2「霜灯节」— 冰蓝主题（18 美术键，包 45,924 bytes）
+    - 新增活动横幅「霜灯节 · 提灯照雪」（720×320，霜蓝夜雪+提灯月亮+标题）与中文主题文案/提示；
+    - 月相币→霜蓝月币；全五关灯笼 lantern_0..2→冰蓝霜灯（中央加雪纹，灯芯保暖光）；
+    - 无尽模式 endless_dust_0..2→霜晶微粒、endless_light_0..2→雪灯芯、endless_halo_32/64→冰蓝光晕；
+    - 尘屑 dust_0..3→雪晶形、爆闪 sparkle→霜星。纯外观，不改拾取/计分/游戏数值。
+· 1.0.3「花朝巡行」— 桃粉主题（在 1.0.2 之上覆盖/新增 21 键，包 60,016 bytes）
+    - 新活动横幅「花朝巡行 · 拾瓣成诗」（桃花枝、花瓣雨、粉月）与新活动文案；
+    - 无尽光屑→花瓣、光点→花灯芯、光晕换桃粉；全五关灯笼→桃粉花灯；月相币→花朝月币；
+    - 尘屑→花瓣、爆闪→花星；
+    - 新增换装：pickup_feather 花翎（羽毛冲刺拾取物）、pickup_lucky / pickup_lucky_plain 花朝幸运方块。纯外观，不改幸运内容、掉落概率或 Buff。
+· 1.0.4「星夜巡礼」— 靛紫主题（最新；覆盖/新增 21 键，包 59,778 bytes）
+    - 新活动横幅「星夜巡礼 · 与光同游」（星座连线、四芒星、金色弯月、星紫夜空）与文案；
+    - 无尽光屑→四芒/五芒星屑、光点→星辉核心（多层星芒），光晕→星紫；
+    - 全五关灯笼→星夜提灯；月相币→星愿月币；尘屑→星屑、爆闪→星芒；
+    - 升级换装：pickup_feather→星羽、pickup_lucky / pickup_lucky_plain→星愿幸运方块。纯外观，不改玩法/数值。
+· 说明：1.0.3/1.0.4 是基于 1.0.2 层上的新主题；想单独看历史主题可在热更中心点该版本「应用此版本」，游戏会清高版本层并重装到该版本；看最新则点一键更新到最新。当前演示服务器默认最新 1.0.4。
+【4】实测（真实 PlayMode，24/24 通过）
+· 原始记录：Tools/星轨疾行_热更新功能_真实PlayMode实测.txt；实机截图：111/星轨疾行_热更新中心_已应用1.0.4.png、111/星轨疾行_主菜单_热更1.0.4外观.png；三版横幅：111/星轨疾行_热更新三版主题横幅.png。
+· 本地 HotUpdateServer 真实通过 HTTP 提供清单/三包，HTTP GET 日志与探针一致：/manifest.json、/packs/hot_1.0.2.json、hot_1.0.3.json、hot_1.0.4.json。
+· 已测试并记录：初始内置 1.0.1 覆盖0；内置→1.0.2 计划1层并下载校验成功；1.0.2 覆盖18键（含新横幅），Art.Get 返回 hot_1.0.2_ 精灵，32×32灯笼、24×24光屑、720×320横幅；文本键生效；冷重载后从缓存恢复版本/图像/文案；1.0.2→1.0.4 增量为1.0.3+1.0.4 两层叠加到21键，最高层优先；未覆盖键仍回落内置；高版本→1.0.2 先清高版本层，无残留；恢复内置版本后 Active=1.0.1、0覆盖、缓存包清空且原始素材回来；篡改1字节的内容包被整包 SHA-256 拒绝且不落盘不改变状态；重装最新落盘 state+packs，共4文件（state + manifest_cache + 3包）；主菜单加载后自动恢复1.0.4，入口显示「热更新 · 1.0.4 已应用」且月相币用1.0.4星愿月币；热更中心面板完整显示三版本卡片/主题横幅/文案/按钮。
+· 24/24 通过（1 项初版测试脚本误把入口当中心子物体，已修正为全场景查找；最终 report 无失败项）。
+【5】新增/改动文件
+· 新增：Assets/LumenTrail/Scripts/HotUpdateRuntime.cs、HotUpdateCenter.cs（含 .meta）；Tools/HotUpdateServer/{HotUpdateServer.cs, LumenTrailHotUpdateServer.exe, 启用热更新服务.bat, 使用说明.txt, hot_update_config.json, generate_demo_packs.py, Updates/manifest.json, Updates/packs/hot_1.0.2.json, hot_1.0.3.json, hot_1.0.4.json}。
+· 小改：Assets/LumenTrail/Scripts/Art.cs（Get 顶部查热更覆盖）；MainMenu.cs（Start 初始化运行时；BuildAll 挂热更入口）。
+· 基础安装包版本标注仍为 1.0.1（文件/目录名 LumenTrail_v1.0.1_Windows 不变，以便沿用交付路径）；实际内容版本由热更中心里的「内置 1.0.1 → 可更新 1.0.4」体现。演示包同时带只读分发服务；不把私钥、存档或测试探针打入包。
+
+【6】成品冒烟（最终 exe 构建，临时缓存目录）
+· 新构建启动存活并响应，窗口标题「跃光小径」，Player.log 无异常。
+· 未手工启动服务时游戏自动拉起随包 HotUpdateServer\LumenTrailHotUpdateServer.exe（--port 47899 --dir ...\Updates --exit-with-pid <游戏PID>），自动检查日志：`[HotUpdate] check 发现新版本 1.0.4（当前 1.0.1）· 可一键更新或选择版本。`；临时缓存生成 manifest_cache.json 2646 bytes（此阶段只检查未自动下载，符合“用户确认后再装”）。
+· 关闭游戏后自动拉起的 HotUpdateServer 进程自动退出（watchdog，无残留锁文件）。

@@ -55,6 +55,11 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 > * “全服”范围：同一个 PayServer 实例的所有客户端共享榜单；出厂配置只绑本机127.0.0.1，跨电脑/公网需把 PayServer 部署到共享地址并让客户端用 `LUMEN_PAY_URL`/全局键 `LumenTrail.ShopEndpoint` 指向它（不携带任何真实生产密钥）。当前按用户名记榜，信任客户端上传的距离/收集数量，非电竞反作弊。
 > * 新代码：`EndlessRunner.cs`、`EndlessLeaderboard.cs`、PayServer 两接口、MainMenu 入口、EndlessSceneBuilder（场景）；HeroController仅加无尽速度缩放/IsDashing，既有玩法不变。真实 Endless PlayMode 23/23、独立 PayServer 三用户实测与最终构建/包校验见 `Tools/星轨疾行_无尽跑酷与全服榜_验收报告.txt`、`Tools/星轨疾行_无尽跑酷_真实PlayMode实测.txt` 与111截图/哈希。
 
+> **2026-12-26 回合256·资源/内容热更新底座 + 1.0.2/1.0.3/1.0.4 三版演示热更（真正最新）**
+> * 不改原大框架：新增 HotUpdateRuntime/HotUpdateCenter 独立模块；只热更 PNG 美术与活动文案（同 key 覆盖或新增 hot_event_banner），不加载远程代码/场景、不改数值/存档/账本/联机。基础内置仍 1.0.1，主菜单左上新增「热更新」胶囊入口。
+> * 新版内容：1.0.2 霜灯节（冰蓝月币/霜灯/霜晶/雪灯芯/雪晶微粒+横幅）；1.0.3 花朝巡行（桃粉花灯/花瓣/花灯芯/花翎/桃粉幸运方块/花朝月币+横幅）；1.0.4 星夜巡礼（星屑/星辉/星夜提灯/星愿月币/星羽/星愿幸运方块+靛紫星图横幅，最新）。
+> * 安全与交互：清单/整包大小+SHA-256/逐文件SHA-256/PNG解码预检，原子落盘；逐层叠加、可切换低版本（无高版本残留）、一键恢复内置、离线启动不阻塞；主菜单异步静默检查、热更中心显示三版更新事项与当前横幅。
+> * 演示：ZIP 根带 HotUpdateServer（默认自动拉起本地 47899，也可双击启用热更新服务.bat）；探针真实 PlayMode 24/24；详见验收报告第十九节、111/星轨疾行_热更新中心_已应用1.0.4.png、星轨疾行_主菜单_热更1.0.4外观.png。
 > **2026-12-26 回合253·支付宝沙箱打开浏览器修复（真正最新）**
 > * 根因：沙箱服务/订单/支付链接都正常；Unity `Application.OpenURL` 经系统 Edge 转发时，日常 Edge 处于提升权限实例导致“是否重启”提示且无窗口，接口本身不报错。
 > * 修复：新增 `ExternalBrowser`，直接用独立配置目录 `Application.persistentDataPath\PayBrowserProfile（LocalLow，带 Low 完整性标签）` 启动普通 Edge `--new-window <payUrl>`，绕过跨权限单实例转发；同时复制支付链接到剪贴板，游戏内提示可粘贴兜底。mock 模式不受影响。详见验收报告第十八节。
