@@ -523,13 +523,13 @@ namespace LumenTrail
         {
             if (IsInvulnerable || IsGameOver || RevivePromptOpen) return;
 
-            // 清宵「护体剑光」：每层凝成的剑光替挡一次伤害（不扣心）；心剑归宗期间破光还会飞剑反击。
+            // 清宵「护体剑光」：每层凝成的剑光替挡一次伤害（不扣心）；心剑归宗期间破光还会飞剑反击2点。
             if (hero != null && hero.TryAbsorbPaidHit())
             {
                 invulnUntil = Time.time + invulnTime;
                 Sound.Play("checkpoint");
                 Toast(hero.HasSignatureBuff
-                    ? "心剑归宗：护体剑光挡下此击，破光心剑反击附近敌人"
+                    ? "心剑归宗：护体剑光挡下此击，破光心剑反击附近普通敌人2点"
                     : "护体剑光：一道剑光替你挡下此击，不扣心");
                 BroadcastSharedHearts();
                 return;

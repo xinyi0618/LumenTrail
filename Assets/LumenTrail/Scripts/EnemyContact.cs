@@ -165,6 +165,8 @@ namespace LumenTrail
 
             hero.DoStompBounce(stompBounce);
             StompReceiver.LastStompTime = Time.time;
+            // 清宵「护体剑光」：踩中敌人（含守塔首领）时凝剑；弹簧/机关弹跳不走这里，不会白给。
+            hero.OnStompedEnemy();
 
             var fx = ParticleFx.Instance;
             // 守塔首领：每次踩踏只扣 1 点（共 5 点），不能用普通敌人的“一脚秒杀”
