@@ -1,0 +1,37 @@
+﻿=== 协作星印缩小 / 无尽收紧与追加攻击 真实 PlayMode 实测 ===
+  CoopSwitch_1 crestScale=0.57 padScale=0.82 haloScale=1.01 beamScaleY=1.72
+  CoopSwitch_0 crestScale=0.57 padScale=0.82 haloScale=1.01 beamScaleY=1.72
+  最大值 crest=0.57 pad=0.82 halo=1.01
+  OK    星印五官缩小：crest≤0.60（原0.88）、pad≤0.85（原1.17）、halo≤1.10（原1.65）
+  kind2 len=26  hazards=3 [Spikes@7.0 Spikes@16.0 Spikes@24.0]  maxGap=9.0  visiblePickups=dust5+light1
+  OK    kind2 追加攻击≥1且总机关≥2（紧凑双拍） [3]
+  OK    kind2 段长收紧≤27 [26.0]
+  OK    kind2 主机关在段首7格附近，追加点间距≤9.5
+  OK    kind2 追加威胁无积分，仍恰好1枚光点/一条光屑线 [dust5 light1]
+  kind3 len=27  hazards=3 [Thorns@7.0 Moth@16.0 Moth@24.0]  maxGap=9.0  visiblePickups=dust5+light1
+  OK    kind3 追加攻击≥1且总机关≥2（紧凑双拍） [3]
+  OK    kind3 段长收紧≤27 [27.0]
+  OK    kind3 主机关在段首7格附近，追加点间距≤9.5
+  OK    kind3 追加威胁无积分，仍恰好1枚光点/一条光屑线 [dust5 light1]
+  kind4 len=26  hazards=3 [LowTunnel@7.0 Moth@15.0 Moth@24.0]  maxGap=9.0  visiblePickups=dust5+light1
+  OK    kind4 追加攻击≥1且总机关≥2（紧凑双拍） [3]
+  OK    kind4 段长收紧≤27 [26.0]
+  OK    kind4 主机关在段首7格附近，追加点间距≤9.5
+  OK    kind4 追加威胁无积分，仍恰好1枚光点/一条光屑线 [dust5 light1]
+  kind5 len=27  hazards=3 [Crates@7.0 Spikes@15.0 Spikes@24.0]  maxGap=9.0  visiblePickups=dust7+light1
+  OK    kind5 追加攻击≥1且总机关≥2（紧凑双拍） [3]
+  OK    kind5 段长收紧≤27 [27.0]
+  OK    kind5 主机关在段首7格附近，追加点间距≤9.5
+  OK    kind5 追加威胁无积分，仍恰好1枚光点/一条光屑线 [dust7 light1]
+  kind6 len=26  hazards=3 [Beetle@7.0 Spikes@16.0 Spikes@24.0]  maxGap=9.0  visiblePickups=dust7+light1
+  OK    kind6 追加攻击≥1且总机关≥2（紧凑双拍） [3]
+  OK    kind6 段长收紧≤27 [26.0]
+  OK    kind6 主机关在段首7格附近，追加点间距≤9.5
+  OK    kind6 追加威胁无积分，仍恰好1枚光点/一条光屑线 [dust7 light1]
+  kind7 len=25  hazards=3 [Moth@7.0 Moth@16.0 Moth@24.0]  maxGap=9.0  visiblePickups=dust5+light1
+  OK    kind7 追加攻击≥1且总机关≥2（紧凑双拍） [3]
+  OK    kind7 段长收紧≤27 [25.0]
+  OK    kind7 主机关在段首7格附近，追加点间距≤9.5
+  OK    kind7 追加威胁无积分，仍恰好1枚光点/一条光屑线 [dust5 light1]
+
+=== 结论：检查 25 项，通过 25，失败 0 ===

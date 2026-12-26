@@ -467,14 +467,15 @@ namespace LumenTrail
         void SpawnChunk()
         {
             var diff = Mathf.Clamp01(distance / 1500f);
-            var len = Mathf.RoundToInt(Mathf.Lerp(27f, 22f, diff)) + rng.Next(0, 3);
+            // 更紧凑的节拍：段落从27~22格收紧到25~20格，主机关也提前到段首+7格，不再先跑一大段空地才看到挑战。
+            var len = Mathf.RoundToInt(Mathf.Lerp(25f, 20f, diff)) + rng.Next(0, 3);
             int start = Mathf.RoundToInt(cursorX), end = start + len;
             CreateFloor(start, end);
             var root = chunks[chunks.Count - 1].go.transform;
             var mid = (start + end) * 0.5f;
             // 每段铺满雾林/遗迹/树丛/花草/石灯/萤火；全部是装饰层，不参与碰撞/判定。
             DecorateChunk(root, mid, start, len);
-            var center = start + len * 0.54f;
+            var center = start + 7f;
             int kind;
             if (chunkIndex == 0) kind = 0;
             else if (debugNextPattern >= 0) { kind = debugNextPattern; debugNextPattern = -2; }
@@ -666,6 +667,12 @@ namespace LumenTrail
                 CreateRewardDeck(root, mid, pStart, width, 2.65f);
                 CreateWoodPlatform(root, mid, pStart - 4, 3, 4.65f, false, 0.58f);
                 CreateWoodPlatform(root, mid, pStart + width + 2, 3, 4.95f, false, 0.58f);
+                // 跳完奖励台落地后，若段落还有余量，就在落地缓冲之后补一组地刺，避免平台后出现长空路。
+                if (chunkIndex >= 4)
+                {
+                    int ex = pStart + width + 9;
+                    if (ex <= ei - 3) AddObstacle(ObstacleKind.Spikes, ex);
+                }
                 return;
             }
             // 机关段同样只有一条正确操作路线上的积分：无额外高台分、无出口台分、无前后诱饵。
@@ -717,6 +724,15 @@ namespace LumenTrail
                 AddObstacle(ObstacleKind.Moth, sx);
                 for (var i = -2; i <= 2; i++) AddDust(sx + i * 0.80f, 0.48f + Mathf.Sin(i * 0.8f) * 0.025f);
                 AddLightPoint(sx, 0.56f);
+            }
+            // 第5段起进入「连拍」难度：每个机关段在无积分追加区再放1~2个攻击点，填补长空路。
+            // 低身路线（棘苔/低拱/雾蛾）补雾灯蛾——继续按住S或保持滑铲就能从翼下过，不会在滑铲不可取消时塞地刺；
+            // 跳跃/冲刺路线（地刺/木箱/苔甲虫）补地刺——完成原动作后还有足够落脚时间再起跳。追加威胁不带积分，仍每段1光点。
+            if (chunkIndex >= 4 && kind >= 2)
+            {
+                bool lowRoute = kind == 3 || kind == 4 || kind == 7;
+                var extraKind = lowRoute ? ObstacleKind.Moth : ObstacleKind.Spikes;
+                for (float ex = sx + 8.5f; ex <= ei - 1f; ex += 8.5f) AddObstacle(extraKind, Mathf.RoundToInt(ex));
             }
         }
 

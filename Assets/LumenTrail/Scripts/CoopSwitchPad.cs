@@ -51,17 +51,18 @@ namespace LumenTrail
             var halo = Art.Get("endless_halo_64");
             if (halo != null)
             {
-                sigilHalo = SigilSprite("SigilHalo", halo, new Vector3(0f, 1.15f, 0f), Vector3.one * 1.65f, 3, new Color(1f, 0.80f, 0.38f, 0.34f));
+                // 第一版星印过大且光晕太亮，会挡住角色/平台视野；整体缩到约六成并降透明度，只留清楚的识别轮廓。
+                sigilHalo = SigilSprite("SigilHalo", halo, new Vector3(0f, 0.94f, 0f), Vector3.one * 1.02f, 3, new Color(1f, 0.80f, 0.38f, 0.22f));
                 sigilHaloRt = sigilHalo.transform;
             }
             var beam = Art.Get("coop_light_pillar");
             if (beam != null)
             {
-                sigilBeam = SigilSprite("SigilBeam", beam, new Vector3(0f, 2.15f, 0f), new Vector3(1.3f, 2.6f, 1f), 2, new Color(1f, 0.82f, 0.42f, 0.24f));
+                sigilBeam = SigilSprite("SigilBeam", beam, new Vector3(0f, 1.66f, 0f), new Vector3(0.78f, 1.72f, 1f), 2, new Color(1f, 0.82f, 0.42f, 0.13f));
                 sigilBeamRt = sigilBeam.transform;
             }
-            sigilPad = SigilSprite("SigilPad", padSp, new Vector3(0f, -0.02f, 0f), new Vector3(1.17f, 1f, 1f), 4, Color.white);
-            sigilCrest = SigilSprite("SigilCrest", crestSp, new Vector3(0f, 1.12f, 0f), new Vector3(0.88f, 0.88f, 1f), 6, Color.white);
+            sigilPad = SigilSprite("SigilPad", padSp, new Vector3(0f, -0.02f, 0f), new Vector3(0.82f, 0.72f, 1f), 4, new Color(1f, 1f, 1f, 0.94f));
+            sigilCrest = SigilSprite("SigilCrest", crestSp, new Vector3(0f, 0.94f, 0f), new Vector3(0.56f, 0.56f, 1f), 6, new Color(1f, 1f, 1f, 0.93f));
             sigilCrestRt = sigilCrest.transform;
         }
 
@@ -77,22 +78,22 @@ namespace LumenTrail
             }
             if (sigilRoot == null) return;
             float tt = Time.time + sigilPhase;
-            float bob = Mathf.Sin(tt * 2.25f) * 0.10f;
-            float breathe = 0.90f + 0.045f * Mathf.Sin(tt * 3.1f);
-            sigilCrestRt.localPosition = new Vector3(0f, 1.14f + bob, 0f);
-            sigilCrestRt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(tt * 1.35f) * 3.2f);
+            float bob = Mathf.Sin(tt * 2.25f) * 0.055f;
+            float breathe = 0.57f + 0.025f * Mathf.Sin(tt * 3.1f);
+            sigilCrestRt.localPosition = new Vector3(0f, 0.94f + bob, 0f);
+            sigilCrestRt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(tt * 1.35f) * 2.4f);
             sigilCrestRt.localScale = new Vector3(breathe, breathe, 1f);
-            sigilCrest.color = on ? new Color(0.80f, 1f, 0.94f, 1f) : new Color(1f, 1f, 1f, 1f);
-            sigilPad.color = on ? new Color(0.73f, 1f, 0.90f, 1f) : Color.white;
+            sigilCrest.color = on ? new Color(0.80f, 1f, 0.94f, 0.98f) : new Color(1f, 1f, 1f, 0.93f);
+            sigilPad.color = on ? new Color(0.73f, 1f, 0.90f, 0.98f) : new Color(1f, 1f, 1f, 0.94f);
             if (sigilHalo != null)
             {
-                sigilHalo.color = on ? new Color(0.42f, 1f, 0.80f, 0.56f) : new Color(1f, 0.80f, 0.38f, 0.31f + 0.09f * breathe);
-                sigilHaloRt.localScale = Vector3.one * (1.55f + 0.18f * Mathf.Sin(tt * 2.6f));
+                sigilHalo.color = on ? new Color(0.42f, 1f, 0.80f, 0.36f) : new Color(1f, 0.80f, 0.38f, 0.19f + 0.05f * breathe);
+                sigilHaloRt.localScale = Vector3.one * (0.98f + 0.09f * Mathf.Sin(tt * 2.6f));
             }
             if (sigilBeam != null)
             {
-                sigilBeam.color = on ? new Color(0.50f, 1f, 0.83f, 0.40f) : new Color(1f, 0.82f, 0.42f, 0.23f + 0.05f * breathe);
-                sigilBeamRt.localScale = new Vector3(1.25f + 0.16f * breathe, 2.6f, 1f);
+                sigilBeam.color = on ? new Color(0.50f, 1f, 0.83f, 0.22f) : new Color(1f, 0.82f, 0.42f, 0.11f + 0.03f * breathe);
+                sigilBeamRt.localScale = new Vector3(0.76f + 0.07f * breathe, 1.72f, 1f);
             }
         }
 
