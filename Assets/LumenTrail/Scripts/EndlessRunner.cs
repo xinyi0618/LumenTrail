@@ -1,0 +1,986 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace LumenTrail
+{
+    /// <summary>
+    /// 无尽星轨 · 地铁跑酷式 2D 自动跑酷：
+    /// 自动向右奔跑、越跑越快；只能用原游戏按键跳跃/滑铲/冲刺躲星障。四颗心（付费角色4，其余3），撞一次扣1心并短暂无敌，
+    /// 直到生命归零才结束。拾取光屑(+10分)与光点(+50分)，积分=距离+光屑×10+光点×50。
+    /// 成绩提交到同一个 LumenTrailPayServer 的全服排行榜（服务端持久化、服务端算分、每人保留最高分）。
+    /// </summary>
+    public class EndlessRunner : MonoBehaviour
+    {
+        public const string SceneName = "LumenTrail_Endless";
+        public const int DustScore = 10;
+        public const int LightPointScore = 50;
+        const string BestScoreKey = "Endless.BestScore";
+        const string BestDistanceKey = "Endless.BestDistance";
+
+        enum ObstacleKind { Low, High, Breakable }
+        enum PickupKind { Dust, LightPoint }
+
+        class Obstacle
+        {
+            public ObstacleKind kind; public Rect rect; public GameObject go; public float x; public bool gone;
+        }
+
+        class Pickup
+        {
+            public PickupKind kind; public GameObject go; public Vector3 home; public float phase; public float x; public bool taken;
+        }
+
+        class FloorChunk
+        {
+            public GameObject go; public float endX;
+        }
+
+        HeroController hero;
+        Rigidbody2D heroBody;
+        CapsuleCollider2D heroCol;
+        SpriteRenderer heroSr;
+        Camera cam;
+        Sprite whiteSprite;
+        Sprite dustSprite;
+        Sprite lightSprite;
+        Sprite sparkleSprite;
+        Texture2D whiteTex;
+        Transform starRoot;
+
+        readonly List<FloorChunk> chunks = new List<FloorChunk>();
+        readonly List<Obstacle> obstacles = new List<Obstacle>();
+        readonly List<Pickup> pickups = new List<Pickup>();
+        readonly List<Transform> stars = new List<Transform>();
+        readonly List<float> starSpeeds = new List<float>();
+
+        System.Random rng;
+        float cursorX = 14f;
+        int chunkIndex;
+        int pendingKind = -1;
+        // 仅测试/自动演示用：外部可指定下一段类型（-2 自动；0 光屑、1 低障、2 高闸、3 可冲破裂障）
+        [NonSerialized] public int debugNextPattern = -2;
+
+        bool running, paused, gameOver, boardHeldRun;
+        float countdown;
+        float invulnUntil;
+        float flashUntil;
+        float toastUntil;
+        float distance, maxDistance;
+        float runSpeed = 1f;
+        float bgTime;
+        int maxHearts, hearts, dust, lightPoints, hitCount, brokenCount, obstaclesSpawned;
+        int best;
+        int serverRank = -1, serverTotal;
+        string user = "";
+
+        Canvas canvas;
+        RectTransform rootRt;
+        Text scoreLabel, distanceLabel, dustLabel, lightLabel, speedLabel, bestLabel, heartLabel;
+        Text countdownLabel, countdownTip, toastLabel;
+        Text rankInlineLabel;
+        RectTransform toastBgRt;
+        readonly List<Image> heartIcons = new List<Image>();
+        RectTransform countdownBox, pauseOverlay, gameOverOverlay, boardOverlay;
+        Text gameOverTitle, gameOverScore, gameOverStats, gameOverBest, gameOverRank;
+        Text boardStatus, boardMyRank;
+        readonly Text[] boardRanks = new Text[10];
+        readonly Text[] boardUsers = new Text[10];
+        readonly Text[] boardScores = new Text[10];
+        readonly Text[] boardDetails = new Text[10];
+        readonly bool[] boardRowAssigned = new bool[10];
+
+        public int Hearts { get { return hearts; } }
+        public int MaxHearts { get { return maxHearts; } }
+        public int Dust { get { return dust; } }
+        public int LightPoints { get { return lightPoints; } }
+        public int Score { get { return CurrentScore(); } }
+        public int Best { get { return best; } }
+        public int TotalHits { get { return hitCount; } }
+        public int BrokenCount { get { return brokenCount; } }
+        public int ObstaclesSpawned { get { return obstaclesSpawned; } }
+        public float Distance { get { return distance; } }
+        public bool IsRunning { get { return running && !paused && !gameOver; } }
+        public bool IsGameOver { get { return gameOver; } }
+        public int ServerRank { get { return serverRank; } }
+        public int ServerTotal { get { return serverTotal; } }
+        public int ObstaclesAlive { get { return obstacles.Count; } }
+        public int PickupsAlive { get { return pickups.Count; } }
+        public int ChunkCount { get { return chunks.Count; } }
+        public HUDTuning HUD = new HUDTuning();
+        [NonSerialized] public float debugSpeedBoost;
+
+        public class HUDTuning { public float autoStartDelay = 2.3f; }
+
+        int CurrentScore()
+        {
+            return Mathf.FloorToInt(maxDistance) + dust * DustScore + lightPoints * LightPointScore;
+        }
+
+        void Awake()
+        {
+            rng = new System.Random(unchecked(Environment.TickCount * 397 ^ 0x51A7));
+            Application.targetFrameRate = 60;
+            Time.timeScale = 1f;
+        }
+
+        void Start()
+        {
+            BuildSprites();
+            BuildCamera();
+            BuildBackdrop();
+            CreateFloor(-12f, 14f);
+            SpawnHero();
+            BuildUi();
+            StartFresh();
+        }
+
+        void OnDestroy() { Time.timeScale = 1f; }
+
+        // ============================================================ 世界/角色搭建
+        void BuildSprites()
+        {
+            whiteTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            whiteTex.SetPixel(0, 0, Color.white); whiteTex.Apply();
+            whiteTex.wrapMode = TextureWrapMode.Clamp; whiteTex.filterMode = FilterMode.Bilinear;
+            whiteSprite = Sprite.Create(whiteTex, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 1f);
+            whiteSprite.name = "EndlessWhitePixel";
+            dustSprite = Art.Get("dust_0");
+            lightSprite = Art.Get("ui_moon_coin"); if (lightSprite == null) lightSprite = Art.Get("sparkle");
+            sparkleSprite = Art.Get("sparkle");
+        }
+
+        void BuildCamera()
+        {
+            var cg = new GameObject("EndlessCamera");
+            cam = cg.AddComponent<Camera>();
+            cam.orthographic = true; cam.orthographicSize = 6.7f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.018f, 0.025f, 0.070f, 1f);
+            cam.nearClipPlane = 0.1f; cam.farClipPlane = 100f;
+            cg.transform.position = new Vector3(5.2f, 2.9f, -10f);
+            cg.AddComponent<AudioListener>();
+            cg.tag = "MainCamera";
+            EnsureAudio();
+        }
+
+        void EnsureAudio()
+        {
+            var audio = new GameObject("EndlessAudio");
+            var src = audio.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            Sound.Init(src);
+            var bgm = audio.AddComponent<AudioSource>();
+            bgm.playOnAwake = false; bgm.loop = true; bgm.volume = 0.22f;
+            bgm.clip = Sound.LoadBgm(0);
+            if (bgm.clip != null) bgm.Play();
+        }
+
+        SpriteRenderer RectVisual(Transform parent, string label, float x, float y, float w, float h, Color color, int order, float rot = 0f)
+        {
+            var go = new GameObject(label);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(x, y, 0f);
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, rot);
+            go.transform.localScale = new Vector3(w, h, 1f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = whiteSprite; sr.color = color; sr.sortingOrder = order;
+            return sr;
+        }
+
+        void BuildBackdrop()
+        {
+            starRoot = new GameObject("EndlessStarfield").transform;
+            starRoot.SetParent(cam.transform, false);
+            var palette = new[] {
+                new Color(0.75f, 0.88f, 1f, 0.72f), new Color(1f, 0.86f, 0.55f, 0.62f),
+                new Color(0.62f, 0.72f, 1f, 0.50f), new Color(1f, 0.62f, 0.82f, 0.46f)
+            };
+            for (var i = 0; i < 78; i++)
+            {
+                var go = new GameObject("Star"); go.transform.SetParent(starRoot, false);
+                float x = UnityEngine.Random.Range(-16f, 16f), y = UnityEngine.Random.Range(-7f, 8f);
+                float size = i % 11 == 0 ? UnityEngine.Random.Range(0.11f, 0.19f) : UnityEngine.Random.Range(0.035f, 0.085f);
+                go.transform.localPosition = new Vector3(x, y, 10f);
+                go.transform.localScale = i % 13 == 0 ? new Vector3(size * 2.6f, size * 0.7f, 1f) : new Vector3(size, size, 1f);
+                var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = whiteSprite; sr.color = palette[i % palette.Length]; sr.sortingOrder = -900;
+                stars.Add(go.transform); starSpeeds.Add(UnityEngine.Random.Range(0.10f, 0.42f));
+            }
+            // 远处月面光弧（随相机固定，淡化背景，不参与任何碰撞/判定）
+            for (var i = 0; i < 3; i++)
+            {
+                var band = RectVisual(starRoot, "NebulaBand", -9f + i * 8.5f, -2.4f + i * 0.8f, 12f, 0.10f + i * 0.025f, new Color(0.22f + i * 0.05f, 0.30f, 0.62f, 0.055f), -950, -9f);
+                var lp = band.transform.localPosition; lp.z = 10.1f; band.transform.localPosition = lp;
+            }
+        }
+
+        void SpawnHero()
+        {
+            var def = CharacterCatalog.SafeCurrent;
+            var go = new GameObject("EndlessHero");
+            go.transform.position = new Vector3(0f, 1.05f, 0f);
+            heroSr = go.AddComponent<SpriteRenderer>(); heroSr.sortingOrder = 4;
+            go.AddComponent<Animator>();
+            heroBody = go.AddComponent<Rigidbody2D>();
+            heroBody.gravityScale = 4.4f; heroBody.freezeRotation = true; heroBody.interpolation = RigidbodyInterpolation2D.Interpolate;
+            heroBody.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            heroCol = go.AddComponent<CapsuleCollider2D>();
+            heroCol.direction = CapsuleDirection2D.Vertical; heroCol.size = new Vector2(0.55f, 1.35f); heroCol.offset = Vector2.zero;
+            hero = go.AddComponent<HeroController>();
+            hero.ApplyCharacter(def);
+            hero.Sim.enabled = true; hero.Sim.ClearPressed(); hero.Sim.move = 0f;
+        }
+
+        void CreateFloor(float start, float end)
+        {
+            var len = Mathf.Max(0.1f, end - start);
+            var mid = (start + end) * 0.5f;
+            var root = new GameObject("EndlessTrack_" + start.ToString("0") + "_" + end.ToString("0"));
+            root.transform.position = new Vector3(mid, 0f, -1f);
+            var bc = root.AddComponent<BoxCollider2D>();
+            bc.size = new Vector2(len + 0.06f, 1f); bc.offset = new Vector2(0f, -0.5f);
+            RectVisual(root.transform, "Deck", 0f, -0.52f, len, 1.04f, new Color(0.060f, 0.082f, 0.170f, 1f), -10);
+            RectVisual(root.transform, "DeckDeep", 0f, -0.82f, len, 0.32f, new Color(0.032f, 0.043f, 0.105f, 1f), -10);
+            RectVisual(root.transform, "EnergyTop", 0f, -0.015f, len, 0.075f, new Color(0.34f, 0.88f, 1.0f, 0.96f), -8);
+            RectVisual(root.transform, "EnergyUnder", 0f, -0.115f, len, 0.035f, new Color(0.24f, 0.55f, 0.95f, 0.62f), -9);
+            RectVisual(root.transform, "GoldRail", 0f, -0.22f, len, 0.035f, new Color(1f, 0.78f, 0.37f, 0.52f), -9);
+            for (var x = -len * 0.5f + 1.2f; x < len * 0.5f; x += 2.4f)
+                RectVisual(root.transform, "LaneTick", x, -0.52f, 0.045f, 0.42f, new Color(0.42f, 0.62f, 1f, 0.26f), -9);
+            var chunk = new FloorChunk { go = root, endX = end };
+            chunks.Add(chunk);
+        }
+
+        // ============================================================ 关卡生成（连续轨道，不再有坠落；靠障碍和提速形成难度）
+        void SpawnChunk()
+        {
+            var diff = Mathf.Clamp01(distance / 1500f);
+            var len = Mathf.Lerp(26f, 21f, diff) + rng.Next(0, 3);
+            float start = cursorX, end = cursorX + len;
+            CreateFloor(start, end);
+            var center = start + len * 0.54f;
+            int kind;
+            if (chunkIndex == 0) kind = 0;
+            else if (debugNextPattern >= 0) { kind = debugNextPattern; debugNextPattern = -2; }
+            else if (chunkIndex == 1) kind = 1;
+            else if (chunkIndex == 2) kind = 2;
+            else if (chunkIndex == 3) kind = 3;
+            else if (pendingKind >= 0) { kind = pendingKind; pendingKind = -1; }
+            else
+            {
+                // 权重：低障/高闸/破障较均衡，偶尔纯收集段喘口气。不会连续两次纯收集，也不连续两次可冲破裂障（避免无脑一直冲刺）。
+                var r = rng.Next(0, 100);
+                if (r < 28) kind = 1; else if (r < 55) kind = 2; else if (r < 77) kind = 3; else kind = 0;
+                if (kind == 3 && chunkIndex > 0 && lastPattern == 3) kind = 2;
+            }
+            SpawnPattern(kind, start, len, center);
+            lastPattern = kind;
+            chunkIndex++; cursorX = end;
+        }
+        int lastPattern = -1;
+
+        void AddDust(float x, float y) { SpawnPickup(PickupKind.Dust, x, y); }
+        void AddLightPoint(float x, float y) { SpawnPickup(PickupKind.LightPoint, x, y); }
+
+        void SpawnPickup(PickupKind kind, float x, float y)
+        {
+            var go = new GameObject(kind == PickupKind.Dust ? "EndlessDust" : "EndlessLightPoint");
+            go.transform.position = new Vector3(x, y, 0f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = kind == PickupKind.Dust ? dustSprite : lightSprite;
+            if (sr.sprite == null) sr.sprite = whiteSprite;
+            sr.sortingOrder = 1;
+            sr.color = kind == PickupKind.Dust ? new Color(0.86f, 1f, 0.98f, 1f) : new Color(1f, 0.92f, 0.58f, 1f);
+            go.transform.localScale = kind == PickupKind.Dust ? Vector3.one * 1.22f : Vector3.one * 0.68f;
+            if (kind == PickupKind.LightPoint)
+            {
+                var halo = RectVisual(go.transform, "LightHalo", 0f, 0f, 1.2f, 1.2f, new Color(1f, 0.82f, 0.36f, 0.22f), 0, 45f);
+                halo.transform.SetParent(go.transform, true); halo.transform.localPosition = Vector3.zero; halo.transform.localRotation = Quaternion.Euler(0f, 0f, 45f); halo.transform.localScale = new Vector3(1.2f, 1.2f, 1f);
+            }
+            pickups.Add(new Pickup { kind = kind, go = go, home = new Vector3(x, y, 0f), phase = x * 0.31f, x = x });
+        }
+
+        void AddObstacle(ObstacleKind kind, float x)
+        {
+            var root = new GameObject("Obstacle_" + kind);
+            root.transform.position = new Vector3(x, 0f, 0f);
+            Rect r;
+            if (kind == ObstacleKind.Low)
+            {
+                r = new Rect(x - 0.64f, 0f, 1.28f, 0.86f);
+                RectVisual(root.transform, "Base", 0f, 0.11f, 1.42f, 0.24f, new Color(0.38f, 0.10f, 0.20f, 1f), 3);
+                RectVisual(root.transform, "SpikeMid", 0f, 0.49f, 0.28f, 0.78f, new Color(1f, 0.35f, 0.38f, 1f), 4);
+                RectVisual(root.transform, "SpikeL", -0.40f, 0.42f, 0.23f, 0.62f, new Color(0.95f, 0.31f, 0.36f, 1f), 4);
+                RectVisual(root.transform, "SpikeR", 0.40f, 0.42f, 0.23f, 0.62f, new Color(0.95f, 0.31f, 0.36f, 1f), 4);
+                RectVisual(root.transform, "HotTip", 0f, 0.83f, 0.20f, 0.10f, new Color(1f, 0.86f, 0.48f, 1f), 5);
+                RectVisual(root.transform, "GlowL", -0.40f, 0.68f, 0.16f, 0.08f, new Color(1f, 0.83f, 0.48f, 0.9f), 5);
+                RectVisual(root.transform, "GlowR", 0.40f, 0.68f, 0.16f, 0.08f, new Color(1f, 0.83f, 0.48f, 0.9f), 5);
+            }
+            else if (kind == ObstacleKind.High)
+            {
+                r = new Rect(x - 0.92f, 0.87f, 1.84f, 3.55f);
+                RectVisual(root.transform, "TopBeam", 0f, 4.30f, 2.04f, 0.24f, new Color(0.28f, 0.15f, 0.49f, 1f), 4);
+                RectVisual(root.transform, "TopRim", 0f, 4.16f, 2.04f, 0.06f, new Color(0.93f, 0.52f, 1f, 0.95f), 5);
+                for (var i = 0; i < 5; i++)
+                {
+                    var vx = -0.68f + i * 0.34f;
+                    RectVisual(root.transform, "Laser", vx, 2.50f, 0.075f, 3.25f, i % 2 == 0 ? new Color(1f, 0.36f, 0.70f, 0.88f) : new Color(0.72f, 0.45f, 1f, 0.82f), 3);
+                    RectVisual(root.transform, "LaserTip", vx, 0.93f, 0.16f, 0.11f, new Color(1f, 0.83f, 0.52f, 1f), 5);
+                }
+                RectVisual(root.transform, "PostL", -0.98f, 2.20f, 0.09f, 4.2f, new Color(0.23f, 0.17f, 0.42f, 1f), 3);
+                RectVisual(root.transform, "PostR", 0.98f, 2.20f, 0.09f, 4.2f, new Color(0.23f, 0.17f, 0.42f, 1f), 3);
+            }
+            else
+            {
+                r = new Rect(x - 1.08f, 0f, 2.16f, 1.58f);
+                RectVisual(root.transform, "CrateFrame", 0f, 0.80f, 2.20f, 1.62f, new Color(0.24f, 0.14f, 0.42f, 1f), 3);
+                RectVisual(root.transform, "CrateCore", 0f, 0.78f, 1.88f, 1.28f, new Color(1f, 0.54f, 0.25f, 1f), 4);
+                RectVisual(root.transform, "CrateCore2", 0f, 0.78f, 1.42f, 1.04f, new Color(1f, 0.74f, 0.38f, 0.96f), 4);
+                for (var i = 0; i < 3; i++) RectVisual(root.transform, "DashMark", 0f, 0.40f + i * 0.36f, 1.96f, 0.10f, new Color(0.36f, 0.94f, 1f, 0.95f), 5);
+                RectVisual(root.transform, "CornerTL", -1.04f, 1.55f, 0.22f, 0.10f, new Color(0.55f, 0.97f, 1f, 1f), 5);
+                RectVisual(root.transform, "CornerBR", 1.04f, 0.06f, 0.22f, 0.10f, new Color(0.55f, 0.97f, 1f, 1f), 5);
+            }
+            obstacles.Add(new Obstacle { kind = kind, rect = r, go = root, x = x });
+            obstaclesSpawned++;
+        }
+
+        void SpawnPattern(int kind, float start, float len, float ox)
+        {
+            if (kind == 0)
+            {
+                // 纯收集段：一排光屑 + 一枚跳起可吃的光点。
+                for (var i = 0; i < 7; i++) AddDust(start + 4.5f + i * 1.0f, 1.05f + Mathf.Sin(i * 0.8f) * 0.28f);
+                AddLightPoint(start + 8.5f, 2.35f);
+            }
+            else if (kind == 1)
+            {
+                AddObstacle(ObstacleKind.Low, ox);
+                for (var i = -2; i <= 2; i++) AddDust(ox + i * 1.05f, 3.05f - i * i * 0.32f);
+                AddLightPoint(ox, 3.75f);
+                for (var i = 0; i < 3; i++) AddDust(ox + 3.4f + i * 1.0f, 1.05f);
+            }
+            else if (kind == 2)
+            {
+                AddObstacle(ObstacleKind.High, ox);
+                for (var i = -2; i <= 2; i++) AddDust(ox + i * 1.05f, 0.48f);
+                AddLightPoint(ox, 0.66f);
+                for (var i = 0; i < 3; i++) AddDust(ox - 4.1f - i * 1.0f, 1.05f);
+            }
+            else
+            {
+                AddObstacle(ObstacleKind.Breakable, ox);
+                for (var i = -3; i <= 3; i++) AddDust(ox + i * 1.0f, 1.18f);
+                AddLightPoint(ox, 0.80f);
+                for (var i = 0; i < 3; i++) AddDust(ox + 3.2f + i * 1.0f, 1.10f);
+            }
+        }
+
+        void EnsureAhead()
+        {
+            var guard = 0;
+            while (cursorX < hero.transform.position.x + 68f && guard++ < 12) SpawnChunk();
+        }
+
+        void CleanupBehind()
+        {
+            var line = hero.transform.position.x - 17f;
+            for (var i = chunks.Count - 1; i >= 0; i--) if (chunks[i].endX < line) { if (chunks[i].go != null) Destroy(chunks[i].go); chunks.RemoveAt(i); }
+            for (var i = obstacles.Count - 1; i >= 0; i--) if (obstacles[i].gone || obstacles[i].x < line) { if (obstacles[i].go != null) Destroy(obstacles[i].go); obstacles.RemoveAt(i); }
+            for (var i = pickups.Count - 1; i >= 0; i--) if (pickups[i].taken || pickups[i].x < line) { if (pickups[i].go != null) Destroy(pickups[i].go); pickups.RemoveAt(i); }
+        }
+
+        // ============================================================ 运行状态
+        void StartFresh()
+        {
+            running = false; paused = false; gameOver = false; boardHeldRun = false;
+            countdown = Mathf.Max(0.2f, HUD.autoStartDelay);
+            invulnUntil = 0f; flashUntil = 0f; toastUntil = 0f;
+            distance = 0f; maxDistance = 0f; dust = 0; lightPoints = 0; hitCount = 0; brokenCount = 0; obstaclesSpawned = 0; serverRank = -1; serverTotal = 0;
+            maxHearts = 3 + Mathf.Clamp(hero.Character != null ? hero.Character.bonusHearts : 0, 0, 2);
+            hearts = maxHearts;
+            user = Account.IsLoggedIn ? (Account.CurrentUser ?? "") : (Account.CurrentUser ?? "");
+            best = Mathf.Max(0, Account.GetInt(BestScoreKey, 0));
+            ResetHeroAtStart();
+            chunkIndex = 0; cursorX = 14f; pendingKind = -1; lastPattern = -1;
+            foreach (var p in pickups) if (p.go != null) Destroy(p.go); pickups.Clear();
+            foreach (var o in obstacles) if (o.go != null) Destroy(o.go); obstacles.Clear();
+            for (var i = chunks.Count - 1; i >= 0; i--) { if (chunks[i].endX > 14.01f) { if (chunks[i].go != null) Destroy(chunks[i].go); chunks.RemoveAt(i); } }
+            EnsureAhead();
+            if (countdownBox != null) countdownBox.gameObject.SetActive(true);
+            if (pauseOverlay != null) pauseOverlay.gameObject.SetActive(false);
+            if (gameOverOverlay != null) gameOverOverlay.gameObject.SetActive(false);
+            if (boardOverlay != null) boardOverlay.gameObject.SetActive(false);
+            if (scoreLabel != null) scoreLabel.text = "000000";
+            UpdateHeartsUi();
+        }
+
+        void ResetHeroAtStart()
+        {
+            hero.enabled = true;
+            heroBody.simulated = true; heroCol.enabled = true;
+            heroBody.velocity = Vector2.zero; heroBody.angularVelocity = 0f;
+            heroBody.position = new Vector3(0f, 1.05f, 0f); hero.transform.position = new Vector3(0f, 1.05f, 0f);
+            hero.ApplyCharacter(CharacterCatalog.SafeCurrent);
+            hero.SetRunSpeedScale(1f); runSpeed = 1f;
+            hero.Sim.enabled = true; hero.Sim.ClearPressed(); hero.Sim.move = 0f; hero.Sim.jumpHeld = false; hero.Sim.crouchHeld = false;
+        }
+
+        void PauseRun()
+        {
+            if (paused || gameOver || !running) return;
+            paused = true; Time.timeScale = 0f;
+            ZeroSim();
+            if (pauseOverlay != null) pauseOverlay.gameObject.SetActive(true);
+            Sound.Play("ui");
+        }
+
+        void ResumeRun()
+        {
+            if (!paused) return;
+            paused = false; Time.timeScale = 1f;
+            if (pauseOverlay != null) pauseOverlay.gameObject.SetActive(false);
+            Sound.Play("ui");
+        }
+
+        void RestartRun()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(SceneName);
+        }
+
+        void GoMenu()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene("MainMenu");
+        }
+
+        void ZeroSim()
+        {
+            if (hero == null || hero.Sim == null) return;
+            hero.Sim.move = 0f; hero.Sim.jumpPressed = false; hero.Sim.dashPressed = false; hero.Sim.slidePressed = false;
+            hero.Sim.crouchHeld = false; hero.Sim.jumpHeld = false;
+        }
+
+        void ShowToast(string msg, Color? color = null)
+        {
+            if (toastLabel == null) return;
+            toastLabel.text = msg; toastLabel.color = color ?? new Color(1f, 0.88f, 0.54f, 1f);
+            toastUntil = Time.unscaledTime + 1.65f;
+            if (toastBgRt != null) toastBgRt.gameObject.SetActive(true);
+            var c = toastLabel.color; c.a = 1f; toastLabel.color = c;
+        }
+
+        void UpdateHeartsUi()
+        {
+            if (heartLabel != null) heartLabel.text = "生命 " + Mathf.Max(0, hearts) + " / " + maxHearts;
+            for (var i = 0; i < heartIcons.Count; i++)
+                if (heartIcons[i] != null)
+                {
+                    heartIcons[i].enabled = i < maxHearts;
+                    heartIcons[i].sprite = Art.Get(i < hearts ? "heart_on" : "heart_off");
+                }
+        }
+
+        void FinishRun(string reason)
+        {
+            if (gameOver) return;
+            gameOver = true; running = false; paused = false; boardHeldRun = false;
+            Time.timeScale = 1f;
+            ZeroSim();
+            if (hero != null) hero.enabled = false;
+            if (heroBody != null) { heroBody.velocity = Vector2.zero; heroBody.simulated = false; }
+            if (heroCol != null) heroCol.enabled = false;
+            if (pauseOverlay != null) pauseOverlay.gameObject.SetActive(false);
+            int finalScore = CurrentScore();
+            int finalDistance = Mathf.FloorToInt(maxDistance);
+            var wasBest = finalScore > best;
+            if (wasBest) { best = finalScore; Account.SetInt(BestScoreKey, best); }
+            Account.SetInt(BestDistanceKey, Mathf.Max(Account.GetInt(BestDistanceKey, 0), finalDistance));
+            Sound.Play("die");
+            if (gameOverTitle != null)
+            {
+                gameOverTitle.text = reason == "stars_zero" ? "生命归零 · 星轨终止" : "星轨终止";
+                gameOverTitle.color = new Color(1f, 0.70f, 0.48f, 1f);
+            }
+            if (gameOverScore != null) gameOverScore.text = "本局积分  " + finalScore.ToString("N0");
+            if (gameOverStats != null)
+                gameOverStats.text = "奔跑距离 " + finalDistance + " m     光屑 ×" + dust + "（+" + (dust * DustScore) + "）     光点 ×" + lightPoints + "（+" + (lightPoints * LightPointScore) + "）\n" +
+                                     "承受星障 " + hitCount + " 次    冲刺破障 " + brokenCount + " 次    历史最高 " + best.ToString("N0");
+            if (gameOverBest != null) gameOverBest.text = wasBest ? "★ 新纪录！已保存到本账号" : "历史最佳 " + best.ToString("N0");
+            if (gameOverRank != null) gameOverRank.text = "正在向全服榜提交成绩…";
+            if (gameOverOverlay != null) gameOverOverlay.gameObject.SetActive(true);
+            StartCoroutine(SubmitScore(finalScore, finalDistance));
+        }
+
+        IEnumerator SubmitScore(int finalScore, int finalDistance)
+        {
+            if (string.IsNullOrEmpty(user) || user.Trim().Length < 2)
+            {
+                serverRank = -1;
+                if (gameOverRank != null) gameOverRank.text = "未识别账号：本次仅保存本机最高分，未提交全服榜";
+                yield break;
+            }
+            var done = false; string err = "";
+            EndlessBoardSubmitReply reply = null;
+            yield return EndlessLeaderboard.SubmitRun(user.Trim(), finalDistance, dust, lightPoints, hero != null && hero.Character != null ? hero.Character.id : "",
+                delegate(EndlessBoardSubmitReply r) { reply = r; done = true; },
+                delegate(string e) { err = e; done = true; });
+            yield return null;
+            if (reply != null && reply.ok)
+            {
+                serverRank = reply.rank; serverTotal = reply.total;
+                if (gameOverRank != null)
+                {
+                    var names = reply.entry != null && reply.entry.user == user.Trim() ? "（" + user.Trim() + "）" : "";
+                    gameOverRank.text = "全服排行榜：第 " + reply.rank + " / " + reply.total + " 名" + names + "　" + (reply.improved ? "已刷新你的全服最佳" : "保留你的历史最高分");
+                }
+            }
+            else
+            {
+                serverRank = -1;
+                if (gameOverRank != null) gameOverRank.text = "全服榜暂不可用：" + (string.IsNullOrEmpty(err) ? "请确认 LumenTrailPayServer 已启动" : err);
+            }
+        }
+
+        // ============================================================ 输入/计时/计分/碰撞
+        void Update()
+        {
+            bgTime += Time.unscaledDeltaTime;
+            UpdateStars(Time.unscaledDeltaTime * (paused ? 0f : 1f));
+            UpdateToast();
+
+            if (boardOverlay != null && boardOverlay.gameObject.activeSelf && (KeyBindings.Pressed(GameAction.Pause) || Input.GetKeyDown(KeyCode.Escape)))
+            {
+                CloseLeaderboard();
+                return;
+            }
+            if (gameOver)
+            {
+                ZeroSim();
+                if (KeyBindings.Pressed(GameAction.Restart)) RestartRun();
+                RefreshHud();
+                return;
+            }
+            if (paused)
+            {
+                ZeroSim();
+                if (KeyBindings.Pressed(GameAction.Pause) || Input.GetKeyDown(KeyCode.Escape)) ResumeRun();
+                RefreshHud();
+                return;
+            }
+            if (boardOverlay != null && boardOverlay.gameObject.activeSelf)
+            {
+                ZeroSim();
+                return;
+            }
+            if (!running)
+            {
+                ZeroSim();
+                countdown -= Time.deltaTime;
+                if (countdownLabel != null) countdownLabel.text = countdown > 1.0f ? Mathf.CeilToInt(countdown).ToString() : "跑！";
+                if (countdown <= 0f)
+                {
+                    running = true;
+                    if (countdownBox != null) countdownBox.gameObject.SetActive(false);
+                    ShowToast("开跑！跳跃/冲刺/滑铲躲开星障", new Color(0.72f, 0.95f, 1f, 1f));
+                    hero.Sim.move = 1f;
+                }
+                RefreshHud();
+                return;
+            }
+
+            if (KeyBindings.Pressed(GameAction.Pause) || Input.GetKeyDown(KeyCode.Escape)) { PauseRun(); return; }
+
+            if (hero != null && hero.Sim != null)
+            {
+                hero.Sim.enabled = true;
+                hero.Sim.move = 1f;
+                hero.Sim.jumpPressed = KeyBindings.Pressed(GameAction.Jump);
+                hero.Sim.jumpHeld = KeyBindings.Down(GameAction.Jump);
+                hero.Sim.dashPressed = KeyBindings.Pressed(GameAction.Dash);
+                hero.Sim.crouchHeld = KeyBindings.Down(GameAction.Crouch);
+                hero.Sim.slidePressed = KeyBindings.Pressed(GameAction.Slide) || KeyBindings.Pressed(GameAction.Crouch);
+            }
+
+            // 提速只影响奔跑上限，最高约2.18倍；不改跳跃/冲刺距离，所以任何障碍组合始终有解。
+            distance = Mathf.Max(distance, hero.transform.position.x);
+            maxDistance = Mathf.Max(maxDistance, hero.transform.position.x);
+            float targetScale = 1f + Mathf.Min(1.18f, maxDistance / 1350f) + Mathf.Max(0f, debugSpeedBoost);
+            if (Mathf.Abs(targetScale - runSpeed) > 0.003f) { runSpeed = targetScale; hero.SetRunSpeedScale(runSpeed); }
+            EnsureAhead();
+            UpdatePickups();
+            CleanupBehind();
+            RefreshHud();
+        }
+
+        void LateUpdate()
+        {
+            if (gameOver || !running || paused || hero == null) { UpdateCamera(); return; }
+            MovePickups(Time.deltaTime);
+            CheckCollisions();
+            UpdateCamera();
+        }
+
+        void UpdatePickups()
+        {
+            for (var i = pickups.Count - 1; i >= 0; i--)
+            {
+                var p = pickups[i];
+                if (p.taken || p.go == null) continue;
+                var dx = Mathf.Abs(hero.transform.position.x - p.x);
+                if (dx > 14f) continue; // 只让进视野的收集物浮动/发光
+                var b = p.home; b.y += Mathf.Sin(Time.time * 4.2f + p.phase) * 0.11f;
+                p.go.transform.position = b;
+                if (p.kind == PickupKind.LightPoint)
+                {
+                    var k = 1f + Mathf.Sin(Time.time * 6.0f + p.phase) * 0.08f;
+                    p.go.transform.localScale = new Vector3(0.68f * k, 0.68f * k, 1f);
+                }
+            }
+        }
+
+        void MovePickups(float dt)
+        {
+            for (var i = pickups.Count - 1; i >= 0; i--)
+            {
+                var p = pickups[i];
+                if (p == null || p.taken || p.go == null) continue;
+                if (Time.time < toastUntil && p.kind == PickupKind.Dust) { }
+                var delta = (Vector2)(p.go.transform.position - hero.transform.position);
+                float radius = p.kind == PickupKind.LightPoint ? 0.92f : 0.82f;
+                if (delta.sqrMagnitude <= radius * radius)
+                {
+                    p.taken = true; p.go.SetActive(false); Destroy(p.go);
+                    if (p.kind == PickupKind.Dust) { dust++; if (dust % 10 == 0) ShowToast("光屑 ×" + dust + "　积分 +" + (DustScore * 10), new Color(0.82f, 1f, 0.95f, 1f)); }
+                    else { lightPoints++; ShowToast("光点 +" + LightPointScore, new Color(1f, 0.88f, 0.48f, 1f)); Sound.Play("checkpoint"); }
+                }
+            }
+        }
+
+        void CheckCollisions()
+        {
+            if (heroCol == null || hero == null) return;
+            var hb = heroCol.bounds;
+            var hx0 = hb.min.x + 0.05f; var hx1 = hb.max.x - 0.05f; var hy0 = hb.min.y + 0.03f; var hy1 = hb.max.y - 0.03f;
+            for (var i = 0; i < obstacles.Count; i++)
+            {
+                var o = obstacles[i]; if (o.gone || o.go == null) continue;
+                if (o.x > hero.transform.position.x + 4f) break; // 按生成顺序排序近似
+                if (o.x < hero.transform.position.x - 4f) continue;
+                var r = o.rect;
+                if (hx1 < r.xMin || hx0 > r.xMax || hy1 < r.yMin || hy0 > r.yMax) continue;
+                if (o.kind == ObstacleKind.Breakable && hero.IsDashing)
+                {
+                    brokenCount++;
+                    o.gone = true;
+                    SpawnSpark(o.x, 0.95f, new Color(0.5f, 0.95f, 1f, 1f), 0.9f);
+                    if (o.go != null) Destroy(o.go);
+                    ShowToast("冲刺破障！", new Color(0.55f, 0.95f, 1f, 1f));
+                    Sound.Play("walljump");
+                    continue;
+                }
+                if (Time.time < invulnUntil) continue;
+                o.gone = true;
+                if (o.go != null) Destroy(o.go);
+                TakeHit(o.kind == ObstacleKind.High ? "悬锁星闸" : o.kind == ObstacleKind.Low ? "荆棘星障" : "未冲刺撞上碎障");
+            }
+        }
+
+        void TakeHit(string source)
+        {
+            if (Time.time < invulnUntil || gameOver) return;
+            hearts = Mathf.Max(0, hearts - 1);
+            hitCount++;
+            invulnUntil = Time.time + 1.35f;
+            flashUntil = Time.time + 0.22f;
+            UpdateHeartsUi();
+            SpawnSpark(hero.transform.position.x, hero.transform.position.y, new Color(1f, 0.36f, 0.42f, 1f), 1.2f);
+            Sound.Play("hurt");
+            if (hearts <= 0) { FinishRun("stars_zero"); return; }
+            ShowToast("被" + source + "撞到！生命 -1（剩 " + hearts + " 心，短暂无敌）", new Color(1f, 0.56f, 0.58f, 1f));
+        }
+
+        void SpawnSpark(float x, float y, Color c, float life)
+        {
+            if (sparkleSprite == null) return;
+            var go = new GameObject("EndlessSpark");
+            go.transform.position = new Vector3(x, y, 0f);
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = sparkleSprite; sr.color = c; sr.sortingOrder = 8;
+            go.transform.localScale = Vector3.one * 1.6f;
+            StartCoroutine(FadeSpark(go, sr, life));
+        }
+
+        IEnumerator FadeSpark(GameObject go, SpriteRenderer sr, float life)
+        {
+            var t = 0f; var baseScale = go != null ? go.transform.localScale.x : 1f;
+            while (t < 0.34f && go != null && sr != null)
+            {
+                t += Time.unscaledDeltaTime;
+                var k = Mathf.Clamp01(t / 0.34f);
+                sr.color = new Color(sr.color.r, sr.color.g, sr.color.b, (1f - k) * 0.95f);
+                go.transform.localScale = Vector3.one * Mathf.Lerp(baseScale, baseScale * 1.8f, k);
+                yield return null;
+            }
+            if (go != null) Destroy(go);
+        }
+
+        void UpdateCamera()
+        {
+            if (cam == null || hero == null) return;
+            var target = new Vector3(hero.transform.position.x + 5.0f, 2.95f + Mathf.Clamp((hero.transform.position.y - 1.0f) * 0.14f, -0.5f, 1.2f), -10f);
+            cam.transform.position = Vector3.Lerp(cam.transform.position, target, 1f - Mathf.Exp(-7f * Time.unscaledDeltaTime));
+            if (heroSr != null) heroSr.enabled = !(Time.time < invulnUntil && Mathf.FloorToInt(Time.time * 22f) % 2 == 0);
+            if (heroSr != null) heroSr.enabled = !(Time.time < flashUntil && Mathf.FloorToInt(Time.time * 36f) % 2 == 0);
+        }
+
+        void UpdateStars(float dt)
+        {
+            for (var i = 0; i < stars.Count; i++)
+            {
+                var tr = stars[i]; if (tr == null) continue;
+                var p = tr.localPosition; p.x -= starSpeeds[i] * dt; if (p.x < -16f) p.x += 32f; tr.localPosition = p;
+            }
+        }
+
+        void UpdateToast()
+        {
+            if (toastLabel == null) return;
+            float remain = toastUntil - Time.unscaledTime;
+            var c = toastLabel.color;
+            c.a = remain <= 0f ? 0f : Mathf.Clamp01(remain / 0.35f);
+            toastLabel.color = c;
+            if (toastBgRt != null && remain <= 0f) toastBgRt.gameObject.SetActive(false);
+        }
+
+        void RefreshHud()
+        {
+            if (scoreLabel != null) scoreLabel.text = CurrentScore().ToString("000000");
+            if (distanceLabel != null) distanceLabel.text = Mathf.FloorToInt(maxDistance) + " m";
+            if (dustLabel != null) dustLabel.text = "光屑 ×" + dust;
+            if (lightLabel != null) lightLabel.text = "光点 ×" + lightPoints;
+            if (speedLabel != null) { var v = Mathf.Abs(heroBody != null ? heroBody.velocity.x : 0f); speedLabel.text = "速度 " + Mathf.RoundToInt(v * 3.6f) + " km/h"; }
+            if (bestLabel != null) bestLabel.text = "历史最佳 " + Mathf.Max(best, CurrentScore()).ToString("N0");
+            if (rankInlineLabel != null) rankInlineLabel.text = serverRank > 0 ? "全服最高排名 #" + serverRank : "全服榜待提交";
+        }
+
+        // ============================================================ UI
+        RectTransform UiRect(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            var rt = UiKit.Rect(parent, name);
+            UiKit.Place(rt, anchor, pivot, pos, size);
+            return rt;
+        }
+
+        Text UiLabel(Transform parent, string name, string text, int size, Color col, TextAnchor align, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 box, FontStyle style = FontStyle.Bold)
+        {
+            var rt = UiRect(parent, name, anchor, pivot, pos, box);
+            var t = UiKit.Label(rt, text, size, col, align, style);
+            return t;
+        }
+
+        void BuildUi()
+        {
+            if (FindObjectOfType<EventSystem>() == null)
+            {
+                var es = new GameObject("EndlessEventSystem");
+                es.AddComponent<EventSystem>(); es.AddComponent<StandaloneInputModule>();
+            }
+            canvas = UiKit.CreateCanvas("EndlessCanvas", 100);
+            canvas.transform.SetParent(transform, false);
+            rootRt = (RectTransform)canvas.transform;
+
+            // ---------------- 左上计分板
+            var left = UiRect(rootRt, "ScoreBoard", new Vector2(0, 1), new Vector2(0, 1), new Vector2(38, -30), new Vector2(486, 190));
+            UiKit.Image(left, new Color(0.035f, 0.055f, 0.130f, 0.80f));
+            var mode = UiLabel(left, "ModeTitle", "星轨疾行 · 无尽模式", 22, new Color(1f, 0.84f, 0.48f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(22, -12), new Vector2(440, 30));
+            scoreLabel = UiLabel(left, "Score", "000000", 58, new Color(0.96f, 0.99f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(22, -42), new Vector2(440, 70));
+            distanceLabel = UiLabel(left, "Distance", "0 m", 20, new Color(0.62f, 0.91f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -116), new Vector2(150, 28));
+            dustLabel = UiLabel(left, "Dust", "光屑 ×0", 19, new Color(0.80f, 1f, 0.95f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(176, -116), new Vector2(140, 28));
+            lightLabel = UiLabel(left, "LightPoint", "光点 ×0", 19, new Color(1f, 0.88f, 0.48f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(316, -116), new Vector2(140, 28));
+            // 心：图标横排 + 文本兜底
+            heartLabel = UiLabel(left, "HeartCount", "生命 4 / 4", 19, new Color(1f, 0.67f, 0.73f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -148), new Vector2(130, 26));
+            for (var i = 0; i < 5; i++)
+            {
+                var rt = UiRect(left, "Heart" + i, new Vector2(0, 1), new Vector2(0, 1), new Vector2(162 + i * 38, -140), new Vector2(34, 34));
+                var img = rt.gameObject.AddComponent<Image>(); img.sprite = Art.Get("heart_on"); img.preserveAspect = true; img.raycastTarget = false;
+                heartIcons.Add(img);
+            }
+
+            // ---------------- 右上最佳/速度 + 全服榜按钮
+            var right = UiRect(rootRt, "BestBoard", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-38, -30), new Vector2(400, 132));
+            UiKit.Image(right, new Color(0.035f, 0.055f, 0.130f, 0.74f));
+            bestLabel = UiLabel(right, "Best", "历史最佳 0", 23, new Color(1f, 0.86f, 0.48f, 1f), TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -10), new Vector2(334, 32));
+            speedLabel = UiLabel(right, "Speed", "速度 0 km/h", 19, new Color(0.68f, 0.90f, 1f, 1f), TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -48), new Vector2(334, 28));
+            rankInlineLabel = UiLabel(right, "RankInline", "全服榜待提交", 18, new Color(0.86f, 0.80f, 1f, 1f), TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -86), new Vector2(334, 28));
+            var boardBtnRt = UiRect(rootRt, "OpenBoardBtn", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-38, -172), new Vector2(224, 46));
+            var boardBtn = UiKit.Button(boardBtnRt, "全服排行榜", 20, new Color(0.22f, 0.48f, 0.56f, 1f), Color.white);
+            boardBtn.onClick.AddListener(delegate { OpenLeaderboard(); });
+
+            // ---------------- 底部操作提示
+            var hint = UiLabel(rootRt, "Hint", "空格 / W / ↑  跳跃（连按可多段）     Shift / L  冲刺破障     S / ↓  下蹲滑行     C  滑铲     Esc  暂停", 18, new Color(0.72f, 0.82f, 1f, 0.86f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(1300, 28), FontStyle.Normal);
+
+            // ---------------- 提示条
+            var toastBg = UiRect(rootRt, "ToastBg", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -156), new Vector2(740, 46));
+            toastBgRt = toastBg;
+            UiKit.Image(toastBg, new Color(0.03f, 0.05f, 0.11f, 0.56f));
+            toastLabel = UiLabel(toastBg, "ToastText", "", 25, new Color(1f, 0.88f, 0.54f, 0f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720, 40));
+            toastBg.gameObject.SetActive(false);
+
+            // ---------------- 起跑倒计时
+            countdownBox = UiRect(rootRt, "CountdownBox", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 90), new Vector2(1000, 280));
+            UiKit.Image(countdownBox, new Color(0.025f, 0.04f, 0.10f, 0.68f));
+            var chosen = CharacterCatalog.SafeCurrent;
+            UiLabel(countdownBox, "StartTitle", "准备开跑 · " + (chosen != null ? chosen.displayName : "提灯人"), 28, new Color(1f, 0.85f, 0.50f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(920, 38));
+            countdownLabel = UiLabel(countdownBox, "CountdownNum", "3", 112, new Color(0.94f, 0.99f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(600, 130));
+            countdownTip = UiLabel(countdownBox, "StartTip", "自动向前奔跑 · 躲开星障或冲刺撞碎橙色碎障\n撞到只扣1心，生命归零才结束 · 捡光屑+10 / 光点+50", 21, new Color(0.78f, 0.90f, 1f, 0.95f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(930, 62), FontStyle.Normal);
+
+            BuildPauseOverlay();
+            BuildGameOverOverlay();
+            BuildLeaderboardOverlay();
+        }
+
+        void BuildPauseOverlay()
+        {
+            pauseOverlay = UiRect(rootRt, "PauseOverlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 2400));
+            UiKit.Image(pauseOverlay, new Color(0.01f, 0.02f, 0.06f, 0.80f));
+            var box = UiKit.PanelBox(pauseOverlay, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620, 520), new Color(0.06f, 0.09f, 0.19f, 0.98f), new Color(0.45f, 0.72f, 1f, 0.75f));
+            UiLabel(box, "Title", "暂 停 · 星轨定格", 40, new Color(1f, 0.88f, 0.54f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -42), new Vector2(540, 56));
+            UiLabel(box, "Desc", "当前积分 " + CurrentScore().ToString("N0") + "　奔跑 " + Mathf.FloorToInt(maxDistance) + " m\n道具与对手都不会暂停时间以外的任何数据", 21, new Color(0.76f, 0.86f, 1f, 0.95f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(540, 70), FontStyle.Normal);
+            var cont = UiRect(box, "ContinueBtn", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 34), new Vector2(430, 62));
+            var cb = UiKit.Button(cont, "继 续 奔 跑", 27, new Color(0.24f, 0.68f, 0.62f, 1f), new Color(0.03f, 0.10f, 0.09f, 1f)); cb.onClick.AddListener(ResumeRun);
+            var restart = UiRect(box, "RestartBtn", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(430, 56));
+            var rb = UiKit.Button(restart, "重 新 开 始", 24, new Color(0.24f, 0.38f, 0.66f, 1f), Color.white); rb.onClick.AddListener(RestartRun);
+            var menu = UiRect(box, "MenuBtn", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -112), new Vector2(430, 56));
+            var mb = UiKit.Button(menu, "返 回 主 菜 单", 24, new Color(0.26f, 0.31f, 0.44f, 1f), Color.white); mb.onClick.AddListener(GoMenu);
+            var boardBtnRt = UiRect(box, "BoardBtn", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -184), new Vector2(430, 50));
+            var bb = UiKit.Button(boardBtnRt, "查 看 全 服 排 行 榜", 22, new Color(0.35f, 0.30f, 0.62f, 1f), Color.white); bb.onClick.AddListener(OpenLeaderboard);
+            pauseOverlay.gameObject.SetActive(false);
+        }
+
+        void BuildGameOverOverlay()
+        {
+            gameOverOverlay = UiRect(rootRt, "GameOverOverlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 2400));
+            UiKit.Image(gameOverOverlay, new Color(0.01f, 0.02f, 0.07f, 0.82f));
+            var box = UiKit.PanelBox(gameOverOverlay, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920, 730), new Color(0.065f, 0.080f, 0.18f, 0.985f), new Color(0.95f, 0.71f, 0.38f, 0.76f));
+            gameOverTitle = UiLabel(box, "Title", "星轨终止", 44, new Color(1f, 0.70f, 0.48f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -38), new Vector2(820, 62));
+            gameOverScore = UiLabel(box, "Score", "本局积分  0", 48, new Color(0.96f, 0.99f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(820, 66));
+            gameOverStats = UiLabel(box, "Stats", "", 24, new Color(0.78f, 0.88f, 1f, 0.98f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -194), new Vector2(840, 104), FontStyle.Normal);
+            gameOverBest = UiLabel(box, "Best", "", 25, new Color(1f, 0.86f, 0.48f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -308), new Vector2(820, 36));
+            var rankBg = UiRect(box, "RankBg", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -362), new Vector2(770, 74));
+            UiKit.Image(rankBg, new Color(0.04f, 0.07f, 0.17f, 0.92f));
+            gameOverRank = UiLabel(rankBg, "ServerRank", "全服排行榜提交中…", 24, new Color(0.88f, 0.82f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(750, 60));
+            var againRt = UiRect(box, "AgainBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-185, 42), new Vector2(340, 64));
+            var again = UiKit.Button(againRt, "再 来 一 次", 27, new Color(0.24f, 0.68f, 0.62f, 1f), new Color(0.03f, 0.10f, 0.09f, 1f)); again.onClick.AddListener(RestartRun);
+            var menuRt = UiRect(box, "MenuBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(185, 42), new Vector2(340, 64));
+            var menu = UiKit.Button(menuRt, "返 回 主 菜 单", 25, new Color(0.26f, 0.32f, 0.50f, 1f), Color.white); menu.onClick.AddListener(GoMenu);
+            var boardRt = UiRect(box, "BoardBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 116), new Vector2(520, 48));
+            var board = UiKit.Button(boardRt, "查 看 全 服 排 行 榜", 23, new Color(0.38f, 0.31f, 0.64f, 1f), Color.white); board.onClick.AddListener(OpenLeaderboard);
+            gameOverOverlay.gameObject.SetActive(false);
+        }
+
+        void BuildLeaderboardOverlay()
+        {
+            boardOverlay = UiRect(rootRt, "LeaderboardOverlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 2400));
+            UiKit.Image(boardOverlay, new Color(0.01f, 0.02f, 0.06f, 0.84f));
+            var box = UiKit.PanelBox(boardOverlay, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1210, 900), new Color(0.055f, 0.073f, 0.160f, 0.99f), new Color(0.44f, 0.78f, 0.96f, 0.8f));
+            UiLabel(box, "Title", "全服排行榜 · 星轨疾行", 42, new Color(1f, 0.86f, 0.52f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(1080, 56));
+            UiLabel(box, "Sub", "同一 LumenTrailPayServer 的全部玩家共享 · 每人只保留最高积分 · 积分 = 距离 + 光屑×10 + 光点×50", 21, new Color(0.76f, 0.88f, 1f, 0.92f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -86), new Vector2(1120, 34), FontStyle.Normal);
+            boardStatus = UiLabel(box, "Status", "", 22, new Color(0.85f, 0.93f, 1f, 0.95f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(1100, 34), FontStyle.Normal);
+            boardMyRank = UiLabel(box, "MyRank", "", 22, new Color(1f, 0.86f, 0.52f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -330), new Vector2(1100, 34), FontStyle.Normal);
+
+            // 表头（box 内部坐标：中心(0.5,0.5) → 绝对相对中心偏移）
+            var bx = -600f;
+            var header = UiLabel(box, "Header", "排名", 21, new Color(0.62f, 0.74f, 0.92f, 0.94f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(-546, 245), new Vector2(1060, 32), FontStyle.Bold);
+            UiLabel(box, "HeaderUser", "玩家", 21, new Color(0.62f, 0.74f, 0.92f, 0.94f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(bx + 162, 245), new Vector2(250, 32), FontStyle.Bold);
+            UiLabel(box, "HeaderScore", "最高积分", 21, new Color(0.62f, 0.74f, 0.92f, 0.94f), TextAnchor.MiddleRight, new Vector2(0.5f, 0.5f), new Vector2(1, 0.5f), new Vector2(bx + 570, 245), new Vector2(190, 32), FontStyle.Bold);
+            UiLabel(box, "HeaderDetail", "最佳纪录", 21, new Color(0.62f, 0.74f, 0.92f, 0.94f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(bx + 614, 245), new Vector2(450, 32), FontStyle.Bold);
+            var line = UiRect(box, "LineTop", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 220), new Vector2(1080, 2));
+            UiKit.Image(line, new Color(0.38f, 0.64f, 0.92f, 0.55f));
+            for (var i = 0; i < 10; i++)
+            {
+                var y = 186f - i * 50f;
+                var rowBg = UiRect(box, "Row" + i, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, y), new Vector2(1092, 43));
+                UiKit.Image(rowBg, i % 2 == 0 ? new Color(0.10f, 0.14f, 0.27f, 0.75f) : new Color(0.066f, 0.095f, 0.20f, 0.55f));
+                boardRanks[i] = UiLabel(box, "Rank" + i, "", 27, new Color(1f, 0.87f, 0.54f, 1f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(bx + 12, y), new Vector2(100, 36));
+                boardUsers[i] = UiLabel(box, "User" + i, "", 25, new Color(0.93f, 0.97f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(bx + 162, y), new Vector2(280, 36), FontStyle.Normal);
+                boardScores[i] = UiLabel(box, "Score" + i, "", 27, new Color(1f, 0.95f, 0.80f, 1f), TextAnchor.MiddleRight, new Vector2(0.5f, 0.5f), new Vector2(1, 0.5f), new Vector2(bx + 570, y), new Vector2(190, 36));
+                boardDetails[i] = UiLabel(box, "Detail" + i, "", 20, new Color(0.70f, 0.84f, 1f, 0.92f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(bx + 614, y), new Vector2(450, 32), FontStyle.Normal);
+                boardRowAssigned[i] = false;
+            }
+            var refreshRt = UiRect(box, "RefreshBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-190, 16), new Vector2(340, 52));
+            var refresh = UiKit.Button(refreshRt, "刷 新 排 行 榜", 24, new Color(0.22f, 0.56f, 0.64f, 1f), Color.white); refresh.onClick.AddListener(delegate { if (!boardRefreshBusy) StartCoroutine(FetchBoard()); });
+            var closeRt = UiRect(box, "CloseBtn", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(190, 16), new Vector2(340, 52));
+            var close = UiKit.Button(closeRt, "返 回 星 轨", 24, new Color(0.34f, 0.32f, 0.52f, 1f), Color.white); close.onClick.AddListener(CloseLeaderboard);
+            boardOverlay.gameObject.SetActive(false);
+        }
+        bool boardRefreshBusy;
+
+        void OpenLeaderboard()
+        {
+            if (boardOverlay == null) return;
+            if (!gameOver && !paused && running && !boardHeldRun) { boardHeldRun = true; Time.timeScale = 0f; }
+            ZeroSim();
+            boardOverlay.gameObject.SetActive(true);
+            if (!boardRefreshBusy) StartCoroutine(FetchBoard());
+        }
+
+        void CloseLeaderboard()
+        {
+            if (boardOverlay == null) return;
+            boardOverlay.gameObject.SetActive(false);
+            if (boardHeldRun) { boardHeldRun = false; Time.timeScale = paused ? 0f : 1f; }
+            Sound.Play("ui");
+        }
+
+        IEnumerator FetchBoard()
+        {
+            boardRefreshBusy = true;
+            if (boardStatus != null) { boardStatus.text = "正在连接全服排行榜…（" + ShopApi.Endpoint + "）"; boardStatus.color = new Color(0.82f, 0.9f, 1f, 0.95f); }
+            for (var i = 0; i < 10; i++) { if (boardRanks != null) boardRanks[i].text = ""; boardUsers[i].text = ""; boardScores[i].text = ""; boardDetails[i].text = ""; boardRowAssigned[i] = false; }
+            if (boardMyRank != null) boardMyRank.text = "";
+            EndlessBoardTop top = null; string err = "";
+            yield return EndlessLeaderboard.FetchTop(string.IsNullOrEmpty(user) ? "" : user.Trim(), 10,
+                delegate(EndlessBoardTop r) { top = r; }, delegate(string e) { err = e; });
+            yield return null;
+            boardRefreshBusy = false;
+            if (top == null)
+            {
+                if (boardStatus != null) { boardStatus.text = string.IsNullOrEmpty(err) ? "全服榜连接失败：请先启动同端的 LumenTrailPayServer" : err; boardStatus.color = new Color(1f, 0.65f, 0.62f, 0.96f); }
+                yield break;
+            }
+            var entries = top.entries ?? new EndlessBoardEntry[0];
+            for (var i = 0; i < entries.Length && i < 10; i++)
+            {
+                var e = entries[i]; if (e == null) continue;
+                boardRanks[i].text = (e.rank > 0 ? "#" + e.rank : "#" + (i + 1));
+                boardUsers[i].text = ShortUser(e.user, 12);
+                boardScores[i].text = e.score.ToString("N0");
+                boardDetails[i].text = "距离 " + e.distance + "m · 光屑 " + e.dust + " · 光点 " + e.lightPoints;
+                var mine = !string.IsNullOrEmpty(user) && e.user == user.Trim();
+                boardUsers[i].color = mine ? new Color(1f, 0.88f, 0.48f, 1f) : new Color(0.93f, 0.97f, 1f, 1f);
+                boardScores[i].color = mine ? new Color(1f, 0.88f, 0.48f, 1f) : new Color(1f, 0.95f, 0.80f, 1f);
+                boardRowAssigned[i] = true;
+            }
+            if (boardStatus != null)
+            {
+                boardStatus.text = top.total <= 0 ? "全服榜还没有成绩，完成一局星轨疾行即可成为第一名！" : "全服共 " + top.total + " 位玩家上榜 · 仅显示前 10 名 · 服务端时间 " + (top.serverTime ?? "");
+                boardStatus.color = new Color(0.80f, 0.94f, 1f, 0.96f);
+            }
+            if (boardMyRank != null)
+            {
+                if (!string.IsNullOrEmpty(user) && top.myRank > 0) boardMyRank.text = "我的全服排名：第 " + top.myRank + " 名 / 共 " + top.total + " 人";
+                else if (!string.IsNullOrEmpty(user)) boardMyRank.text = "我的账号尚未上榜：跑一局并提交成绩后出现";
+                else boardMyRank.text = "未识别登录账号，无法提交或定位我的排名";
+            }
+        }
+
+        static string ShortUser(string s, int max)
+        {
+            if (string.IsNullOrEmpty(s)) return "—";
+            return s.Length <= max ? s : s.Substring(0, max - 1) + "…";
+        }
+    }
+}

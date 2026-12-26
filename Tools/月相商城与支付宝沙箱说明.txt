@@ -1,5 +1,11 @@
 《跃光小径 / LumenTrail》月相商城与支付宝沙箱说明
 
+【2026-12-26 最新 · 星轨疾行无尽跑酷 + 全服排行榜（同一 PayServer，不改支付/钱包/账本）】
+· 新增 POST /api/endless/submit {user,distance,dust,lightPoints,characterId}：服务端按 distance+dust×10+lightPoints×50 重算积分，每人只留最高分；写 pay_data.json.leaderboard，钱包字段/接口不变。
+· 新增 POST /api/endless/top {user,limit}：返回 total、按积分降序的前N entries（rank,user,score,distance,dust,lightPoints,characterId,runs,updatedAt）、myRank/mine；别名 /api/leaderboard/submit|top。
+· 游戏 EndlessRunner：自动跑、连续轨道、心=0才结束、撞障-1心+1.35秒无敌、光屑+10、光点+50；滑铲过悬闸/冲刺破橙色碎障；结算自动提交，右上与结算页可打开全服榜。同一 PayServer 客户端共享；默认本机端点，跨机用 LUMEN_PAY_URL 或 LumenTrail.ShopEndpoint 指向部署实例。
+· 独立测试实例（47821、独立数据）：三用户排序/低分不覆盖/钱包无串扰；真实 Endless PlayMode 23/23；详见《星轨疾行_无尽跑酷与全服榜_验收报告.txt》。
+
 【2026-12-26 最新 · 三位付费角色技能与专属Buff重做（不改价格/支付/账本；下文旧技能描述为历史）】
 · 琳奈「本色取样」→首次E「本色协奏」：跳黄/冲青/滑粉，三色齐备自动折光弹1点+【折光】后续受伤+1（6秒）；E立刻满色，期间每套三色多目标（最近至多3名）各1点+【折光】后续+2（8秒），先命中后标记。
 · 心月狐「万相分形」双形态→首次E「照心」：常态归心0.30秒归位追最近1敌1点并剪冲刺冷却0.28秒；E照心10秒重置冷却，狐影改0.40秒AOE 5.2格各2点，0.70秒后追踪同批各再2点（共4点）；只普通敌人，不增空中冲刺次数。

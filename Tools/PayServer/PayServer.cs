@@ -61,6 +61,19 @@ namespace LumenTrail.PayServer
         public string user = "";
     }
 
+    /// <summary>无尽星轨的全服榜单记录：同一 PayServer 实例的所有玩家共享，按服务端算分保留每人最佳。</summary>
+    public class LeaderboardEntry
+    {
+        public string user = "";
+        public int score;
+        public int distance;
+        public int dust;
+        public int lightPoints;
+        public string characterId = "";
+        public int runs;
+        public string updatedAt = "";
+    }
+
     public class PayDatabase
     {
         public int version = 1;
@@ -68,6 +81,7 @@ namespace LumenTrail.PayServer
         public List<OrderData> orders = new List<OrderData>();
         public List<BuyReceipt> handledBuys = new List<BuyReceipt>();
         public List<ConsumeReceipt> handledConsumes = new List<ConsumeReceipt>();
+        public List<LeaderboardEntry> leaderboard = new List<LeaderboardEntry>();
     }
 
     public class ProductDef
@@ -223,6 +237,7 @@ namespace LumenTrail.PayServer
             if (db.orders == null) db.orders = new List<OrderData>();
             if (db.handledBuys == null) db.handledBuys = new List<BuyReceipt>();
             if (db.handledConsumes == null) db.handledConsumes = new List<ConsumeReceipt>();
+            if (db.leaderboard == null) db.leaderboard = new List<LeaderboardEntry>();
         }
         static void SaveLocked()
         {
@@ -387,6 +402,8 @@ namespace LumenTrail.PayServer
             if (path == "/api/orders/create") return HandleCreateOrder(req);
             if (path == "/api/orders/query") return HandleQueryOrder(req);
             if (path == "/api/mock/pay") return HandleMockPay(req);
+            if (path == "/api/endless/top" || path == "/api/leaderboard/top") return HandleLeaderboardTop(req);
+            if (path == "/api/endless/submit" || path == "/api/leaderboard/submit") return HandleLeaderboardSubmit(req);
             return JsonReply(Error("未知接口: " + path, "not_found"), 404);
         }
 
@@ -396,6 +413,123 @@ namespace LumenTrail.PayServer
             if (u.Length < 2 || u.Length > 32) return "";
             if (u.IndexOf('|') >= 0 || u.IndexOf('\n') >= 0 || u.IndexOf('\r') >= 0) return "";
             return u;
+        }
+
+        // ---------------- 无尽星轨 · 全服排行榜（与钱包同库持久化） ----------------
+        static string SafeCharacterId(string raw)
+        {
+            var v = (raw ?? "").Trim();
+            if (v.Length > 24) v = v.Substring(0, 24);
+            var sb = new StringBuilder();
+            foreach (var ch in v) if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-') sb.Append(ch);
+            return sb.ToString();
+        }
+
+        static void SortLeaderboardLocked()
+        {
+            if (db.leaderboard == null) db.leaderboard = new List<LeaderboardEntry>();
+            db.leaderboard.Sort(delegate(LeaderboardEntry a, LeaderboardEntry b)
+            {
+                var c = b.score.CompareTo(a.score);
+                if (c != 0) return c;
+                c = b.distance.CompareTo(a.distance);
+                if (c != 0) return c;
+                c = b.dust.CompareTo(a.dust);
+                if (c != 0) return c;
+                c = b.lightPoints.CompareTo(a.lightPoints);
+                if (c != 0) return c;
+                c = string.CompareOrdinal(a.updatedAt ?? "", b.updatedAt ?? "");
+                if (c != 0) return c;
+                return string.CompareOrdinal(a.user ?? "", b.user ?? "");
+            });
+        }
+
+        static int LeaderboardRankLocked(string user)
+        {
+            for (var i = 0; i < db.leaderboard.Count; i++) if (db.leaderboard[i].user == user) return i + 1;
+            return 0;
+        }
+
+        static Dictionary<string, object> LeaderboardRow(LeaderboardEntry e, int rank)
+        {
+            var m = new Dictionary<string, object>();
+            m["rank"] = rank; m["user"] = e.user; m["score"] = e.score; m["distance"] = e.distance;
+            m["dust"] = e.dust; m["lightPoints"] = e.lightPoints; m["characterId"] = e.characterId ?? "";
+            m["runs"] = e.runs; m["updatedAt"] = e.updatedAt ?? "";
+            return m;
+        }
+
+        static HttpResponse HandleLeaderboardTop(Dictionary<string, object> req)
+        {
+            var limit = ToInt(req.ContainsKey("limit") ? req["limit"] : 50);
+            if (limit < 1) limit = 20;
+            if (limit > 100) limit = 100;
+            var me = SafeUser(Str(req, "user"));
+            var rows = new List<object>();
+            int total, myRank = 0; Dictionary<string, object> mine = null;
+            lock (Gate)
+            {
+                SortLeaderboardLocked();
+                total = db.leaderboard.Count;
+                var n = Math.Min(limit, total);
+                for (var i = 0; i < n; i++) rows.Add(LeaderboardRow(db.leaderboard[i], i + 1));
+                if (me.Length > 0)
+                {
+                    myRank = LeaderboardRankLocked(me);
+                    if (myRank > 0) mine = LeaderboardRow(db.leaderboard[myRank - 1], myRank);
+                }
+            }
+            var m = new Dictionary<string, object>();
+            m["ok"] = true; m["error"] = ""; m["code"] = ""; m["total"] = total;
+            m["entries"] = rows.ToArray(); m["myRank"] = myRank; m["mine"] = mine;
+            m["serverTime"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+            return JsonReply(m);
+        }
+
+        static HttpResponse HandleLeaderboardSubmit(Dictionary<string, object> req)
+        {
+            var user = SafeUser(Str(req, "user"));
+            if (user.Length == 0) return JsonReply(Error("用户名无效（2~32字符，且不含竖线/换行）", "invalid_user"), 400);
+            var distance = ToInt(req.ContainsKey("distance") ? req["distance"] : 0);
+            var dust = ToInt(req.ContainsKey("dust") ? req["dust"] : 0);
+            var lightPoints = ToInt(req.ContainsKey("lightPoints") ? req["lightPoints"] : 0);
+            if (distance < 0 || dust < 0 || lightPoints < 0) return JsonReply(Error("距离/收集数量不能为负", "invalid_score"), 400);
+            if (distance > 50000000) return JsonReply(Error("距离超出合理范围", "invalid_score"), 400);
+            if (dust > 1000000 || lightPoints > 1000000) return JsonReply(Error("收集数量超出合理范围", "invalid_score"), 400);
+            // 不信任客户端上传的 score：只认同由服务端按 距离+光屑×10+光点×50 算出的积分。
+            var canonical = (long)distance + (long)dust * 10L + (long)lightPoints * 50L;
+            if (canonical > int.MaxValue) return JsonReply(Error("积分超出范围", "invalid_score"), 400);
+            var cid = SafeCharacterId(Str(req, "characterId"));
+            var now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+            int rank, total; bool improved = false; LeaderboardEntry stored = null;
+            lock (Gate)
+            {
+                stored = null;
+                for (var i = 0; i < db.leaderboard.Count; i++) if (db.leaderboard[i].user == user) { stored = db.leaderboard[i]; break; }
+                if (stored == null)
+                {
+                    stored = new LeaderboardEntry(); stored.user = user; stored.runs = 0; db.leaderboard.Add(stored);
+                }
+                stored.runs++;
+                if (canonical > stored.score)
+                {
+                    stored.score = (int)canonical; stored.distance = distance; stored.dust = dust;
+                    stored.lightPoints = lightPoints; stored.characterId = cid; stored.updatedAt = now;
+                    improved = true;
+                }
+                else if (string.IsNullOrEmpty(stored.updatedAt))
+                {
+                    stored.updatedAt = now;
+                }
+                SortLeaderboardLocked();
+                rank = LeaderboardRankLocked(user); total = db.leaderboard.Count;
+                SaveLocked();
+            }
+            Console.WriteLine("[ENDLESS] " + user + " score=" + canonical + " (d=" + distance + ",dust=" + dust + ",light=" + lightPoints + ") improved=" + improved + " rank=" + rank + "/" + total);
+            var m = new Dictionary<string, object>();
+            m["ok"] = true; m["error"] = ""; m["code"] = ""; m["improved"] = improved; m["rank"] = rank; m["total"] = total;
+            m["score"] = stored.score; m["entry"] = LeaderboardRow(stored, rank); m["serverTime"] = now;
+            return JsonReply(m);
         }
 
         static HttpResponse HandleWallet(Dictionary<string, object> req)

@@ -698,6 +698,14 @@ namespace LumenTrail
             });
 
             UiHoverFx.Attach(btnRt.gameObject);
+
+            // ---- 无尽跑酷入口：自动奔跑、生命归零才结束、光屑/光点计分、全服榜（同一 PayServer 的所有玩家）
+            var endlessRt = UiKit.Rect(contentRoot, "EndlessBtn");
+            UiKit.Place(endlessRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(540f, 46f));
+            Spawn(endlessRt);
+            var eb = UiKit.Button(endlessRt, "∞  星轨疾行 · 无尽跑酷", 23, new Color(0.17f, 0.44f, 0.56f, 1f), new Color(0.94f, 1f, 1f, 1f));
+            eb.onClick.AddListener(LaunchEndless);
+            UiHoverFx.Attach(endlessRt.gameObject);
         }
 
         /// <summary>信息条上的一个小标签（自动布局驱动尺寸）。</summary>
@@ -2198,6 +2206,16 @@ namespace LumenTrail
         public static void Launch(int idx)
         {
             LoadLevel(idx, false);
+        }
+
+        /// <summary>进入独立无尽跑酷场景：单人；不触碰真实账本/云存档，结算只上传星轨榜成绩。</summary>
+        public static void LaunchEndless()
+        {
+            GameManager.TwoPlayerMode = false;
+            var net = LanNetwork.Instance;
+            if (net != null) net.Shutdown();
+            if (Application.CanStreamedLevelBeLoaded(EndlessRunner.SceneName)) SceneFlow.Load(EndlessRunner.SceneName);
+            else Debug.LogWarning("[MainMenu] 无尽模式场景不在 Build Settings: " + EndlessRunner.SceneName);
         }
 
         /// <summary>联机房主 / 收到房主开局通知时进入双人模式（与单人 Launch 严格区分）。</summary>

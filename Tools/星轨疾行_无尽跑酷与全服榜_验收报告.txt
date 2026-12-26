@@ -1,0 +1,56 @@
+《跃光小径》星轨疾行 · 无尽跑酷与全服排行榜 验收报告
+2026-12-26（Asia/Shanghai）
+
+一、模式定位
+· 主菜单「关卡选择」页底部新增入口：∞ 星轨疾行 · 无尽跑酷。独立场景 LumenTrail_Endless（Build Settings 第7个场景，主菜单仍第一）。
+· 地铁跑酷式自动横版跑酷：角色自动向右奔跑，不需要方向键；轨道由程序无限向前拼接，没有终点；越跑越快（奔跑上限随距离从1.0倍温和升到约2.18倍），障碍穿插在连续星轨上。
+· 角色：读取当前已拥有角色（付费4心 / 其他3心，即 3 + Character.bonusHearts）；角色精灵/跑跳主动画沿用现有资源。关卡内“大招/剧情特性”不参与跑酷，只以角色基础跑跳能力与外观出场。
+
+二、生命规则（用户明确：直到生命归零才结束）
+· 初始满心。撞到未躲开的星障只扣1心，随后给1.35秒短暂无敌并闪烁；扣心后仍有余心就继续自动奔跑，绝不因一次碰撞直接结束。心=0 才进入结算。生命显示为「生命 N / max」+心形图标。
+· 无“掉坑即死”：无尽模式轨道连续，无坠落缺口；退出/失败只来自星障扣完生命。
+· 三类星障：
+  1) 荆棘星障（Low，红/橙尖刺）：跳跃越过，或连跳更高；也可用多段跳避开。未躲开撞到扣1心并碎掉。
+  2) 悬锁星闸（High，紫粉垂落激光）：站立/普通跳跃会撞；滑铲（C）或下蹲（S/↓）能从下方通过，不扣心。成功滑过的高闸不被破坏。
+  3) 橙色碎障（Breakable，青纹橙箱）：冲刺（Shift/L）撞上可直接撞碎，不扣心，破障计数+1；不冲刺硬撞才扣1心。跳跃越过高箱也可行。
+· 每颗心独立：测试从4心逐次碰撞到3、2、1、0，前三次都保持运行，只有第4次归零才结算。
+· 按 Esc 暂停（可继续/重新开始/返回主菜单/查看全服榜）；结算后可「再来一次」/「返回主菜单」/「查看全服排行榜」。
+
+三、收集物与积分
+· 光屑（Dust，青白小光团，青色调拾取物）：每枚积分 +10；HUD「光屑 ×N」。
+· 光点（LightPoint，金色带菱环的大光点）：每枚积分 +50；HUD「光点 ×N」。
+· 积分 = 向下取整的奔跑距离(m) + 光屑数量×10 + 光点数量×50；HUD左上实时显示6位积分、距离、光屑/光点数量、生命；右上历史最佳、实时速度、全服榜状态。
+· 轨道按段程序生成：纯收集段（一排光屑+跳起光点）、荆棘段（弧形光屑+空中光点）、悬闸段（低位光屑+贴地光点）、碎障段（冲刺线上光屑+光点）；首段安全收集，之后障碍权重混合、同种不会无限重复。
+· 个人历史最高分/最远距离保存到当前账号（Endless.BestScore / Endless.BestDistance）；结算显示本局距离、两类收集数量与各自加分、承受星障次数、破障次数、历史最高、是否新纪录。
+
+四、全服排行榜（真实服务端，不是本地假榜）
+· 服务端：扩展现有 LumenTrailPayServer（与月相账本同进程、同 pay_data.json 持久化，新增 leaderboard 数组）：
+  POST /api/endless/submit {user, distance, dust, lightPoints, characterId}
+    服务端校验范围并按公式自己重算 score = distance + dust×10 + lightPoints×50（不信任客户端传的 score）；每个用户名只保留最高分，较低成绩不覆盖；runs 累加；同步原子写盘/备份。
+  POST /api/endless/top {user, limit} → {ok,total,entries:[{rank,user,score,distance,dust,lightPoints,characterId,runs,updatedAt}],myRank,mine,serverTime}，按积分降序→距离→光屑→光点→达成时间排序。
+  别名 /api/leaderboard/submit、/api/leaderboard/top 同样可用；旧钱包/订单接口不变。
+· 客户端：EndlessLeaderboard.cs 走 ShopApi.Endpoint（默认 http://127.0.0.1:47810；环境变量 LUMEN_PAY_URL 或全局键 LumenTrail.ShopEndpoint 可指向同一台 PayServer 的局域网/公网地址）。
+  每局归零结算自动上传成绩；返回并显示「全服排行榜：第 N / 总人数 名」「已刷新你的全服最佳/保留历史最高」；若服务不可用则明确显示“全服榜暂不可用”，不会伪造排行榜。
+· 排行榜UI：游戏右上「全服排行榜」按钮随时打开（开场倒计时也可点）；结算页也有「查看全服排行榜」；面板展示名称/积分/距离/光屑/光点，服务器时间与总上榜人数、前10名、本人所在行高亮，底部「我的全服排名：第 N 名 / 共 M 人」，带刷新与返回按钮。
+· 全服范围诚实说明：榜是真实服务端共享——凡是连接到同一个 LumenTrailPayServer 的所有客户端都读写同一份榜。出厂默认 PayServer 只监听127.0.0.1，因此默认只服务本机；要跨电脑/公网“全服”，需在服务器部署 PayServer（bind 改为 0.0.0.0/安全反代）并让所有客户端将端点指向它。本交付未占用/改动任何真实生产 PayServer 实例，也未部署公网服务器。
+· 安全边界：PayServer 只做服务端积分公式、范围/唯一昵称最佳成绩与持久化；当前身份采用登录用户名，未新增服务端会话令牌/反作弊签名，不是电竞级防刷榜。与既有钱包接口同为信任客户端的局域网/课堂服务级别。
+
+五、真实实测
+A. 独立 PayServer 实例端到端（端口47821、独立 test_pay_data.json，不触 live 账本；csc 重新编译新版）：
+  · 三用户提交：霜绯(d=1500,dust=20,light=5)→1950；阿跃(d=1200,dust=34,light=7)→1890；清宵(d=900,dust=10,light=10)→1500。
+  · 阿跃再交更低成绩(d=800,dust=10,light=1→950)：improved=False、保留1890、runs=2；榜单排序 霜绯1950 #1 / 阿跃1890 #2 / 清宵1500 #3；与钱包无串扰；重启读盘数据一致。
+B. 真实 LumenTrail_Endless 场景 PlayMode 探针（隔离本地存档；实际键位状态/物理/碰撞/网络，真实 PayServer 测试实例47821）：23/23通过，失败0。原始逐条见 Tools/星轨疾行_无尽跑酷_真实PlayMode实测.txt。
+  · 启动读取当前角色（琳奈）4心、自动右跑（无需方向键）、距离计分、程序化轨道/星障/收集物生成；
+  · 光屑拾取+1且积分≥+10；光点拾取+1且积分≥+50；两者不扣心；
+  · 滑铲过悬锁星闸不扣心且高闸不被破坏；冲刺撞橙色碎障破碎不扣心且破障+1；
+  · 4心依次 4→3→2→1→0，前三次仍继续奔跑，仅归零结算；历史最高写账号；
+  · 结算自动提交真实PayServer并显示全服排名；打开全服榜成功解析并显示服务器返回昵称/积分/明细与“我的全服排名”。
+  · 截图：111/星轨疾行_实机.png、星轨疾行_结算与全服排名.png、星轨疾行_全服排行榜.png。
+C. 最终构建：BuildPlayer.Run 成功、错误0；新版 PayServer exe 已随包；成品冒烟10秒存活响应、Player.log无异常；ZIP/RAR逐文件哈希一致、总源包清单一致；探针源码/临时场景驱动不入构建/最终Git树。数值哈希见111/最终包哈希.txt。
+
+六、源码位置
+· Assets/LumenTrail/Scripts/EndlessRunner.cs（场景控制器：世界生成/角色/生命/收集/积分/UI/提交）
+· Assets/LumenTrail/Scripts/EndlessLeaderboard.cs（HTTP 客户端） · Tools/PayServer/PayServer.cs（/api/endless/* 服务端）
+· Assets/LumenTrail/Scripts/HeroController.cs（仅新增 IsDashing、RunSpeedScale/SetRunSpeedScale 无尽专用提速；旧机制不变）
+· Assets/LumenTrail/Scripts/MainMenu.cs（无尽入口） · Assets/LumenTrail/Editor/EndlessSceneBuilder.cs（可重建场景） · Assets/Scenes/LumenTrail_Endless.unity
+· 未改既有5关、月相价格/SKU、四角色技能与数值、支付/钱包接口、复活卡、云存档。

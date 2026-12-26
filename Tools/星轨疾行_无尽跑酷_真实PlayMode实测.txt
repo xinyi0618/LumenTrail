@@ -1,0 +1,40 @@
+﻿星轨疾行 · 无尽跑酷 真实PlayMode实测原始报告
+2026-12-26  Asia/Shanghai
+真实 LumenTrail_Endless 场景、隔离本地存档、真实 PayServer 测试实例（端口47821、独立测试数据，不触 live 账本）。
+
+
+=== 启动 / 角色 / 自动奔跑
+  OK    无尽模式读取当前角色（琳奈）并给4心，HUD/生命初始化 [char=xingrong hearts=4/4]
+  OK    自动向右奔跑（无需按方向键） [dx=3.84 vx=10.49]
+  OK    奔跑距离计入积分 [score=8 dist=8.3]
+  OK    程序化轨道/星障/收集物已在前方生成 [chunks=4 obstacles=2 pickups=26]
+
+=== 捡光屑 / 光点计分
+  OK    两类收集物都已生成：光屑与光点 [dust=True light=True]
+  OK    捡到光屑：光屑+1，积分至少+10（还含少量距离分） [dust 0→1 score+19]
+  OK    捡到光点：光点+1，积分至少+50 [light 0→1 score+54]
+  OK    收集过程不扣心、不结束 [hearts=4 hits=0]
+
+=== 障碍规则 / 冲刺破障 / 滑铲过悬闸
+  OK    已生成高悬激光闸（需滑铲/下蹲） [high=True]
+  OK    滑铲从高悬激光闸下通过：不扣心、不触发受击 [dx=2.87 hearts=4 hits=0]
+  OK    成功滑过的高闸不被破坏 [gone=False]
+  OK    已生成橙色可冲破裂障 [breakable=True]
+  OK    冲刺撞上碎障：直接撞碎、不扣心；破障计数+1 [broken 0→1 hearts=4]
+
+=== 扣心直到生命归零才结束
+  OK    撞到未躲开的星障：生命只扣1心 [hearts 4→3 / max 4 gameOver=False]
+  OK    撞到未躲开的星障：生命只扣1心 [hearts 3→2 / max 4 gameOver=False]
+  OK    撞到未躲开的星障：生命只扣1心 [hearts 2→1 / max 4 gameOver=False]
+  OK    撞到未躲开的星障：生命只扣1心 [hearts 1→0 / max 4 gameOver=True]
+  OK    受到伤害后只要还有心就继续奔跑，不是一碰就死 [首撞后仍继续游戏]
+  OK    只有生命归零才结束：最终 gameOver=true，心=0 [hearts=0 hits=4 gameOver=True]
+  OK    结算后历史最高分写入当前账号存档 [score=676 best=676]
+
+=== 全服排行榜（真实 PayServer HTTP）
+  OK    本局成绩提交至全服榜，返回服务器排名 [rank=1 / 1]
+  OK    打开全服排行榜：显示服务器返回的排名、昵称、积分与明细，并定位本人记录 [status=全服共 1 位玩家上榜 · 仅显示前 10 名 · 服务端时间 2026-12-26T04:35:22Z foundMe=True row0=星轨测试员/676]
+  OK    榜单底部显示我的全服名次 [我的全服排名：第 1 名 / 共 1 人]
+
+=== 结论：检查 23 项，通过 23，失败 0 ===
+备注：真实 LumenTrail_Endless 场景 PlayMode；隔离本地存档；真实 PayServer 测试实例（非 live 账本）接收提交与返回榜单。

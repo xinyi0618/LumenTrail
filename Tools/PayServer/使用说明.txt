@@ -79,3 +79,9 @@ char_shuangfei ☾188 → 霜绯·雪巫剑姬（原创银发太刀巫女；永�
   若多台设备同时改同账号钱包，请让它们统一指向同一台 PayServer；当前教学版没有做跨机钱包多副本仲裁。
 · 真实收费上线还需：OAuth/登录鉴权绑定、防重放 nonce、HTTPS、数据库事务与对账、退款接口、
   风控、未成年人保护/防沉迷与法务合规；本包没有声称达到生产支付安全等级。
+
+
+【2026-12-26 新增：无尽星轨全服排行榜接口（同一服务进程/账本文件）】
+POST /api/endless/submit {user,distance,dust,lightPoints,characterId} → 服务端重算 score=distance+dust*10+lightPoints*50，按 user 仅保留最高分，写 pay_data.json 的 leaderboard，返回 rank/total/improved/entry。
+POST /api/endless/top {user,limit} → total/entries(rank,user,score,distance,dust,lightPoints,characterId,runs,updatedAt)/myRank/mine/serverTime；limit 默认50，最大100。
+（别名 /api/leaderboard/submit 与 /api/leaderboard/top）。旧 /api/wallet、/api/shop/buy、/api/revive/consume、订单/支付宝沙箱接口与数据字段保持兼容。

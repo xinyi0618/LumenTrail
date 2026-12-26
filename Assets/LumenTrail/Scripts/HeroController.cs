@@ -66,6 +66,8 @@ namespace LumenTrail
         public int PlayerIndex { get; set; }
         public int JumpCount { get { return jumpCount; } }
         public bool InfiniteJumpMode { get; set; }
+        /// <summary>无尽跑酷的随距离提速倍率。普通关卡保持 1，不改变任何既有数值。</summary>
+        public float RunSpeedScale { get; private set; } = 1f;
 
         // ---- 临时跳跃加成（跳跃鞋）
         int bonusJumps;
@@ -175,6 +177,8 @@ namespace LumenTrail
         }
         /// <summary>滑行中；裂隙滑索弹射出的滑铲允许短暂离地贴着滑索飞过，也算滑铲姿态。</summary>
         public bool IsSliding { get { return slideActive > 0f && (IsGrounded || Time.time < slideBoostSpeedUntil); } }
+        /// <summary>无尽模式等外部玩法查询：是否正处在冲刺位移段。</summary>
+        public bool IsDashing { get { return dashActive > 0f; } }
         public bool IsSigning { get { return signatureTimer > 0f && IsGrounded; } }
         public bool IsLanding { get { return landingTimer > 0f && IsGrounded; } }
         public float SlideCooldown01 { get { return slideCooldown <= 0f ? 0f : Mathf.Clamp01(slideCooldown / SlideCooldown); } }
@@ -337,7 +341,7 @@ namespace LumenTrail
             }
 
             var t = GameTuning.Current;
-            maxSpeed = (t != null ? t.maxSpeed : 9f) * Character.speedMultiplier;
+            maxSpeed = (t != null ? t.maxSpeed : 9f) * Character.speedMultiplier * RunSpeedScale;
             jumpVelocity = (t != null ? t.jumpVelocity : 17f) * Character.jumpMultiplier;
             doubleJumpVelocity = (t != null ? t.doubleJumpVelocity : 15.5f) * Character.jumpMultiplier;
             tripleJumpVelocity = (t != null ? t.tripleJumpVelocity : 14f) * Character.jumpMultiplier;
@@ -372,6 +376,15 @@ namespace LumenTrail
 
             ApplyAnimator(Character);
             RefreshSprite();
+        }
+
+        /// <summary>只由无尽跑酷调用：随距离温和提速，不改基础角色数值。</summary>
+        public void SetRunSpeedScale(float scale)
+        {
+            RunSpeedScale = Mathf.Clamp(scale, 0.25f, 4f);
+            if (Character == null) return;
+            var t = GameTuning.Current;
+            maxSpeed = (t != null ? t.maxSpeed : 9f) * Character.speedMultiplier * RunSpeedScale;
         }
 
         public string SpriteKey(string pose, int frame)
