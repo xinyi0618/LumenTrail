@@ -241,3 +241,11 @@ C. 最终构建：BuildPlayer.Run 成功、错误0；新版 PayServer exe 已随
 【5】未改动
 · 四人的招牌 Buff 名称/时长/效果、战斗判定、数值、其余动作帧、资源名（hero_{id}_signature_0..3，96×120×4帧）均不变；只替换这16张 PNG 的内容、生成代码与局内特效形状。角色详情框里的招牌动作说明已同步为新编排。
 · 临时探针（PaidFxProbe / PaidFxProbeLauncher / PaidActionExport）在最终构建前已删除，不进 Git、构建与交付包。
+
+
+十六、2026-12-26 追加（回合246）：解压提示“PayServer 文件夹正在使用”的原因与根治
+· 现象：用户在资源管理器解压覆盖时弹出“操作无法完成，因为其中的文件夹或文件已在另一程序中打开：PayServer”。实测 `D:\作业\gameI\LumenTrail_v1.0.1_Windows\PayServer\LumenTrailPayServer.exe` 进程 PID 173900 仍在运行并监听 127.0.0.1:47810；此时 LumenTrail.exe 已经关闭。
+· 原因：这是上一轮“游戏按需自动拉起随包 PayServer”的副作用。旧版 LocalPayServerHost 用 Process.Start 启动服务后故意让它常驻（方便关游戏后商城/榜单复用）；但游戏正常关闭时没有让它退出，后台孤儿进程锁住 PayServer 目录，Windows 因此拒绝覆盖/删除其中正在运行的 exe。不是压缩包损坏、不是权限问题、也不是游戏本体未关。
+· 临时解决（已当场执行）：结束 LumenTrailPayServer.exe 后台进程后回到该对话框点“重试”，或先取消再重新解压到新的空文件夹；误点“跳过”会导致 PayServer 目录保持旧文件。
+· 根治（本轮代码+重编译随包服务）：PayServer.cs 新增 `--exit-with-pid <pid>` 参数；游戏 LocalPayServerHost 自动拉起时传入当前游戏进程号。PayServer 启动监听后开后台守护线程 WaitForExit(parentPid)，游戏正常关闭或崩溃退出时自动 Environment.Exit(0)，不再残留占用文件夹；手动双击/bat 启动（没有该参数）时行为不变。重编译 LumenTrailPayServer.exe 为 47616 bytes。实测：父进程存活时 /health=200 {"ok":true,...mode":"mock"}；父进程退出约1.2秒内服务进程自动退出（HasExited=True，ExitCode=0）。
+· 结论：以后直接关闭游戏再解压/覆盖就不会出现此提示；若游戏仍在运行或被强制杀死得太快，仍按上面方法在任务管理器结束 LumenTrailPayServer.exe 或 `taskkill /F /IM LumenTrailPayServer.exe` 后重试。游戏本体 exe/数据未因该问题改动，仅更新了随包 PayServer 与自动拉起参数。

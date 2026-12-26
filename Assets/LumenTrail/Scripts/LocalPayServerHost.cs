@@ -38,7 +38,9 @@ namespace LumenTrail
                 {
                     FileName = exe,
                     WorkingDirectory = dir,
-                    Arguments = "--port " + port,
+                    // --exit-with-pid：让随包 PayServer 把生命周期绑定到本游戏进程。游戏关闭/崩溃后它自动退出，
+                    // 不再残留后台进程锁住解压目录里的 PayServer 文件夹（否则覆盖安装/重新解压会提示“文件夹正在使用”）。
+                    Arguments = "--port " + port + " --exit-with-pid " + System.Diagnostics.Process.GetCurrentProcess().Id,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden

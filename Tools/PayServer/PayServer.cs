@@ -9,6 +9,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -119,6 +120,8 @@ namespace LumenTrail.PayServer
             new ProductDef { id="recharge_68", amountFen=6800, basePoints=680, bonusPoints=80, title="跃光小径 · 68元月相宝匣" }
         };
 
+        static int exitWithPid = -1;
+
         public static int Main(string[] args)
         {
             try { Console.OutputEncoding = Encoding.UTF8; } catch { }
@@ -152,6 +155,19 @@ namespace LumenTrail.PayServer
 
                 var listener = new TcpListener(ParseBind(cfg.bind), cfg.port);
                 listener.Start();
+                // 游戏通过 LocalPayServerHost 自动拉起本服务时，会传入 --exit-with-pid <游戏进程号>。
+                // 游戏正常关闭或崩溃后，本进程也随之退出，不再继续占用 PayServer 文件夹导致覆盖/重新解压失败。
+                if (exitWithPid > 0)
+                {
+                    var watcher = new Thread(delegate()
+                    {
+                        try { System.Diagnostics.Process.GetProcessById(exitWithPid).WaitForExit(); } catch { }
+                        try { Environment.Exit(0); } catch { }
+                    });
+                    watcher.IsBackground = true;
+                    watcher.Start();
+                    Console.WriteLine("本服务由游戏自动拉起（游戏 PID " + exitWithPid + "），游戏关闭后自动退出。");
+                }
                 while (true)
                 {
                     var client = listener.AcceptTcpClient();
@@ -215,6 +231,7 @@ namespace LumenTrail.PayServer
                 else if (args[i] == "--data" && i + 1 < args.Length) cfg.dataFile = args[++i];
                 else if (args[i] == "--bind" && i + 1 < args.Length) cfg.bind = args[++i];
                 else if (args[i] == "--public" && i + 1 < args.Length) cfg.publicBaseUrl = args[++i];
+                else if (args[i] == "--exit-with-pid" && i + 1 < args.Length) int.TryParse(args[++i], out exitWithPid);
             }
             if (cfg.mode != "mock" && cfg.mode != "alipay_sandbox") { Console.WriteLine("mode 只能是 mock 或 alipay_sandbox"); return false; }
             if (cfg.port <= 0 || cfg.port > 65535) cfg.port = 47810;
