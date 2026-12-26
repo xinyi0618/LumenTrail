@@ -1,0 +1,29 @@
+《跃光小径》支付宝沙箱收银台自动打开浏览器 · 最终 IL2CPP 成品实测
+================================================================================
+
+一、问题根因
+下午的浏览器方案在 Mono 编辑器/Mono 旧包可用，但本月最终客户端切换为 IL2CPP 后，ExternalBrowser 仍走 System.Diagnostics.Process.Start(UseShellExecute=false) 启动 Edge。IL2CPP 下该 API 会报 Native error=Success，OpenPaymentUrl 进 catch 返回 false，ShopPanel 因而显示“自动打开浏览器失败，链接已复制到剪贴板，请粘贴”。所以并不是链接没生成，而是浏览器启动器又踩中同一个 IL2CPP 回归。
+
+二、本次修复
+ExternalBrowser.OpenPaymentUrl 现在优先调用已验证可用的 kernel32!CreateProcessW 原生启动器，直接把独立 profile 的 --new-window + 收银台 URL 交给 msedge.exe；托管 Process.Start 仅作为编辑器/非 Windows 回退，最后才 Application.OpenURL。独立 profile 仍是 %LOCALAPPDATA%Low\DefaultCompany\跃光小径\PayBrowserProfile（不碰用户正常 Edge 会话）。
+
+三、真沙箱实测（不是拼一个假网页）
+使用原始已配置好的支付宝沙箱 PayServer 的隔离副本（端口47819，防改到共用账本；模式 alipay_sandbox、密钥齐全）创建一笔未支付的真实沙箱订单：
+订单：LT26122615341915966478，mode=alipay_sandbox，status=pending，payUrl长度=956，网关主机=openapi-sandbox.dl.alipaydev.com，HTTPS=True，包含支付宝RSA2签名参数=True，包含app_id=True。
+
+四、最终游戏 exe 自动打开结果
+启动最终 LumenTrail.exe（IL2CPP+HybridCLR）并让它拿到上面的真实 payUrl，游戏内部调用 ShopPanel 使用的同一个 ExternalBrowser.OpenPaymentUrl。Player.log 原文：
+[ExternalBrowser] selftest ok=True method=native-edge:C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe pid=97136 urlLength=956
+Edge主进程 PID=97136，父进程PID=119984，命令行（截前300字符）："C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --user-data-dir="C:/Users/ASUS/AppData/LocalLow/DefaultCompany/跃光小径\PayBrowserProfile" --no-first-run --no-default-browser-check --disable-features=msEdgeFirstRunExperience --new-window "https://openapi-sandbox.dl.alipaydev.com/gateway.d
+Edge 窗口标题（实测）：支付宝 - 网上支付 安全快速！ - 个人 - Microsoft​ Edge
+验证：成功返回 native-edge:… ok=True；独立 profile Edge 进程被创建；窗口标题为「支付宝 - 网上支付 安全快速！」——真实支付宝沙箱收银台已自动打开，无需复制粘贴。
+
+五、文件哈希
+LumenTrail.exe SHA-256 5b7d85f7d69a1be92841e7a6b630827c079f3bf6c3cfd06e75149cb09e043d7a
+GameAssembly.dll SHA-256 8b1605fc72acdc608c8bd410ad0530014d61443ed061ae598d8509862e64f7f8
+
+六、使用提醒
+1. 请用本次重新交付的 Windows ZIP/RAR 运行；旧包/旧解压目录仍是 IL2CPP 回归版本，仍会失败。
+2. 真实沙箱模式请先运行原始 D:\UnityProjects\PayServer_SandboxLive\LumenTrailPayServer.exe（或使用你私人配置好的沙箱副本），再启动新游戏；包内默认 mock 不产生真实支付宝收银台。
+3. 点击充值创建订单后，会自动弹出独立 profile 的 Edge 到支付宝沙箱收银台。若系统策略/安全软件禁止子进程仍失败，才会回退剪贴板提示；此时手动粘贴兜底仍保留。
+4. 测试订单仅为 pending，未执行任何支付，也没有改共用 live_sandbox_pay_data.json；测试用的是隔离副本，原目录没动。

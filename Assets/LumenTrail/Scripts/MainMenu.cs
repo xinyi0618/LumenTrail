@@ -55,6 +55,14 @@ namespace LumenTrail
             // IL2CPP 后端：主菜单就预热随包 PayServer（全服榜/月相账本共用），避免首次打开排行榜时冷启动超时误报“未启动”。
             // EnsureRunning 仅对回环端点生效，并用 --exit-with-pid 随游戏退出；外部自定义端点完全不动。
             StartCoroutine(LocalPayServerHost.EnsureRunning());
+            // 仅在显式设置诊断环境变量时执行：用最终 IL2CPP exe 实测真实收银台 URL 是否能被原生启动器送到 Edge。
+            string browserSelfTestUrl = Environment.GetEnvironmentVariable("LT_EXTERNAL_BROWSER_SELFTEST_URL");
+            if (!string.IsNullOrEmpty(browserSelfTestUrl))
+            {
+                string browserMethod;
+                bool browserOk = ExternalBrowser.OpenPaymentUrl(browserSelfTestUrl, out browserMethod);
+                Debug.Log("[ExternalBrowser] selftest ok=" + browserOk + " method=" + browserMethod + " urlLength=" + browserSelfTestUrl.Length);
+            }
             // 每个主题包带自己的完整 UI 调色板 + 主页背景/副标题/局内氛围；未装热更时恢复原版 UiKit 配色。
             HotUpdateTheme.ApplyMenuPalette();
             BuildAll();

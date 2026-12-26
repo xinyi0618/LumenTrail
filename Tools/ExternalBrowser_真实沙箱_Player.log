@@ -1,0 +1,46 @@
+Input System module state changed to: Initialized.
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+[Subsystems] Discovering subsystems at path D:/UnityProjects/LumenTrail_Coop_Build/LumenTrail_Data/UnitySubsystems
+GfxDevice: creating device client; threaded=1; jobified=1
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: NVIDIA GeForce RTX 4060 Laptop GPU (ID=0x28e0)
+    Vendor:   NVIDIA
+    VRAM:     7957 MB
+    Driver:   32.0.15.6607
+<RI> Initializing input.
+<RI> Input initialized.
+<RI> Initialized touch support.
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+UnloadTime: 0.601300 ms
+[Screen] 应用全屏 2560x1440（窗口分辨率记忆 2560x1440）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.ScreenSettings:Apply(Boolean, Int32)
+
+[HotCode] AOT 内置规则：RequiredDust(0,12)=12（无热更代码包）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.HotCodeRuntime:Initialize()
+LumenTrail.MainMenu:Start()
+
+[ExternalBrowser] selftest ok=True method=native-edge:C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe pid=97136 urlLength=956
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.MainMenu:Start()
+
+[CloudAccount] 已恢复云会话：xinyi · rev 188
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.CloudAccount:RestoreSessionOnStartup()
+LumenTrail.MainMenu:Start()
+
+Curl error 28: Connection timed out after 1001 milliseconds
+Curl error 7: Failed to connect to 127.0.0.1 port 47899 after 2037 ms: Could not connect to server
+[HotUpdate] check 未连接更新服务（更新服务未连接（Cannot connect to destination host））；离线仍按 1.0.1 正常运行。
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.<CheckRoutine>d__41:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+

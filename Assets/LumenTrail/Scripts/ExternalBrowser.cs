@@ -18,9 +18,7 @@ namespace LumenTrail
         {
             method = "";
             if (string.IsNullOrEmpty(url)) return false;
-            try
-            {
-                // 受控的独立配置目录：放 Unity 自己带 Low 完整性标签的 persistentDataPath 下。
+            // 受控的独立配置目录：放 Unity 自己带 Low 完整性标签的 persistentDataPath 下。
                 // Unity 发行的 Windows 播放器进程运行在 Low 完整性级别，不能在我们这里往普通 Local 目录建文件夹；
                 // persistentDataPath 由播放器创建并带 Low 标签，进程可写，启动的 Edge 子进程也能读写同一配置。
                 // 同一 profile 会记住沙箱登录，之后充值无需反复登录；不会与“以提升权限运行的 Edge”抢单实例。
@@ -29,19 +27,38 @@ namespace LumenTrail
                 if (!string.IsNullOrEmpty(edge))
                 {
                     Directory.CreateDirectory(profile);
-                    var psi = new ProcessStartInfo
+                    string edgeArgs = "--user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check --disable-features=msEdgeFirstRunExperience --new-window \"" + url + "\"";
+                    // IL2CPP 后端下 System.Diagnostics.Process.Start 的 Win32 包装会失败（Native error=Success）；
+                    // 直接走 kernel32!CreateProcessW，和已验证可用的随包 PayServer 启动方式一致。
+                    int edgePid;
+                    if (HotUpdateRuntime.StartDetachedProcessNative(edge, edgeArgs, Path.GetDirectoryName(edge) ?? "", out edgePid))
                     {
-                        FileName = edge,
-                        Arguments = "--user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check --disable-features=msEdgeFirstRunExperience --new-window \"" + url + "\"",
-                        WorkingDirectory = Path.GetDirectoryName(edge) ?? "",
-                        UseShellExecute = false,
-                        CreateNoWindow = false
-                    };
-                    Process.Start(psi);
-                    method = "direct-edge:" + edge;
-                    return true;
+                        method = "native-edge:" + edge + " pid=" + edgePid;
+                        return true;
+                    }
+                    // 非 Windows / 原生调用失败时的托管回退（编辑器 Mono 下可用）。
+                    try
+                    {
+                        var psi = new ProcessStartInfo
+                        {
+                            FileName = edge,
+                            Arguments = edgeArgs,
+                            WorkingDirectory = Path.GetDirectoryName(edge) ?? "",
+                            UseShellExecute = false,
+                            CreateNoWindow = false
+                        };
+                        Process.Start(psi);
+                        method = "direct-edge:" + edge;
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        UnityEngine.Debug.LogWarning("[ExternalBrowser] native/direct Edge 均失败，尝试系统关联：" + ex.Message);
+                    }
                 }
-                // 没有 Edge 的机器退回系统关联；不影响其他浏览器正常用户。
+            // 没有 Edge 或原生/托管调用都失败：退回系统 URL 关联。
+            try
+            {
                 Application.OpenURL(url);
                 method = "Application.OpenURL";
                 return true;

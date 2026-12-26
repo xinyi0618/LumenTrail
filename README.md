@@ -55,12 +55,15 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 > * “全服”范围：同一个 PayServer 实例的所有客户端共享榜单；出厂配置只绑本机127.0.0.1，跨电脑/公网需把 PayServer 部署到共享地址并让客户端用 `LUMEN_PAY_URL`/全局键 `LumenTrail.ShopEndpoint` 指向它（不携带任何真实生产密钥）。当前按用户名记榜，信任客户端上传的距离/收集数量，非电竞反作弊。
 > * 新代码：`EndlessRunner.cs`、`EndlessLeaderboard.cs`、PayServer 两接口、MainMenu 入口、EndlessSceneBuilder（场景）；HeroController仅加无尽速度缩放/IsDashing，既有玩法不变。真实 Endless PlayMode 23/23、独立 PayServer 三用户实测与最终构建/包校验见 `Tools/星轨疾行_无尽跑酷与全服榜_验收报告.txt`、`Tools/星轨疾行_无尽跑酷_真实PlayMode实测.txt` 与111截图/哈希。
 
-> **2026-12-26 回合259·HybridCLR 真 C# 代码热更落地：同一 IL2CPP exe 不重发，规则 0/12→0/8→5/5（真正最新）**
+> **2026-12-26 回合262·修复 IL2CPP 下支付宝沙箱收银台不能自动开浏览器（真正最新）**
+> * 漏迁根因：ExternalBrowser 仍用 System.Diagnostics.Process.Start，在 IL2CPP 下报 Native error=Success，造成下午 Mono 可用、最终 IL2CPP 包又退回剪贴板。已改 kernel32!CreateProcessW 直接启动 msedge 独立 profile；MainMenu 增仅诊断用 LT_EXTERNAL_BROWSER_SELFTEST_URL 入口。
+> * 最终 IL2CPP exe 实测：真 SandboxLive 隔离副本生成真实 pending 沙箱订单（openapi-sandbox.dl.alipaydev.com HTTPS+签名 URL）；Player.log selftest ok=True method=native-edge…pid=97136；真实 Edge 独立 profile 主窗口标题「支付宝 - 网上支付 安全快速！」自动出现，无需粘贴。测试未付款、未改原始账本/目录。GameAssembly 新哈希 8b1605fc…64f7f8，exe 5b7d85…0d7a。请用最新 ZIP/RAR；真正沙箱请先启动原 D:\UnityProjects\PayServer_SandboxLive 的服务（包内 PayServer=供演示的 mock）。证据：111/星轨疾行_支付宝沙箱_自动打开浏览器_实测.txt 与 Player.log；报告第二十三节。
+> **2026-12-26 回合259·HybridCLR 真 C# 代码热更落地：同一 IL2CPP exe 不重发，规则 0/12→0/8→5/5（历史：回合259仍有效；已被回合262浏览器修复扩展）**
 > * 接入 com.code-philosophy.hybridclr 9.2.1；最终 Windows 客户端改为 IL2CPP（GameAssembly.dll + LumenTrail.exe）；热更程序集 LumenTrail.HotCode.dll 独立编译、不烘焙进 AOT/Data。
 > * 真实规则：第一关集齐通关所需光屑数，由 LumenTrail.HotCode.HotRules.RequiredDust(levelIndex,builtinGoal) 决定；AOT 桥 HotCodeRuntime 下载/校验/Assembly.Load 后由 HybridCLR 解释执行；GameManager.RequiredDust 同时驱动 HUD 与 AllCollected 通关判定（不是只改文字）。
 > * A/B 两个 DLL 不同：rule-1.0.1 → 8；rule-1.0.2 latest → 5；无代码→内置12；恢复→12。热更中心底部新增「应用最新代码热更（→5 光屑）」「恢复内置规则」，无需重装/重发 exe。
 > * 实测：Unity 真实 PlayMode 14/14（HUD 0/12→0/8→5/5→8/12、AllCollected 真实翻转、篡改拒绝、UI 点击路径、冷重载）；最终同一 IL2CPP exe SHA-256 前后不变 5b7d85f7…e0d7a，Player.log 记录 HybridCLR AOT metadata OK 并 RequiredDust 12→8→5→12。证据：111/星轨疾行_HybridCLR代码热更_同一exe实测.txt、星轨疾行_代码热更_*_Player.log、星轨疾行_代码热更_B_HUD_5-5.png；开发说明 Tools/HotCode/README.md；报告第二十二节。
-> * 最终真 IL2CPP 冒烟：GameAssembly.dll 15c0e2c1…1dc6；默认无代码包启动后，.NET Process.Start 在 IL2CPP 不可用，已加 kernel32!CreateProcessW 兜底，实测自动拉起随包更新服务→发现1.0.7→关游戏服务退出。
+> * 最终真 IL2CPP 冒烟：GameAssembly.dll 8b1605fc…f7f8；默认无代码包启动后，.NET Process.Start 在 IL2CPP 不可用，已加 kernel32!CreateProcessW 兜底，实测自动拉起随包更新服务→发现1.0.7→关游戏服务退出。
 > * 排行榜 PayServer 启动误报修复：IL2CPP 下 .NET Process.Start 失败，已改 kernel32!CreateProcessW 并主菜单预热；最终实测自动启动 PayServer、/health=200，退出时与 HotUpdateServer 一并退出。
 > **2026-12-26 回合258·三主题主页整套 UI 换肤 + 局内主题氛围装饰（历史：三主题仍有效；已被回合259加入 HybridCLR 代码热更扩展）**
 > * 按用户要求：不是只换少量图标。每版 1.0.5 圣诞星愿 / 1.0.6 跨年夜（2026→2027）/ 1.0.7 新春预告各有 1280×720 全屏主题主页背景、全局 UiKit 调色板（标题/导航/页签选中光效/面板/按钮/商城与热更入口/热更中心）、主题副标题；实际截图：111/星轨疾行_主菜单_1.0.5圣诞星愿.png、星轨疾行_主菜单_1.0.6跨年夜.png、星轨疾行_主菜单_1.0.7新春预告.png。
