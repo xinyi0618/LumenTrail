@@ -283,6 +283,15 @@ namespace LumenTrail
             return strings.TryGetValue(key, out v) ? v : null;
         }
 
+        /// <summary>读热更层里的 #RRGGBB / #RRGGBBAA 颜色；键不存在或格式非法则返回 fallback（原版颜色）。</summary>
+        public static Color GetColor(string key, Color fallback)
+        {
+            string s = GetString(key);
+            if (string.IsNullOrEmpty(s)) return fallback;
+            Color c;
+            return ColorUtility.TryParseHtmlString(s, out c) ? c : fallback;
+        }
+
         // ---------------------------------------------------------------- manifest / install
 
         public static bool IsNewer(string a, string b)

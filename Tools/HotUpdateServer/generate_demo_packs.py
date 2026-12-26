@@ -1086,6 +1086,148 @@ def final_theme_assets(theme):
         return render_theme(theme)
     return assets
 
+# =====================================================================================
+# Full home-screen skins + in-level ambient decor (each theme owns its own backdrop and motifs)
+# =====================================================================================
+def _grad(w, h, top, bottom):
+    im = Image.new("RGB", (w, h), top); px = im.load()
+    for y in range(h):
+        u = y / (h - 1.0); c = tuple(int(top[i] * (1 - u) + bottom[i] * u) for i in range(3))
+        for x in range(w): px[x, y] = c
+    return im.convert("RGBA")
+
+def backdrop_xmas():
+    W, H = 1280, 720; rnd = random.Random(2505); im = _grad(W, H, (4, 22, 22), (12, 51, 42))
+    im = soft_glow(im, 640, 40, 520, (255, 211, 128), 34); im = soft_glow(im, 110, 680, 340, (44, 130, 98), 55); im = soft_glow(im, 1180, 660, 300, (34, 108, 82), 52)
+    layer = rgba((W, H)); d = ImageDraw.Draw(layer)
+    for _ in range(170):
+        x, y, sz = rnd.randrange(W), rnd.randrange(H), rnd.choice([1, 1, 2, 2, 3]); col = rnd.choice([(255, 247, 226), (255, 223, 148), (182, 238, 216)]); d.ellipse((x, y, x + sz, y + sz), fill=(*col, rnd.randrange(40, 140)))
+    im = Image.alpha_composite(im, layer)
+    layer = rgba((W, H)); d = ImageDraw.Draw(layer)
+    # distant snowy evergreen tree line at the sides (keeps the central UI calm)
+    for side in (0, 1):
+        for j in range(8):
+            cx = (26 + j * 48 + rnd.randrange(-8, 8)) if side == 0 else (W - 26 - j * 46 + rnd.randrange(-8, 8))
+            top = 470 - rnd.randrange(0, 95) + abs(j - 2) * 13; base = 640 + rnd.randrange(-10, 20)
+            d.polygon([(cx, top), (cx - 36, base), (cx + 36, base)], fill=(11, 54, 43, 230)); d.polygon([(cx, top), (cx - 23, base - 34), (cx + 23, base - 34)], fill=(18, 74, 58, 225)); d.line([(cx, top), (cx - 36, base)], fill=(107, 170, 144, 130), width=2)
+            d.rectangle((cx - 3, base, cx + 3, base + 28), fill=(69, 44, 30, 255))
+    # main hero tree on the right edge behind the shop / side margin
+    tx, ty = 1185, 218
+    d.ellipse((tx - 230, ty + 110, tx + 250, ty + 370), fill=(255, 205, 110, 22))
+    d.rectangle((tx - 10, 625, tx + 12, 690), fill=(76, 49, 35, 255))
+    for k, (yy, half, col) in enumerate([(ty, 95, (14, 68, 52)), (ty + 98, 132, (19, 83, 64)), (ty + 208, 170, (24, 100, 76)), (ty + 328, 205, (28, 111, 84))]):
+        d.polygon([(tx, yy), (tx - half, yy + 148), (tx + half, yy + 148)], fill=(*col, 245)); d.line([(tx, yy), (tx - half, yy + 148)], fill=(118, 183, 148, 145), width=2); d.line([(tx, yy), (tx + half, yy + 148)], fill=(8, 46, 39, 220), width=2)
+        for j in range(8 + k * 4):
+            xx = tx + rnd.randrange(-int(half * .85), int(half * .85) + 1); yb = yy + rnd.randrange(30, 145)
+            if abs(xx - tx) > (yb - yy) * (half / 148.0) * .88: continue
+            col2 = rnd.choice([(255, 214, 124), (236, 78, 95), (255, 246, 222), (97, 227, 195)]); d.ellipse((xx - 3, yb - 3, xx + 3, yb + 3), fill=(*col2, 240))
+    # top hanging garland lights (only top strip)
+    for x0, x1, sag, col in [(0, 520, 112, "x"), (760, 1280, 122, "x")]:
+        pts = [(x, 22 + math.sin((x - x0) / (x1 - x0) * math.pi) * sag) for x in range(x0, x1 + 1, 8)]
+        d.line(pts, fill=(34, 105, 78, 255), width=7); d.line([(x, y - 2) for x, y in pts], fill=(98, 176, 127, 130), width=2)
+        for i, (x, y) in enumerate(pts[::4]):
+            colr = [(255, 220, 128), (247, 100, 110), (106, 229, 204), (255, 247, 222)][i % 4]; d.ellipse((x - 3, y - 3, x + 3, y + 3), fill=(*colr, 255))
+    # snow hills bottom
+    for cx, cy, rx, ry, col in [(180, 718, 460, 110, (112, 176, 157, 90)), (1080, 728, 520, 130, (142, 199, 180, 105)), (620, 760, 560, 90, (170, 220, 200, 80))]: d.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=col)
+    im = Image.alpha_composite(im, layer)
+    layer = rgba((W, H)); d = ImageDraw.Draw(layer)
+    for sx, sy, sr in [(80, 190, 20), (210, 96, 13), (420, 150, 11), (870, 115, 15), (1090, 250, 17), (1240, 180, 11)]: draw_snowflake(layer, sx, sy, sr, (225, 248, 244), 2, True)
+    for bx, by, rr in [(80, 86, 5), (94, 92, 4), (70, 95, 4), (1220, 76, 5), (1206, 86, 4), (1236, 88, 4)]: d.ellipse((bx - rr, by - rr, bx + rr, by + rr), fill=(226, 65, 84, 255)); d.ellipse((bx - rr + 1, by - rr + 1, bx - 1, by - 1), fill=(255, 214, 208, 170))
+    # corner snow drifts
+    d.ellipse((-190, 590, 320, 900), fill=(176, 222, 207, 28)); d.ellipse((970, 615, 1470, 900), fill=(176, 222, 207, 26))
+    return Image.alpha_composite(im, layer)
+
+def backdrop_crossyear():
+    W, H = 1280, 720; rnd = random.Random(2627); im = _grad(W, H, (8, 7, 30), (36, 20, 78))
+    im = soft_glow(im, 90, 600, 360, (74, 112, 255), 56); im = soft_glow(im, 1180, 610, 360, (206, 64, 181), 45); im = soft_glow(im, 640, 20, 390, (122, 104, 255), 28)
+    layer = rgba((W, H)); d = ImageDraw.Draw(layer)
+    for _ in range(220):
+        x, y, sz = rnd.randrange(W), rnd.randrange(H), rnd.choice([1, 1, 1, 2, 2, 3]); col = rnd.choice([(233, 232, 255), (255, 228, 168), (99, 233, 255), (190, 170, 255)]); d.ellipse((x, y, x + sz, y + sz), fill=(*col, rnd.randrange(45, 180)))
+    im = Image.alpha_composite(im, layer)
+    layer = rgba((W, H)); d = ImageDraw.Draw(layer)
+    # fireworks at edges / upper corners, away from title & cards
+    for fx, fy, fr, col, rays, rot in [(120, 200, 78, (255, 214, 144), 20, .12), (1160, 170, 72, (99, 233, 255), 20, .28), (1030, 92, 40, (255, 112, 188), 16, .1), (260, 86, 34, (190, 170, 255), 14, .3), (70, 360, 30, (99, 233, 255), 14, .2), (1210, 390, 34, (255, 204, 128), 16, .35)]: fireworks(d, fx, fy, fr, col, rays, rot)
+    # modern skyline bottom
+    blds = [(0, 598, 46, 122), (42, 558, 38, 162), (78, 606, 50, 114), (124, 578, 35, 142), (156, 615, 44, 105), (850, 606, 42, 114), (888, 572, 36, 148), (922, 592, 48, 128), (968, 552, 32, 168), (996, 604, 46, 116), (1038, 578, 40, 142), (1076, 616, 38, 104), (1230, 584, 50, 136), (1188, 608, 44, 112)]
+    for bx, by, bw, bh in blds:
+        d.rectangle((bx, by, bx + bw, H), fill=(13, 12, 46, 255), outline=(83, 76, 170, 160), width=1); d.line([(bx + 3, by + 1), (bx + bw - 3, by + 1)], fill=(177, 170, 255, 140), width=1)
+        for wy in range(by + 9, H - 8, 12):
+            for wx in range(bx + 6, bx + bw - 5, 10):
+                if rnd.random() < .48:
+                    col = rnd.choice([(255, 215, 134), (96, 230, 255), (255, 125, 190), (184, 176, 255)]); d.rectangle((wx, wy, wx + 3, wy + 4), fill=(*col, rnd.randrange(125, 235)))
+    # tasteful Deco clock tower on left edge (behind cards only a sliver, visible above)
+    tx = 58; d.polygon([(tx - 30, 720), (tx - 30, 372), (tx - 18, 372), (tx - 18, 328), (tx - 8, 328), (tx, 268), (tx + 8, 328), (tx + 18, 328), (tx + 18, 372), (tx + 30, 372), (tx + 30, 720)], fill=(18, 16, 62, 245), outline=(255, 222, 160, 205))
+    d.line([(tx, 226), (tx, 270)], fill=(255, 224, 166, 220), width=3); d.ellipse((tx - 5, 224, tx + 5, 234), fill=(99, 233, 255, 230))
+    d.ellipse((tx - 24, 403, tx + 24, 451), fill=(255, 230, 176, 235), outline=(213, 204, 255, 255), width=3); d.ellipse((tx - 19, 408, tx + 19, 446), fill=(28, 25, 86, 255), outline=(255, 210, 132, 230), width=2); d.line([(tx, 427), (tx, 411)], fill=(255, 242, 212, 255), width=3); d.line([(tx, 427), (tx + 9, 430)], fill=(99, 233, 255, 255), width=2)
+    # confetti ribbons in the side margins
+    for _ in range(55):
+        x = rnd.choice([rnd.randrange(0, 170), rnd.randrange(1110, 1280), rnd.randrange(0, 1280)]) if rnd.random() < .8 else rnd.randrange(0, 1280); y = rnd.randrange(160, 680); col = rnd.choice([CY_CYAN, CY_MAGENTA, CY_CHAMP, CY_LILAC])
+        if rnd.random() < .45: d.rectangle((x, y, x + rnd.randrange(3, 8), y + 2), fill=(*col, rnd.randrange(90, 190)))
+        else: d.line([(x, y), (x + rnd.randrange(-3, 4), y + rnd.randrange(4, 9)), (x + rnd.randrange(-5, 6), y + rnd.randrange(9, 14))], fill=(*col, rnd.randrange(90, 190)), width=2)
+    im = Image.alpha_composite(im, layer)
+    layer = rgba((W, H)); d = ImageDraw.Draw(layer)
+    # gentle bottom vignette to keep cards readable
+    d.rectangle((0, 640, W, H), fill=(6, 5, 24, 60)); return Image.alpha_composite(im, layer)
+
+def backdrop_spring():
+    W, H = 1280, 720; rnd = random.Random(2707); im = _grad(W, H, (74, 12, 22), (132, 27, 32))
+    im = soft_glow(im, 640, 60, 420, (255, 195, 108), 56); im = soft_glow(im, 90, 680, 350, (224, 78, 55), 55); im = soft_glow(im, 1180, 690, 350, (238, 104, 62), 42)
+    layer = rgba((W, H)); d = ImageDraw.Draw(layer)
+    # gold repeating cloud / wave scrollwork very subtle behind everything
+    for gy in range(80, H, 190):
+        for gx in range(-60, W + 100, 190):
+            ox = gx + (90 if (gy // 190) % 2 else 0); d.arc((ox - 90, gy - 42, ox + 90, gy + 42), 190, 345, fill=(255, 211, 126, 23), width=4); d.arc((ox - 32, gy - 16, ox + 70, gy + 50), 190, 340, fill=(255, 225, 156, 22), width=3)
+    # faint large paper-cut rosettes lower corners
+    for cx, cy, rr, col in [(60, 648, 190, (255, 207, 122, 34)), (1224, 650, 205, (255, 207, 122, 30))]:
+        d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=col, outline=(255, 217, 142, 65), width=3)
+        for k in range(20):
+            a = k * 2 * math.pi / 20; px, py = cx + math.cos(a) * rr * .63, cy + math.sin(a) * rr * .63; re = rr * .23; d.ellipse((px - re, py - re, px + re, py + re), fill=(255, 192, 112, 26), outline=(255, 224, 154, 55))
+    # plum branches from top-right and bottom-left, away from content text
+    branch = [(1340, 20), (1225, 58), (1140, 88), (1070, 68), (1000, 108), (930, 102)]
+    d.line(branch, fill=(61, 19, 23, 245), width=13); d.line([(1225, 58), (1200, 140), (1130, 180)], fill=(61, 19, 23, 235), width=7); d.line([(1140, 88), (1120, 36), (1050, 20)], fill=(61, 19, 23, 235), width=6); d.line([(0, 600), (68, 588), (128, 608), (188, 584)], fill=(61, 19, 23, 220), width=8)
+    for bx, by, br, col, rot in [(1232, 58, 24, (255, 174, 168), .1), (1198, 140, 18, (255, 208, 190), .4), (1130, 180, 21, (255, 182, 180), .1), (1120, 38, 20, (255, 216, 198), .3), (1048, 20, 17, (255, 175, 170), .6), (1000, 108, 19, (255, 206, 192), .2), (930, 102, 17, (255, 170, 170), .5), (68, 588, 20, (255, 192, 184), .2), (128, 608, 17, (255, 212, 194), .5), (188, 584, 16, (255, 172, 168), .3), (1066, 70, 14, (255, 222, 204), .4), (1180, 98, 12, (255, 178, 180), .2)]:
+        draw_plum_blossom(d, bx, by, br, col, (255, 213, 120), rot)
+    # hanging lanterns in top corners
+    for lx, ly, sc in [(72, 90, 1.0), (1204, 84, .9)]:
+        d.line([(lx, 0), (lx, ly - 18 * sc)], fill=(255, 215, 136, 230), width=3); d.rounded_rectangle((lx - 24 * sc, ly - 18 * sc, lx + 24 * sc, ly + 28 * sc), radius=10, fill=(205, 38, 48, 245), outline=(255, 224, 148, 255), width=3); d.rounded_rectangle((lx - 15 * sc, ly - 24 * sc, lx + 15 * sc, ly - 13 * sc), radius=4, fill=(255, 211, 119, 255)); d.rounded_rectangle((lx - 13 * sc, ly + 25 * sc, lx + 13 * sc, ly + 34 * sc), radius=3, fill=(255, 211, 119, 255))
+        for tx in (lx - 8 * sc, lx, lx + 8 * sc): d.line([(tx, ly + 34 * sc), (tx, ly + 72 * sc)], fill=(255, 214, 134, 235) if tx == lx else (255, 148, 112, 225), width=3 if tx == lx else 2)
+    # gold coins / petals / luminous dust
+    for _ in range(110):
+        x, y = rnd.randrange(W), rnd.randrange(H); rr = rnd.choice([1, 1, 2, 2, 3, 4]); col = rnd.choice([(255, 213, 120), (255, 239, 188), (255, 175, 156), (255, 142, 128)]); d.ellipse((x, y, x + rr * 2, y + rr), fill=(*col, rnd.randrange(35, 150)))
+    # subtle dark vignette at bottom for card contrast
+    d.rectangle((0, 630, W, H), fill=(66, 8, 18, 35))
+    return Image.alpha_composite(im, layer)
+
+def xmas_ambient(idx):
+    if idx == 0: return xmas_endless_dust(0).resize((32, 32), Image.Resampling.NEAREST)
+    if idx == 1: return xmas_light(0).resize((32, 32), Image.Resampling.NEAREST)
+    s = 32; im = rgba((s, s)); d = ImageDraw.Draw(im)
+    for bx, by, rr in [(17, 14, 6), (25, 20, 5), (12, 21, 5)]: d.ellipse((bx - rr, by - rr, bx + rr, by + rr), fill=(216, 61, 80, 255)); d.ellipse((bx - rr + 1, by - rr + 1, bx - 1, by - 1), fill=(255, 208, 200, 190))
+    holly_leaf(d, 10, 17, -2.6, 1.25, (62, 156, 111)); holly_leaf(d, 24, 18, -.5, 1.15, (48, 132, 94)); holly_leaf(d, 17, 7, -1.6, 1.0, (82, 178, 128))
+    return im
+
+def cy_ambient(idx):
+    if idx == 0: return cy_dust(0).resize((32, 32), Image.Resampling.NEAREST)
+    if idx == 1: return cy_dust(1).resize((32, 32), Image.Resampling.NEAREST)
+    s = 32; im = rgba((s, s)); d = ImageDraw.Draw(im); c = 16
+    d.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(24, 20, 76, 255), outline=(255, 223, 156, 255), width=2); d.ellipse((c - 10, c - 10, c + 10, c + 10), fill=(47, 39, 130, 255), outline=(99, 233, 255, 230), width=1)
+    for k in range(12):
+        a = k * math.pi / 6; r0, r1 = 8, (11 if k % 3 == 0 else 9.2); d.line([(c + math.cos(a) * r0, c + math.sin(a) * r0), (c + math.cos(a) * r1, c + math.sin(a) * r1)], fill=(224, 228, 255, 240), width=2 if k % 3 == 0 else 1)
+    d.line([(c, c), (c, c - 7)], fill=(255, 245, 214, 255), width=2); d.line([(c, c), (c + 5, c + 2)], fill=(255, 112, 188, 255), width=2); d.ellipse((c - 1, c - 1, c + 1, c + 1), fill=(255, 255, 255, 255)); return im
+
+def sp_ambient(idx):
+    if idx == 0: return sp_dust(0).resize((32, 32), Image.Resampling.NEAREST)
+    if idx == 1: return sp_dust(1).resize((32, 32), Image.Resampling.NEAREST)
+    s = 32; im = rgba((s, s)); im = draw_petal(im, 11, 17, 22, 12, -1.0, (255, 150, 142), SP_DEEP, SP_CREAM); im = draw_petal(im, 20, 13, 19, 11, .55, (255, 188, 176), SP_DEEP, SP_PEACH); return im
+
+def add_home_and_ambient(assets, theme):
+    if theme == "christmas":
+        assets["hot_menu_backdrop"] = backdrop_xmas(); [assets.__setitem__(f"hot_ambient_{i}", xmas_ambient(i)) for i in range(3)]
+    elif theme == "crossyear":
+        assets["hot_menu_backdrop"] = backdrop_crossyear(); [assets.__setitem__(f"hot_ambient_{i}", cy_ambient(i)) for i in range(3)]
+    elif theme == "spring":
+        assets["hot_menu_backdrop"] = backdrop_spring(); [assets.__setitem__(f"hot_ambient_{i}", sp_ambient(i)) for i in range(3)]
+
 def final_main():
     if OUT.exists(): shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
@@ -1104,10 +1246,26 @@ def final_main():
         "1.0.6": "公历跨年 2026→2027：午夜紫蓝/霓虹青洋红/香槟金，钟楼倒计时、现代焰火与彩纸。",
         "1.0.7": "传统春节预告：朱红/宫金，福字剪纸团花、宫灯、梅花、压岁钱与年礼盒。",
     }
+    # Full main-menu UI palettes (consumed by UiKit.ApplyHotPalette before BuildAll) + themed subtitle + ambient mode.
+    palette_by = {
+        "christmas": {"palette_ink": "#071916f5", "palette_panel": "#0b2622f2", "palette_panel_hi": "#164b3df7", "palette_panel_lo": "#061411ee",
+                      "palette_gold": "#ffe1a0ff", "palette_gold_soft": "#fff0c4ff", "palette_green": "#66d49aff", "palette_blue": "#43b892ff",
+                      "palette_text_main": "#fff8e9ff", "palette_text_dim": "#b8d6c8ff", "palette_red": "#ff6b78ff", "palette_cyan": "#8fe8c4ff",
+                      "menu_subtitle": "LUMEN TRAIL  ·  圣诞星愿  ·  松夜铃响，挂一颗最亮的星", "ambient_mode": "snow"},
+        "crossyear": {"palette_ink": "#0b0924f2", "palette_panel": "#11103bf2", "palette_panel_hi": "#28215ff7", "palette_panel_lo": "#08071fee",
+                      "palette_gold": "#ffe0a0ff", "palette_gold_soft": "#fff1c8ff", "palette_green": "#63ecd6ff", "palette_blue": "#7b6cffff",
+                      "palette_text_main": "#f7f3ffff", "palette_text_dim": "#b9b1e6ff", "palette_red": "#ff70aeff", "palette_cyan": "#63e9ffff",
+                      "menu_subtitle": "LUMEN TRAIL  ·  跨年夜 2026 → 2027  ·  00:00 COUNTDOWN", "ambient_mode": "confetti"},
+        "spring": {"palette_ink": "#2b0910f2", "palette_panel": "#3d0d17f2", "palette_panel_hi": "#74232bf7", "palette_panel_lo": "#21070cee",
+                   "palette_gold": "#ffd780ff", "palette_gold_soft": "#fff0bcff", "palette_green": "#78d6aaff", "palette_blue": "#c94a4dff",
+                   "palette_text_main": "#fff6e3ff", "palette_text_dim": "#e2baaeff", "palette_red": "#ff8d7eff", "palette_cyan": "#ffd688ff",
+                   "menu_subtitle": "LUMEN TRAIL  ·  新春将至  ·  灯火将明，团圆正在路上", "ambient_mode": "petals"},
+    }
     versions = []; all_renders = {}
     for ver, theme in [("1.0.5", "christmas"), ("1.0.6", "crossyear"), ("1.0.7", "spring")]:
-        assets = final_theme_assets(theme); all_renders[ver] = assets
-        info, raw = save_pack(ver, THEME[theme]["name"], theme, notes_by[ver], summary_by[ver], assets, strings_by[ver], "2026-12-26")
+        assets = final_theme_assets(theme); add_home_and_ambient(assets, theme); all_renders[ver] = assets
+        combined = dict(strings_by[ver]); combined.update(palette_by[theme])
+        info, raw = save_pack(ver, THEME[theme]["name"], theme, notes_by[ver], summary_by[ver], assets, combined, "2026-12-26")
         versions.append(info); print(ver, THEME[theme]["name"], len(raw), hashlib.sha256(raw).hexdigest()[:12], len(assets), "art")
     manifest = {"schema": 1, "latest": "1.0.7", "channel": "stable", "generatedAt": "2026-12-26T20:00:00+08:00", "versions": versions}
     (OUT / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

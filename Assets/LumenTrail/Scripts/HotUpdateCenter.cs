@@ -14,9 +14,11 @@ namespace LumenTrail
     /// </summary>
     public class HotUpdateCenter : MonoBehaviour
     {
-        static readonly Color Gold = new Color(1f, 0.85f, 0.54f, 1f);
-        static readonly Color TextDim = new Color(0.68f, 0.76f, 0.88f, 1f);
-        static readonly Color PanelCol = new Color(0.075f, 0.075f, 0.14f, 0.985f);
+        // 跟随 HotUpdateTheme.ApplyMenuPalette() 的主题色，同一个热更中心在圣诞/跨年/新春下各有主题调色。
+        static Color Gold { get { return UiKit.Gold; } }
+        static Color TextDim { get { return UiKit.TextDim; } }
+        static Color PanelCol { get { var c = Color.Lerp(UiKit.Panel, UiKit.Ink, 0.48f); c.a = 0.985f; return c; } }
+        static Color Dimmed(Color c, float f) { return new Color(c.r * f, c.g * f, c.b * f, c.a); }
 
         Button entryButton;
         RectTransform hostCanvas;
@@ -75,7 +77,8 @@ namespace LumenTrail
             hostCanvas = root;
             var rt = Box(root, "HotUpdateEntry", 30f, 226f, 310f, 56f);
             UiKit.Place(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -226f), new Vector2(310f, 56f));
-            var bg = UiKit.Image(rt, new Color(0.11f, 0.22f, 0.36f, 0.96f));
+            var ec = UiKit.PanelHi; ec.a = 0.96f;
+            var bg = UiKit.Image(rt, ec);
             bg.sprite = UiSkins.RoundedSolid;
             bg.type = Image.Type.Sliced;
             entryButton = rt.gameObject.AddComponent<Button>();
@@ -159,14 +162,14 @@ namespace LumenTrail
 
             panelStatus = UiKit.Label(Box(box, "Status", 50f, 678f, 1440f, 44f), "", 19, TextDim, TextAnchor.MiddleLeft);
 
-            latestButton = MakeButton(box, "LatestBtn", "一键更新到最新", 21, new Color(0.22f, 0.50f, 0.48f, 0.98f), new Color(0.96f, 1f, 0.95f), 50f, 742f, 320f, 56f, null);
+            latestButton = MakeButton(box, "LatestBtn", "一键更新到最新", 21, Dimmed(UiKit.Green, 0.72f), UiKit.TextMain, 50f, 742f, 320f, 56f, null);
             latestLabel = latestButton.GetComponentInChildren<Text>();
             latestButton.onClick.AddListener(() => { Sound.Play("ui"); OnLatestClicked(); });
 
-            var checkBtn = MakeButton(box, "CheckBtn", "检查更新", 20, new Color(0.20f, 0.34f, 0.58f, 0.98f), UiKit.TextMain, 386f, 742f, 210f, 56f, null);
+            var checkBtn = MakeButton(box, "CheckBtn", "检查更新", 20, UiKit.Blue, UiKit.TextMain, 386f, 742f, 210f, 56f, null);
             checkBtn.onClick.AddListener(() => { Sound.Play("ui"); if (!busy && !checking) StartCoroutine(CheckRoutine(false)); });
 
-            var resetBtn = MakeButton(box, "ResetBtn", "恢复内置版本", 20, new Color(0.31f, 0.24f, 0.34f, 0.98f), UiKit.GoldSoft, 612f, 742f, 230f, 56f, null);
+            var resetBtn = MakeButton(box, "ResetBtn", "恢复内置版本", 20, UiKit.PanelHi, UiKit.GoldSoft, 612f, 742f, 230f, 56f, null);
             resetBtn.onClick.AddListener(() => { Sound.Play("ui"); OnResetClicked(); });
 
             var footRt = Box(box, "Footer", 900f, 748f, 600f, 44f);
@@ -180,13 +183,13 @@ namespace LumenTrail
             var bg = pre.gameObject.AddComponent<Image>();
             bg.sprite = UiSkins.RoundedPanel;
             bg.type = Image.Type.Sliced;
-            bg.color = new Color(0.09f, 0.11f, 0.19f, 0.96f);
+            bg.color = Color.Lerp(UiKit.Panel, UiKit.Ink, 0.24f);
             var edgeRt = UiKit.Rect(pre, "Edge");
             UiKit.Stretch(edgeRt);
             var edge = edgeRt.gameObject.AddComponent<Image>();
             edge.sprite = UiSkins.RoundedOutline;
             edge.type = Image.Type.Sliced;
-            edge.color = new Color(0.48f, 0.66f, 0.92f, 0.28f);
+            var ecol = UiKit.Cyan; ecol.a = 0.32f; edge.color = ecol;
             edge.raycastTarget = false;
 
             var capRt = Box(pre, "PreviewCaption", 22f, 16f, 390f, 26f);
@@ -196,7 +199,7 @@ namespace LumenTrail
             var banBg = banRt.gameObject.AddComponent<Image>();
             banBg.sprite = UiSkins.RoundedSolid;
             banBg.type = Image.Type.Sliced;
-            banBg.color = new Color(0.12f, 0.16f, 0.27f, 0.9f);
+            var bcol = Color.Lerp(UiKit.Panel, UiKit.Ink, 0.14f); bcol.a = 0.9f; banBg.color = bcol;
             banBg.raycastTarget = false;
             var spRt = Box(banRt, "BannerSprite", 7f, 7f, 384f, 162f);
             previewBanner = spRt.gameObject.AddComponent<Image>();
@@ -376,13 +379,13 @@ namespace LumenTrail
             var bg = card.gameObject.AddComponent<Image>();
             bg.sprite = UiSkins.RoundedPanel;
             bg.type = Image.Type.Sliced;
-            bg.color = isInstalled ? new Color(0.12f, 0.24f, 0.26f, 0.98f) : new Color(0.12f, 0.15f, 0.25f, 0.96f);
+            Color bc = isInstalled ? Color.Lerp(UiKit.Panel, UiKit.Green, 0.20f) : Color.Lerp(UiKit.Panel, UiKit.PanelHi, 0.22f); bc.a = isInstalled ? 0.98f : 0.97f; bg.color = bc;
             var edgeRt = UiKit.Rect(card, "Edge");
             UiKit.Stretch(edgeRt);
             var edge = edgeRt.gameObject.AddComponent<Image>();
             edge.sprite = UiSkins.RoundedOutline;
             edge.type = Image.Type.Sliced;
-            edge.color = isInstalled ? new Color(0.42f, 0.9f, 0.78f, 0.62f) : new Color(0.54f, 0.64f, 0.9f, 0.25f);
+            Color ec2 = isInstalled ? UiKit.Green : UiKit.Cyan; ec2.a = isInstalled ? 0.62f : 0.26f; edge.color = ec2;
             edge.raycastTarget = false;
 
             string badge = isInstalled ? "● 当前生效" : (isIncluded ? "已缓存（旧层）" : (HotUpdateRuntime.IsNewer(v.version, HotUpdateRuntime.ActiveVersion) ? "可更新" : "历史版本"));
@@ -407,7 +410,7 @@ namespace LumenTrail
 
             var btnRt = Box(card, "Apply", 792f, 100f, 154f, 44f);
             var btn = UiKit.Button(btnRt, isInstalled ? "当前生效" : "应用此版本", 18,
-                isInstalled ? new Color(0.20f, 0.38f, 0.36f, 0.9f) : new Color(0.24f, 0.40f, 0.68f, 0.98f), UiKit.TextMain);
+                isInstalled ? Dimmed(UiKit.Green, 0.72f) : UiKit.Blue, UiKit.TextMain);
             btn.interactable = !busy && !isInstalled;
             string target = v.version;
             btn.onClick.AddListener(() => { Sound.Play("ui"); if (!busy) StartCoroutine(InstallRoutine(target)); });

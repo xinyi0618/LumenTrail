@@ -364,3 +364,42 @@ C. 最终构建：BuildPlayer.Run 成功、错误0；新版 PayServer exe 已随
 
 【4】最终成品冒烟与打包（修订后）
 · 最终构建 LumenTrail.exe 启动存活、响应、窗口标题「跃光小径」；Player.log 无异常；未手工起服务时自动拉起随包 HotUpdateServer（--port 47899 --dir ...\Updates --exit-with-pid），日志「[HotUpdate] check 发现新版本 1.0.7（当前 1.0.1）· 可一键更新或选择版本。」；临时缓存仅生成 manifest_cache.json 3384 bytes；关游戏后自动拉起的服务进程自动退出。
+
+
+二十一、2026-12-26 追加（回合258·按用户“每个新版本首页必须符合主题，包括所有 UI 设计；局内也加相应主题装饰”）：三版主页整套换肤 + 局内氛围装饰
+
+【0】范围与原则
+· 用户明确每个新版本的主页都必须符合当前主题，且主界面所有 UI 设计都要一起换，不可只换一小部分图标；局内也可添加相应主题装饰。
+· 仍然只做热更资源和文案（不执行远程代码）：新增 hot_menu_backdrop、hot_ambient_0/1/2 美术共4键，并新增 palette_*、menu_subtitle、ambient_mode 文本键。三版每版美术键由20增至24；原机制、角色、数值、掉落、存档、联机协议、服务器地址均未改。
+· 本次未作废三主题；1.0.5 圣诞星愿、1.0.6 跨年夜（2026→2027）、1.0.7 新春预告仍为最终且唯一版本，latest=1.0.7。
+
+【1】主页整套主题 UI（不是单一图标）
+· 三张独立 1280×720 全屏背景 hot_menu_backdrop：1.0.5 深松绿雪夜、檐上彩灯串、冬青红果/雪晶、远处松林、右侧三层圣诞树+雪坡；1.0.6 靛紫午夜、Art-Deco 钟楼、霓虹烟花、彩纸带、星点、现代城市亮窗天际线；1.0.7 朱红金云纹、左上/右上宫灯、右上梅枝桃粉梅花、左下梅枝、剪纸团花金弧与碎金。
+· UiKit.cs：原 public static readonly 夜蓝/金调色板改为可热更覆盖的 public static Color Ink/Panel/PanelHi/PanelLo/Gold/GoldSoft/Green/Blue/TextMain/TextDim/Red/Cyan；ResetThemePalette 恢复原版，ApplyHotPalette 在 MainMenu.Start→HotUpdateRuntime.Initialize 之后、BuildAll 之前调用。三套调色板由每版 palette_* 字符串给出：
+   - 圣诞：松绿墨底/深松面板/暖金标题高光/莓红提示/薄荷青。
+   - 跨年：午夜紫黑底/紫蓝面板/香槟金高光/洋红/电光青/霓虹绿。
+   - 新春：朱红暗底/绛红面板/宫金高光/梅粉/点翠绿。
+· MainMenu 页签选中态（TabGlow 光带、TabBead 光点、TabAura、TabRipple、粒子/文字色）改为由 UiKit.Cyan/Gold/GoldSoft/TextMain 取色，不再固定蓝色（从而三版选中态分别绿金/霓虹/红金）。顶部热更新入口、星灯商城入口、TabBar 底色、热更新中心主面板/版本卡/预览框/底部按钮/横幅边框也改取 UiKit 调色板。
+· HotUpdateTheme.ApplyMenuVisuals 在 BuildAll 之后：仅当当前装了热更且存在 hot_menu_backdrop 时，停用原 Background/BgGradient/BgGlow/DecoLayer/Cloud0..5/TitleGlow，在画布最先层插入拉伸的热更主题背景；设置副标题 menu_subtitle（圣诞/跨年/新春各自文案）与金色强调；重着顶部两个入口与页签底色。恢复内置时 HotUpdateRuntime 无覆盖→ResetThemePalette→原版夜空云层/标题全部恢复。 
+· 主页直接可见：大标题「跃光小径」在三角色主题下为暖金/香槟金/宫金色；导航栏、页签、五个关卡卡片的文字与面板基色、开始按钮、无尽入口、底部提示、星灯商城、热更新入口、设置/联机等复用 UiKit 调色板的所有页面随主题。关卡卡片自己的关卡识别色仍保留（教学绿/熔岩橙等是关卡内容语义，不属主题主色）。
+· 热更中心本身也随当前已应用主题（例：1.0.7 的 burgundy/宫金面板，1.0.6 紫蓝/香槟、1.0.5 松绿/红金），且三版卡片摘要不重叠；三重版本分层继续有效。
+· 证据（111）：星轨疾行_主菜单_1.0.5圣诞星愿.png、星轨疾行_主菜单_1.0.6跨年夜.png、星轨疾行_主菜单_1.0.7新春预告.png、星轨疾行_热更新中心_最终三版截图.png、星轨疾行_三版主页背景.png。
+
+【2】局内主题装饰（纯视觉、低风险）
+· 新增 HotUpdateAmbientFx + HotUpdateAmbientBootstrap.cs：AfterSceneLoad/每次 sceneLoaded 检测场景名含 Level 或 Endless 且当前热更层提供 hot_ambient_0 时，挂一个 HotThemeAmbient。只创建 SpriteRenderer（无 Collider/Rigidbody/脚本逻辑写存档），排序 -8 在场景背景与角色之间，跟随主摄像机中心。
+· 三套生成图形 hot_ambient_0..2 与运动模式 ambient_mode：1.0.5 雪花松星/暖金伯利恒星/冬青红果=18 片雪花；1.0.6 霓虹星焰/彩纸彩带/小时钟=22 片彩纸，带旋转；1.0.7 梅瓣/金梅星/桃粉梅花=18 片梅瓣。各自随机相位/速度/摆动/缓慢旋转，上下边缘软淡出并循环；颜色、alpha 来自 PNG 与乘色，不阻挡点击/移动/跳跃/攻击。纯本地表现，联机双端装同一主题时各自显示，不改同步协议。
+· 与原有热更局内对象协同：实际关卡中的幸运方块、光屑帧、光晕、检查点宫灯（1.0.7 已验证）继续热更；新增氛围 Sprite 只装饰天空层，不替代机关、不隐藏平台/金币/钩爪等关键对象。
+· 实测：真实加载 LumenTrail_Level01 后自动生成18个 SpriteRenderer，18/18 sprite 为 hot_1.0.7_hot_ambient_*，18/18 sortingOrder=-8；实际 LumenDust sprite=hot_1.0.7_endless_dust_2；检查点宫灯仍存在；截图 星轨疾行_局内_1.0.7梅瓣氛围装饰.png。
+
+【3】真实 PlayMode 回归（回合258 ThemeVisualProbe）：19/19 通过，0失败
+· 无热更原版调色板/无主题背景；清单只三版；依次安装 1.0.5→1.0.6→1.0.7，每版 24 个美术键（20 主题 + 背景 + 3 氛围）且可增量叠加；每版 UiKit.Gold/Panel/Blue 等确换成对应调色板且与前版不同；重新载入 MainMenu 后实际存在 hot_<ver>_hot_menu_backdrop 的 Image，旧 Background/DecoLayer/Cloud0 全部 inactive；三版副标题正确、热更入口可用、导航文字可见；三版主页真实截图已归档；1.0.7 局内自动氛围/原有梅瓣光屑/宫灯均正确；恢复内置后调色板回原版、OverrideCount=0。
+· 回合257原 FinalHotLanProbe 20/20（热更安装链、联机握手 HOT 不匹配、UDP 房间号广播、真实关卡幸运方块/光屑/光晕/灯笼）有效；本轮没有修改 LanNetwork/MainMenu LAN 流程/协议，只扩展 UI 调色板及背景逻辑（联机面板同样继承 palette 颜色），最终构建后再次冒烟。
+
+【4】更新文件
+· 新增 Assets/LumenTrail/Scripts/HotUpdateTheme.cs（HotUpdateTheme + HotUpdateAmbientFx + Bootstrap）；修改 UiKit.cs、MainMenu.cs、HotUpdateCenter.cs、HotUpdateRuntime.cs（GetColor）；生成器扩充三张背景/9张氛围图/三套 palette/menu_subtitle/ambient_mode。
+· 更新 Tools/HotUpdateServer/Updates（packs hot_1.0.5/6/7 新字节、manifest 新 SHA/大小、旧1.0.2~4仍不包含）、使用说明、README、本报告；重新构建并打包。
+
+【5】回合258最终成品与实测收口
+· 最终干净构建 243 个文件（新增三张主页截图、三版背景图、局内梅瓣截图与报告）；Assembly-CSharp.dll 含 HotUpdateTheme/HotUpdateAmbientFx/ApplyHotPalette/hot_menu_backdrop，且不含 ThemeVisualProbe/FinalHotLanProbe（探针已全部删除）。
+· ThemeVisualProbe 真实 PlayMode：19/19；每版24美术键（20主题+hot_menu_backdrop+hot_ambient_0..2），12个 palette_* 文本键，ambient_mode 分别 snow / confetti / petals，menu_subtitle三主题不同。依次切换真实主页截图可见圣诞深松绿、跨年紫蓝霓虹、新春朱红宫金的背景/标题/导航/选中态/面板/按钮/热更中心全套配色。
+· 最终构建冒烟：LumenTrail.exe 启动存活、响应；Player.log 无异常；自动拉起随包更新服务并发现最新1.0.7（当前内置1.0.1）；关闭游戏后自动服务进程退出。

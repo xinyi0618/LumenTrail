@@ -51,7 +51,10 @@ namespace LumenTrail
             GameManager.TwoPlayerMode = false;
             // 热更新只在此处读本地已校验缓存（不联网阻塞）；Art.Get 命中热更精灵时覆盖同 key 素材。
             HotUpdateRuntime.Initialize();
+            // 每个主题包带自己的完整 UI 调色板 + 主页背景/副标题/局内氛围；未装热更时恢复原版 UiKit 配色。
+            HotUpdateTheme.ApplyMenuPalette();
             BuildAll();
+            HotUpdateTheme.ApplyMenuVisuals((RectTransform)canvas.transform);
             ApplyTab(Tab.Levels);
             EnsureMenuAudio();
 
@@ -380,8 +383,9 @@ namespace LumenTrail
 
                 // ---- 页签专属反馈（“流光”而不是角色卡那种金框）
                 // 蓝色柔光 → 选中时淡入并轻微呼吸；悬停/点击时短暂增强
+                var auraCol = Color.Lerp(UiKit.Cyan, Color.white, 0.16f); auraCol.a = 0f;
                 var aura = UiDeco.AddGlow(rt, "deco_glow_blue", new Vector2(0.5f, 0.5f), new Vector2(0f, 2f),
-                    new Vector2(260f, 118f), new Color(0.42f, 0.80f, 1f, 0f));
+                    new Vector2(260f, 118f), auraCol);
                 aura.transform.SetAsFirstSibling();
 
                 // 青色光带：选中后由 24px 长到 86px，像点亮一条短灯路
@@ -393,7 +397,7 @@ namespace LumenTrail
                 var uImg = uRt.gameObject.AddComponent<Image>();
                 uImg.sprite = UiSkins.RoundedSolid;
                 uImg.type = Image.Type.Sliced;
-                uImg.color = new Color(0.62f, 0.91f, 1f, 0f);
+                var tabGlowCol = Color.Lerp(UiKit.Cyan, Color.white, 0.25f); tabGlowCol.a = 0f; uImg.color = tabGlowCol;
                 uImg.raycastTarget = false;
                 uImg.enabled = false;
 
@@ -405,7 +409,7 @@ namespace LumenTrail
                 beadRt.sizeDelta = new Vector2(11f, 11f);
                 var beadImg = beadRt.gameObject.AddComponent<Image>();
                 beadImg.sprite = UiSkins.CircleSolid;
-                beadImg.color = new Color(1f, 0.89f, 0.56f, 0f);
+                var beadCol = UiKit.GoldSoft; beadCol.a = 0f; beadImg.color = beadCol;
                 beadImg.raycastTarget = false;
                 beadImg.enabled = false;
 
@@ -418,7 +422,7 @@ namespace LumenTrail
                 rippleImg.sprite = UiSkins.RoundedOutline;
                 rippleImg.type = Image.Type.Sliced;
                 // 点击光环用暖金色（只存在约 0.35 秒），和常驻的青色光带区分；不是角色卡那种静态金框
-                rippleImg.color = new Color(1f, 0.89f, 0.55f, 0f);
+                var rippleCol = UiKit.Gold; rippleCol.a = 0f; rippleImg.color = rippleCol;
                 rippleImg.raycastTarget = false;
                 rippleImg.enabled = false;
 
@@ -611,7 +615,7 @@ namespace LumenTrail
             var txt = b.GetComponentInChildren<Text>();
             if (txt != null)
             {
-                txt.color = on ? new Color(1f, 0.965f, 0.86f) : UiKit.TextDim;
+                txt.color = on ? UiKit.TextMain : UiKit.TextDim;
                 txt.fontStyle = on ? FontStyle.Bold : FontStyle.Normal;
             }
 
