@@ -255,7 +255,7 @@ namespace LumenTrail
             // ---- 光屑
             var dIconRt = UiKit.Rect(bar, "DustIcon");
             UiKit.Place(dIconRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -70f), new Vector2(28f, 28f));
-            var dSp = Art.Get("dust_1");
+            var dSp = Art.Get("endless_dust_0"); if (dSp == null) dSp = Art.Get("dust_1");
             if (dSp != null) dustIcon = UiKit.SpriteImage(dIconRt, dSp);
             else dustIcon = UiKit.Image(dIconRt, UiKit.Gold);
             dustIcon.enabled = false;
@@ -266,7 +266,7 @@ namespace LumenTrail
             UiKit.AddShadow(dustText, new Color(0f, 0f, 0f, 0.6f), 2f);
 
             // ---- 灯芯（用小圆底衬托）
-            var wickSp = Art.Get("wick_0");
+            var wickSp = Art.Get("endless_light_0"); if (wickSp == null) wickSp = Art.Get("wick_0");
             for (var i = 0; i < 3; i++)
             {
                 // 圆底

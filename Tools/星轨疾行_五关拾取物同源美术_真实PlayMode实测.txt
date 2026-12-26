@@ -1,0 +1,42 @@
+
+=== 第 1 关 LumenTrail_Level01 ===
+  OK    关卡正常进入并找到场景里的光屑与灯芯 [光屑=12 灯芯=3 GameManager=True]
+  OK    全部光屑=三帧新星晶（无旧 dust 帧残留） [每次采样全为新帧=96/96 出现帧=endless_dust_1,endless_dust_2,endless_dust_0]
+  OK    全部灯芯=三帧新曜光星核（无旧 wick 帧残留） [每次采样全为新帧=24/24 出现帧=endless_light_2,endless_light_0,endless_light_1]
+  OK    每枚光屑/灯芯都有独立径向柔光层 [星晶柔光=96/96 星核柔光=24/24]
+  OK    剧情 HUD 光屑/灯芯图标同步换新美术 [dustIcon=endless_dust_0 wickIcon=endless_light_0]
+  INFO  原有收集逻辑/数量未动：DustTotal=12 totalWicks=3 场景组件=12光屑/3灯芯
+
+=== 第 2 关 LumenTrail_Level02 ===
+  OK    关卡正常进入并找到场景里的光屑与灯芯 [光屑=11 灯芯=3 GameManager=True]
+  OK    全部光屑=三帧新星晶（无旧 dust 帧残留） [每次采样全为新帧=88/88 出现帧=endless_dust_0,endless_dust_2,endless_dust_1]
+  OK    全部灯芯=三帧新曜光星核（无旧 wick 帧残留） [每次采样全为新帧=24/24 出现帧=endless_light_2,endless_light_0,endless_light_1]
+  OK    每枚光屑/灯芯都有独立径向柔光层 [星晶柔光=88/88 星核柔光=24/24]
+  OK    剧情 HUD 光屑/灯芯图标同步换新美术 [dustIcon=endless_dust_0 wickIcon=endless_light_0]
+  INFO  原有收集逻辑/数量未动：DustTotal=11 totalWicks=3 场景组件=11光屑/3灯芯
+
+=== 第 3 关 LumenTrail_Level03 ===
+  OK    关卡正常进入并找到场景里的光屑与灯芯 [光屑=15 灯芯=3 GameManager=True]
+  OK    全部光屑=三帧新星晶（无旧 dust 帧残留） [每次采样全为新帧=120/120 出现帧=endless_dust_1,endless_dust_0,endless_dust_2]
+  OK    全部灯芯=三帧新曜光星核（无旧 wick 帧残留） [每次采样全为新帧=24/24 出现帧=endless_light_2,endless_light_0,endless_light_1]
+  OK    每枚光屑/灯芯都有独立径向柔光层 [星晶柔光=120/120 星核柔光=24/24]
+  OK    剧情 HUD 光屑/灯芯图标同步换新美术 [dustIcon=endless_dust_0 wickIcon=endless_light_0]
+  INFO  原有收集逻辑/数量未动：DustTotal=15 totalWicks=3 场景组件=15光屑/3灯芯
+
+=== 第 4 关 LumenTrail_Level04 ===
+  OK    关卡正常进入并找到场景里的光屑与灯芯 [光屑=10 灯芯=3 GameManager=True]
+  OK    全部光屑=三帧新星晶（无旧 dust 帧残留） [每次采样全为新帧=80/80 出现帧=endless_dust_1,endless_dust_2,endless_dust_0]
+  OK    全部灯芯=三帧新曜光星核（无旧 wick 帧残留） [每次采样全为新帧=24/24 出现帧=endless_light_2,endless_light_0,endless_light_1]
+  OK    每枚光屑/灯芯都有独立径向柔光层 [星晶柔光=80/80 星核柔光=24/24]
+  OK    剧情 HUD 光屑/灯芯图标同步换新美术 [dustIcon=endless_dust_0 wickIcon=endless_light_0]
+  INFO  原有收集逻辑/数量未动：DustTotal=10 totalWicks=3 场景组件=10光屑/3灯芯
+
+=== 第 5 关 LumenTrail_Level05 ===
+  OK    关卡正常进入并找到场景里的光屑与灯芯 [光屑=13 灯芯=3 GameManager=True]
+  OK    全部光屑=三帧新星晶（无旧 dust 帧残留） [每次采样全为新帧=104/104 出现帧=endless_dust_2,endless_dust_1,endless_dust_0]
+  OK    全部灯芯=三帧新曜光星核（无旧 wick 帧残留） [每次采样全为新帧=24/24 出现帧=endless_light_2,endless_light_0,endless_light_1]
+  OK    每枚光屑/灯芯都有独立径向柔光层 [星晶柔光=104/104 星核柔光=24/24]
+  OK    剧情 HUD 光屑/灯芯图标同步换新美术 [dustIcon=endless_dust_0 wickIcon=endless_light_0]
+  INFO  原有收集逻辑/数量未动：DustTotal=13 totalWicks=3 场景组件=13光屑/3灯芯
+
+=== 结论：检查 25 项，通过 25，失败 0 ===

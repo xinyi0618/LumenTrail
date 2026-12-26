@@ -9,6 +9,7 @@ namespace LumenTrail
         public int value = 1;
 
         SpriteRenderer sr;
+        SpriteRenderer halo;
         Vector3 home;
         float phase, t;
         bool taken;
@@ -19,6 +20,17 @@ namespace LumenTrail
         {
             sr = GetComponent<SpriteRenderer>();
             LumenFx.ApplyPulse(sr);
+            var haloSp = Art.Get("endless_halo_32");
+            if (haloSp != null)
+            {
+                var hg = new GameObject("PickupGlow");
+                hg.transform.SetParent(transform, false);
+                hg.transform.localPosition = Vector3.zero;
+                hg.transform.localScale = Vector3.one * 0.90f;
+                halo = hg.AddComponent<SpriteRenderer>();
+                halo.sprite = haloSp; halo.color = new Color(1f, 0.72f, 0.28f, 0.36f);
+                halo.sortingOrder = sr != null ? sr.sortingOrder - 1 : 5;
+            }
             home = transform.position;
             phase = Random.Range(0f, Mathf.PI * 2f);
         }
@@ -31,9 +43,16 @@ namespace LumenTrail
 
             if (sr != null)
             {
-                var f = Mathf.FloorToInt(t * 8f) % 4;
-                var s = Art.Get("dust_" + f);
+                // 五关与无尽共用同一套手绘像素星晶：24×24、三帧棱面切光，不再用旧16px圆点。
+                var f = Mathf.FloorToInt(t * 8.5f + phase * 0.22f) % 3; if (f < 0) f += 3;
+                var s = Art.Get("endless_dust_" + f);
                 if (s != null) sr.sprite = s;
+                if (halo != null)
+                {
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(t * 5.2f + phase);
+                    var c = halo.color; c.a = 0.25f + pulse * 0.22f; halo.color = c;
+                    float hs = 0.86f + pulse * 0.14f; halo.transform.localScale = new Vector3(hs, hs, 1f);
+                }
             }
 
             // 磁铁生效时：飞向玩家

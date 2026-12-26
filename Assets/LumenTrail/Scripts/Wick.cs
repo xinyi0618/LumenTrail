@@ -7,6 +7,7 @@ namespace LumenTrail
     public class Wick : MonoBehaviour
     {
         SpriteRenderer sr;
+        SpriteRenderer halo;
         Light glow;
         float t;
         bool taken;
@@ -17,6 +18,17 @@ namespace LumenTrail
         {
             sr = GetComponent<SpriteRenderer>();
             LumenFx.ApplyPulse(sr);
+            var haloSp = Art.Get("endless_halo_64");
+            if (haloSp != null)
+            {
+                var hg = new GameObject("PickupGlow");
+                hg.transform.SetParent(transform, false);
+                hg.transform.localPosition = Vector3.zero;
+                hg.transform.localScale = Vector3.one * 1.05f;
+                halo = hg.AddComponent<SpriteRenderer>();
+                halo.sprite = haloSp; halo.color = new Color(1f, 0.78f, 0.38f, 0.60f);
+                halo.sortingOrder = sr != null ? sr.sortingOrder - 1 : 5;
+            }
 
             var go = new GameObject("glow");
             go.transform.SetParent(transform, false);
@@ -35,9 +47,16 @@ namespace LumenTrail
 
             if (sr != null)
             {
-                var f = Mathf.FloorToInt(t * 5f) % 2;
-                var s = Art.Get("wick_" + f);
+                // 灯芯=五关里的高阶光点：40×40曜光星核，三帧星子旋转/明暗呼吸，与无尽光点同源。
+                var f = Mathf.FloorToInt(t * 5.2f) % 3;
+                var s = Art.Get("endless_light_" + f);
                 if (s != null) sr.sprite = s;
+                if (halo != null)
+                {
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(t * 4.6f);
+                    var c = halo.color; c.a = 0.47f + pulse * 0.24f; halo.color = c;
+                    float hs = 1.03f + pulse * 0.12f; halo.transform.localScale = new Vector3(hs, hs, 1f);
+                }
             }
 
             if (glow != null)

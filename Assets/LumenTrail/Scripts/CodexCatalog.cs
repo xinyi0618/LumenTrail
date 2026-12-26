@@ -98,12 +98,12 @@ namespace LumenTrail
             list.Add(new CodexEntry
             {
                 id = "dust", name = "光屑", desc = "散落在关卡里的微光，集齐后才能点亮灯塔。",
-                sprite = "dust_0", unlocked = true, tint = new Color(1f, 0.9f, 0.55f)
+                sprite = "endless_dust_0", unlocked = true, tint = Color.white
             });
             list.Add(new CodexEntry
             {
                 id = "wick", name = "灯芯", desc = "每关三枚，常藏在高处；集齐且满血可得 S 级。",
-                sprite = "wick_0", unlocked = true, tint = new Color(1f, 0.86f, 0.5f)
+                sprite = "endless_light_0", unlocked = true, tint = Color.white
             });
 
             for (var i = 0; i < Pickups.Length; i++)
