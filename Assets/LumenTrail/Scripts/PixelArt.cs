@@ -141,7 +141,7 @@ namespace LumenTrail
             int frame;
             if (TryParseHero(key, out cdef, out pose, out frame))
             {
-                // 霜绯 96x120；琳奈/心月狐/清宵为参考官方正脸/全身资料后重制成的 192x240 限色 2D 像素画（见 ArtBaker 保留清单）。
+                // 霜绯 96x120；琳奈/心月狐/清宵为原创手制的 192x240 正面 2D 角色原画（造型/配色/服装参考官方公开角色资料，不含贴图）（见 ArtBaker 保留清单）。
                 if (cdef.id == "shuangfei") { w = 96; h = 120; }
                 else if (cdef.premium) { w = 192; h = 240; }
                 else { w = 32; h = 40; }

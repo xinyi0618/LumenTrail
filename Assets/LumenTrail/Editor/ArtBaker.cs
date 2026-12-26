@@ -24,7 +24,7 @@ namespace LumenTrail.EditorTools
             var n = 0;
             foreach (var key in PixelArt.Keys)
             {
-                // 这三位采用参考官方正脸/全身资料后重制的限色 2D 像素画，由 Tools/wuwa_pixelart_pipeline.py 维护；
+                // 这三位采用原创手制的正面 2D 角色原画（非贴图/非截图转换），由 Tools/wuwa_original_2d.py 维护；
                 // 不得用旧程序化像素图覆盖（它们是真正的最终美术，不是临时缓存）。
                 if (IsOfficialReferenceKey(key)) continue;
                 var path = ResFolder + "/" + key + ".png";
@@ -50,7 +50,7 @@ namespace LumenTrail.EditorTools
             return key.StartsWith("hero_xingrong_") || key.StartsWith("hero_luxi_") || key.StartsWith("hero_feiye_");
         }
 
-        /// <summary>二维像素重绘资源的导入设置：192×240、PPU192、Point 硬边，64 色/角色。</summary>
+        /// <summary>原创二维角色原画的导入设置：192×240、PPU192、Point。</summary>
         public static void ConfigureWuwaReferenceSprites()
         {
             var n = 0;
@@ -79,7 +79,7 @@ namespace LumenTrail.EditorTools
                     n++;
                 }
             }
-            Debug.Log("[ArtBaker] 2D限色像素重绘资源已配置：" + n + " 张（192×240 / PPU192 / Point / 64色）");
+            Debug.Log("[ArtBaker] 原创2D角色原画已配置：" + n + " 张（192×240 / PPU192 / Point / 原创手制）");
         }
 
         /// <summary>

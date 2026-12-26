@@ -3,7 +3,7 @@ using UnityEngine;
 namespace LumenTrail
 {
     /// <summary>
-    /// 月相商城角色美术：霜绯仍为 96×120 手绘；琳奈/心月狐/清宵改用参考后重制的 2D 限色像素画 192×240，
+    /// 月相商城角色美术：霜绯仍为 96×120 手绘；琳奈/心月狐/清宵改用原创手制的正面 192×240 2D 角色原画，
     /// 由 Tools/wuwa_official_sprite_pipeline.py 烘焙，ArtBaker 不会用程序化像素覆盖它们。
     /// </summary>
     public static partial class PixelArt
@@ -62,7 +62,7 @@ namespace LumenTrail
         static Color32[] PremiumHeroPixels(CharacterDef d, string pose, int frame)
         {
             if (d.id == "shuangfei") return PSwordHeroPixels(d, pose, frame);
-            // 这三位已转入独立的 2D 像素重绘资源（Resources/LumenTrail/hero_{id}_{pose}.png）。
+            // 这三位已转入独立的原创正面 2D 角色原画资源（Resources/LumenTrail/hero_{id}_{pose}.png）。
             return null;
         }
 
