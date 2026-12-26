@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using UnityEngine;
@@ -109,6 +110,33 @@ namespace LumenTrail
     {
         public const string BaseVersion = "1.0.1";
         public const int Schema = 1;
+        [StructLayout(LayoutKind.Sequential)]
+        struct WinStartupInfo
+        {
+            public int cb; public IntPtr lpReserved, lpDesktop, lpTitle;
+            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+            public short wShowWindow, cbReserved2; public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct WinProcessInfo { public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId; }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool CreateProcessW(string lpApplicationName, StringBuilder lpCommandLine, IntPtr lpProcessAttributes, IntPtr lpThreadAttributes, bool bInheritHandles, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref WinStartupInfo lpStartupInfo, out WinProcessInfo lpProcessInformation);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr hObject);
+
+        /// <summary>IL2CPP 下 .NET Process.Start 的 Win32 包装可能返回 Native error=Success；直接调 CreateProcessW 并关闭继承句柄。</summary>
+        static bool StartDemoServerNative(string exe, string args, string dir, out int pid)
+        {
+            pid = 0;
+            var si = new WinStartupInfo(); si.cb = Marshal.SizeOf(typeof(WinStartupInfo));
+            var cmd = new StringBuilder("\"" + exe + "\" " + args);
+            WinProcessInfo pi;
+            bool ok = CreateProcessW(exe, cmd, IntPtr.Zero, IntPtr.Zero, false, 0x08000000u, IntPtr.Zero, dir, ref si, out pi);
+            if (!ok) return false;
+            pid = pi.dwProcessId;
+            if (pi.hThread != IntPtr.Zero) CloseHandle(pi.hThread);
+            if (pi.hProcess != IntPtr.Zero) CloseHandle(pi.hProcess);
+            return true;
+        }
         public static string LastMessage = "未检查";
         public static HotUpdateConfig Config = new HotUpdateConfig();
         public static HotManifest LastManifest;
@@ -179,16 +207,45 @@ namespace LumenTrail
                     string exe = Path.Combine(dir, "LumenTrailHotUpdateServer.exe");
                     string updates = Path.Combine(dir, "Updates");
                     if (!File.Exists(exe) || !File.Exists(Path.Combine(updates, "manifest.json"))) continue;
-                    var psi = new System.Diagnostics.ProcessStartInfo
+                    string launchArgs = "--port " + uri.Port + " --dir \"" + updates + "\" --exit-with-pid " + System.Diagnostics.Process.GetCurrentProcess().Id;
+                    System.Diagnostics.Process p = null;
+                    try
                     {
-                        FileName = exe,
-                        WorkingDirectory = dir,
-                        Arguments = "--port " + uri.Port + " --dir \"" + updates + "\" --exit-with-pid " + System.Diagnostics.Process.GetCurrentProcess().Id,
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                        WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
-                    };
-                    var p = System.Diagnostics.Process.Start(psi);
+                        p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = exe, WorkingDirectory = dir, Arguments = launchArgs,
+                            UseShellExecute = false, CreateNoWindow = true,
+                            WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
+                        });
+                    }
+                    catch (Exception first)
+                    {
+                        // IL2CPP 的 Process.Start(UseShellExecute=false) 在部分 Windows 环境返回 Win32 false+failure；
+                        // 回退到 ShellExecute 启动同一个随包 exe（仍带 --exit-with-pid 看门狗）。只用于本机回环静态演示服务。
+                        Debug.LogWarning("[HotUpdate] 直接拉起失败，尝试 ShellExecute：pid=" + System.Diagnostics.Process.GetCurrentProcess().Id + " · " + first.Message);
+                        try
+                        {
+                            p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = exe, WorkingDirectory = dir, Arguments = launchArgs,
+                                UseShellExecute = true, WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
+                            });
+                        }
+                        catch (Exception second)
+                        {
+                            Debug.LogWarning("[HotUpdate] ShellExecute 也失败：" + second.Message + "；改用 kernel32!CreateProcessW");
+                            int npid;
+                            if (StartDemoServerNative(exe, launchArgs, dir, out npid))
+                            {
+                                started = true;
+                                LastMessage = "已自动拉起本机热更演示服务 pid=" + npid + " (CreateProcessW)";
+                                Debug.Log("[HotUpdate] " + LastMessage + " dir=" + dir);
+                                for (int i = 0; i < 12 && !TcpReady(uri.Host, uri.Port, 80); i++) System.Threading.Thread.Sleep(60);
+                                return true;
+                            }
+                            Debug.LogWarning("[HotUpdate] CreateProcessW 也失败：" + Marshal.GetLastWin32Error());
+                        }
+                    }
                     if (p != null)
                     {
                         started = true;
