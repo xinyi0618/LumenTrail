@@ -60,6 +60,11 @@ namespace LumenTrail
         readonly List<float> starSpeeds = new List<float>();
         readonly List<Transform> clouds = new List<Transform>();
         readonly List<float> cloudSpeeds = new List<float>();
+        readonly List<Transform> farForest = new List<Transform>();
+        readonly List<float> farForestSpeeds = new List<float>();
+        readonly List<Transform> motes = new List<Transform>();
+        readonly List<Vector3> moteHome = new List<Vector3>();
+        readonly List<float> motePhases = new List<float>();
 
         System.Random rng;
         float cursorX = 14f;
@@ -216,19 +221,33 @@ namespace LumenTrail
                 var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = whiteSprite; sr.color = palette[i % palette.Length]; sr.sortingOrder = -900;
                 stars.Add(go.transform); starSpeeds.Add(UnityEngine.Random.Range(0.10f, 0.42f));
             }
-            // 五关同款像素云：蓝色精灵云在夜空中缓慢漂浮；纯背景装饰，不参与碰撞/判定。
+            // 五关同款像素云：三层大小不一的蓝云铺满夜空，缓慢漂移；纯背景装饰，不参与碰撞/判定。
             var cloudKeys = new[] { "cloud_0", "cloud_1" };
-            for (var i = 0; i < 8; i++)
+            for (var i = 0; i < 15; i++)
             {
                 var sprite = Art.Get(cloudKeys[i % cloudKeys.Length]);
                 if (sprite == null) continue;
                 var go = new GameObject("EndlessCloud"); go.transform.SetParent(starRoot, false);
-                go.transform.localPosition = new Vector3(UnityEngine.Random.Range(-17f, 17f), UnityEngine.Random.Range(-0.6f, 5.8f), 10f);
-                float sc = UnityEngine.Random.Range(1.9f, 3.4f);
+                go.transform.localPosition = new Vector3(-21f + i * 3.1f + UnityEngine.Random.Range(-0.8f, 0.8f), UnityEngine.Random.Range(-1.0f, 6.2f), 10f);
+                float sc = UnityEngine.Random.Range(1.15f, 3.15f);
                 go.transform.localScale = new Vector3(sc, sc, 1f);
                 var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = sprite; sr.sortingOrder = -890;
-                sr.color = new Color(0.56f, 0.68f, 0.96f, UnityEngine.Random.Range(0.28f, 0.46f));
-                clouds.Add(go.transform); cloudSpeeds.Add(UnityEngine.Random.Range(0.16f, 0.52f));
+                sr.color = new Color(0.56f, 0.68f, 0.96f, UnityEngine.Random.Range(0.20f, 0.44f));
+                clouds.Add(go.transform); cloudSpeeds.Add(UnityEngine.Random.Range(0.12f, 0.42f));
+            }
+            // 远景雾林：淡蓝色的大树剪影贴着地平线，和漂云/星星一起构成有纵深的三层夜空背景。
+            for (var i = 0; i < 13; i++)
+            {
+                var sprite = Art.Get(i % 2 == 0 ? "tree_0" : "tree_1");
+                if (sprite == null) continue;
+                var go = new GameObject("FarForestSilhouette"); go.transform.SetParent(starRoot, false);
+                float sc = UnityEngine.Random.Range(1.35f, 2.35f);
+                go.transform.localPosition = new Vector3(-22f + i * 3.5f + UnityEngine.Random.Range(-0.8f, 0.8f), -2.92f + 1.25f * sc, 10f);
+                go.transform.localScale = new Vector3(sc, sc, 1f);
+                var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = sprite;
+                sr.color = new Color(0.22f, 0.34f, 0.52f, UnityEngine.Random.Range(0.38f, 0.60f));
+                sr.sortingOrder = -885;
+                farForest.Add(go.transform); farForestSpeeds.Add(UnityEngine.Random.Range(0.12f, 0.27f));
             }
         }
 
@@ -295,6 +314,19 @@ namespace LumenTrail
                 else { sr.sprite = whiteSprite; sr.color = new Color(0.46f, 0.30f, 0.20f, 1f); sr.transform.localScale = new Vector3(0.98f, 0.98f, 1f); }
                 sr.sortingOrder = -4;
             }
+            // 木台左端挂一盏暖色像素灯（五关同款 lantern），只作装饰，不参与碰撞。
+            var lamp = Art.Get("lantern_" + Mathf.Abs(startCol + width) % 3);
+            if (lamp != null)
+            {
+                var lgo = new GameObject("PlatformLantern"); lgo.transform.SetParent(root.transform, false);
+                lgo.transform.localPosition = new Vector3(-width * 0.5f + 0.32f, 0.80f, 0.1f); lgo.transform.localScale = Vector3.one * 0.62f;
+                var lsr = lgo.AddComponent<SpriteRenderer>(); lsr.sprite = lamp; lsr.color = new Color(1f, 0.92f, 0.72f, 0.96f); lsr.sortingOrder = 2;
+                if (sparkleSprite != null)
+                {
+                    var glow = new GameObject("LanternGlow"); glow.transform.SetParent(lgo.transform, false); glow.transform.localPosition = new Vector3(0f, 0f, 0.02f); glow.transform.localScale = Vector3.one * 2.3f;
+                    var gsr = glow.AddComponent<SpriteRenderer>(); gsr.sprite = sparkleSprite; gsr.color = new Color(1f, 0.78f, 0.38f, 0.25f); gsr.sortingOrder = 1;
+                }
+            }
         }
 
         void AddDecorSprite(Transform chunkRoot, float chunkMid, string key, float worldColX, float y, int order, Color? tint = null, float scale = 1f, bool flip = false)
@@ -306,6 +338,113 @@ namespace LumenTrail
             var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = s; sr.color = tint ?? Color.white; sr.sortingOrder = order;
         }
 
+        void AddGlowSpot(Transform parent, Vector3 localPos, Color color, float scale, int order)
+        {
+            if (sparkleSprite == null) return;
+            var go = new GameObject("Glow"); go.transform.SetParent(parent, false); go.transform.localPosition = localPos; go.transform.localScale = Vector3.one * scale;
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = sparkleSprite; sr.color = color; sr.sortingOrder = order;
+        }
+
+        void AddLanternDecor(Transform root, float mid, float worldX, float y = 0.58f, float scale = 0.86f)
+        {
+            var s = Art.Get("lantern_" + ((int)Mathf.Round(worldX)) % 3);
+            if (s == null) return;
+            var go = new GameObject("Decor_Lantern"); go.transform.SetParent(root, false);
+            go.transform.localPosition = new Vector3(worldX - mid, y, 0.17f); go.transform.localScale = Vector3.one * scale;
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = s; sr.color = new Color(1f, 0.93f, 0.76f, 0.96f); sr.sortingOrder = -5;
+            AddGlowSpot(go.transform, new Vector3(0f, 0f, 0.03f), new Color(1f, 0.78f, 0.38f, 0.20f), 2.6f, -6);
+        }
+
+        void AddStoneBlock(Transform root, float mid, int col, int row, Color tint)
+        {
+            var s = Art.Get(((col + row) & 1) == 0 ? "stone" : "stone_b");
+            if (s == null) return;
+            var go = new GameObject("RuinBlock"); go.transform.SetParent(root, false);
+            go.transform.localPosition = new Vector3(col + 0.5f - mid, row + 0.5f, 0.12f);
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = s; sr.color = tint; sr.sortingOrder = -9;
+        }
+
+        /// <summary>远景石质遗迹（纯装饰、排序在树与玩法元素之后）：每段不同——残拱/断塔/断柱，让中景不再是空夜空。</summary>
+        void BuildRuinDecor(Transform root, float mid, int start, int len, int variant)
+        {
+            var tint = new Color(0.43f, 0.55f, 0.82f, 0.62f);
+            if (variant % 3 == 0)
+            {
+                int bx = start + len - 16;
+                for (var r = 0; r < 3; r++) { AddStoneBlock(root, mid, bx, r, tint); AddStoneBlock(root, mid, bx + 4, r, tint); }
+                for (var c = 0; c <= 3; c++) AddStoneBlock(root, mid, bx + c, 3, tint);
+                AddStoneBlock(root, mid, bx, 4, tint);
+                AddStoneBlock(root, mid, bx + 1, 4, tint);
+                AddDecorSprite(root, mid, "grass", bx + 5f, 0.16f, -6, new Color(0.76f, 1f, 0.86f, 0.96f));
+                AddLanternDecor(root, mid, bx + 2.1f, 0.55f, 0.75f);
+            }
+            else if (variant % 3 == 1)
+            {
+                int bx = start + 3;
+                int[] heights = { 5, 4, 3 };
+                for (var c = 0; c < 3; c++) for (var r = 0; r < heights[c]; r++) AddStoneBlock(root, mid, bx + c, r, tint);
+                AddStoneBlock(root, mid, bx + 3, 0, tint);
+                AddDecorSprite(root, mid, "bush", bx + 4.0f, 0.31f, -7);
+                AddDecorSprite(root, mid, "glowflower", bx + 2.5f, 0.34f, -6, new Color(0.62f, 1f, 0.92f, 1f));
+            }
+            else
+            {
+                int bx = start + len - 11;
+                for (var r = 0; r < 4; r++) AddStoneBlock(root, mid, bx, r, tint);
+                for (var r = 0; r < 2; r++) AddStoneBlock(root, mid, bx + 3, r, tint);
+                AddStoneBlock(root, mid, bx + 1, 3, tint);
+                AddStoneBlock(root, mid, bx + 2, 3, tint);
+                AddDecorSprite(root, mid, "grass", bx + 4f, 0.16f, -6, new Color(0.76f, 1f, 0.86f, 0.96f));
+            }
+        }
+
+        void AddMote(Transform root, float mid, float worldX, float y, Color color, float scale)
+        {
+            if (sparkleSprite == null) return;
+            var go = new GameObject("Firefly"); go.transform.SetParent(root, false);
+            var home = new Vector3(worldX - mid, y, 0.18f); go.transform.localPosition = home;
+            go.transform.localScale = Vector3.one * scale;
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = sparkleSprite; sr.color = color; sr.sortingOrder = -4;
+            motes.Add(go.transform); moteHome.Add(home); motePhases.Add((float)rng.NextDouble() * 6.28f);
+        }
+
+        /// <summary>每段都铺满可读的中景：雾林、远景遗迹、三层树/灌木、花草蘑菇石灯、12只明暗萤火，关卡画面不再只有一块板。</summary>
+        void DecorateChunk(Transform root, float mid, int start, int len)
+        {
+            int variant = chunkIndex;
+            BuildRuinDecor(root, mid, start, len, variant);
+            // 三层前后错落的树：近树清晰，后层树稍小偏蓝，形成雾林纵深。
+            AddDecorSprite(root, mid, variant % 3 == 1 ? "tree_1" : "tree_0", start + 2.2f, 1.25f, -7, null, 1.0f, variant % 2 == 1);
+            AddDecorSprite(root, mid, variant % 3 == 0 ? "tree_1" : "tree_0", start + len * 0.40f, 1.12f, -8, new Color(0.72f, 0.84f, 0.96f, 0.96f), 0.87f, variant % 2 == 0);
+            AddDecorSprite(root, mid, variant % 3 == 2 ? "tree_0" : "tree_1", start + len - 2.4f, 1.25f, -7, null, 0.94f, variant % 2 == 1);
+            // 连续花草带 + 偶尔的路牌/石灯；全部在玩法元素后面，不挡金币、障碍和角色。
+            var gardenKeys = new[] { "bush", "glowflower", "grass", "mushroom", "bush", "rock_0", "grass", "glowflower", "sign", "bush", "rock_1", "mushroom" };
+            for (var i = 0; i < 12; i++)
+            {
+                float x = start + 1.1f + i * (len - 2.2f) / 11f;
+                string key = gardenKeys[(variant * 5 + i * 7) % gardenKeys.Length];
+                Color? tint = null; float y = 0.31f, sc = 0.90f;
+                if (key == "grass") { y = 0.16f; sc = 0.9f + ((variant + i) % 3) * 0.10f; tint = new Color(0.78f, 1f, 0.84f, 0.97f); }
+                else if (key == "glowflower") { y = 0.34f; tint = new Color(0.62f, 1f, 0.92f, 1f); }
+                else if (key == "sign") { y = 0.50f; }
+                else if (key == "rock_0" || key == "rock_1") { y = 0.25f; sc = 1.05f; }
+                else if (key == "mushroom") { sc = 0.95f; }
+                else { sc = 0.86f + ((i + variant) % 3) * 0.08f; }
+                AddDecorSprite(root, mid, key, x, y, key == "bush" ? -7 : -6, tint, sc, ((i + variant) % 2) == 1);
+            }
+            AddLanternDecor(root, mid, start + 6.6f, 0.57f, 0.80f);
+            AddLanternDecor(root, mid, start + len - 6.4f, 0.57f, 0.78f);
+            // 暖金与青绿萤火，填亮空中留白并有轻微呼吸漂浮。
+            for (var i = 0; i < 12; i++)
+            {
+                float mx = start + 0.8f + (float)rng.NextDouble() * (len - 1.6f);
+                float my = 1.0f + (float)rng.NextDouble() * 4.7f;
+                bool warm = i % 3 != 1;
+                var col = warm ? new Color(1f, 0.86f, 0.52f, 0.30f + (float)rng.NextDouble() * 0.25f) : new Color(0.55f, 1f, 0.88f, 0.22f + (float)rng.NextDouble() * 0.22f);
+                AddMote(root, mid, mx, my, col, 0.16f + (float)rng.NextDouble() * 0.23f);
+            }
+        }
+
         // ============================================================ 关卡生成（连续轨道，不再有坠落；靠障碍和提速形成难度）
         void SpawnChunk()
         {
@@ -315,15 +454,8 @@ namespace LumenTrail
             CreateFloor(start, end);
             var root = chunks[chunks.Count - 1].go.transform;
             var mid = (start + end) * 0.5f;
-            // 地面边缘种五关同款像素树/灌木/草花（装饰在目标物和英雄后面；不参与碰撞，避免挡视线）。
-            if (chunkIndex % 2 == 0) AddDecorSprite(root, mid, chunkIndex % 4 == 0 ? "tree_0" : "tree_1", start + 2.0f, 1.25f, -7);
-            else AddDecorSprite(root, mid, "bush", start + 2.2f, 0.31f, -7);
-            if (len >= 24)
-            {
-                if (chunkIndex % 3 == 0) AddDecorSprite(root, mid, "bush", end - 2.2f, 0.31f, -7, null, 0.9f, chunkIndex % 2 == 1);
-                else if (chunkIndex % 3 == 1) AddDecorSprite(root, mid, "tree_1", end - 2.4f, 1.25f, -7, null, 0.9f, true);
-                else { AddDecorSprite(root, mid, "grass", start + 4.3f, 0.16f, -6); AddDecorSprite(root, mid, "mushroom", end - 2.1f, 0.31f, -6); }
-            }
+            // 每段铺满雾林/遗迹/树丛/花草/石灯/萤火；全部是装饰层，不参与碰撞/判定。
+            DecorateChunk(root, mid, start, len);
             var center = start + len * 0.54f;
             int kind;
             if (chunkIndex == 0) kind = 0;
@@ -454,63 +586,90 @@ namespace LumenTrail
             obstaclesSpawned++;
         }
 
+        /// <summary>一块带奖励的木平台：木块+暖灯+顶部光屑线+右端光点。所有平台都走真实 BoxCollider2D，可落脚。</summary>
+        void CreateRewardDeck(Transform root, float mid, int startCol, int width, float topY)
+        {
+            CreateWoodPlatform(root, mid, startCol, width, topY);
+            for (var i = 0; i < width; i++)
+                AddDust(startCol + 0.55f + i * (width - 1.1f) / Mathf.Max(1, width - 1), topY + 0.78f + Mathf.Sin(i * 1.25f) * 0.07f);
+            AddLightPoint(startCol + width - 1.0f, topY + 1.02f);
+        }
+
+        void GroundTrail(float fromX, int count, float y = 1.05f, float step = 0.82f)
+        {
+            for (var i = 0; i < count; i++) AddDust(fromX + i * step, y + Mathf.Sin(i * 0.9f) * 0.10f);
+        }
+
         void SpawnPattern(int kind, float start, float len, float ox)
         {
+            var root = chunks[chunks.Count - 1].go.transform;
+            var mid = start + len * 0.5f;
+            int si = Mathf.RoundToInt(start), ei = Mathf.RoundToInt(start + len);
             if (kind == 0)
             {
-                // 地面收集段：草地光屑线 + 一枚跳起可吃的光点。
-                for (var i = 0; i < 7; i++) AddDust(start + 5.0f + i * 1.0f, 1.05f + Mathf.Sin(i * 0.8f) * 0.24f);
-                AddLightPoint(start + 11.0f, 2.45f);
+                // 阶梯木台收集段：低台(2.65)+高台(4.55)双路线，配地面引导光屑与空中弧线，不再只有一个孤零零的板。
+                CreateRewardDeck(root, mid, si + 4, 4, 2.65f);
+                CreateRewardDeck(root, mid, si + 10, 4, 4.55f);
+                GroundTrail(start + 1.4f, 3);
+                for (var i = 0; i < 5; i++) AddDust(si + 15.0f + i * 1.0f, 1.10f + Mathf.Sin(i * 0.8f) * 0.24f);
+                AddLightPoint(si + 16, 3.42f);
             }
             else if (kind == 1)
             {
-                // 五关式木块平台：从下方可以安全跑过；提前跳跃可落到木板顶，木板上的光点只有上去才好吃到。
-                int pStart = Mathf.RoundToInt(ox) - 2;
-                const int width = 5; const float topY = 2.65f;
-                CreateWoodPlatform(chunks[chunks.Count - 1].go.transform, (start + (start + len)) * 0.5f, pStart, width, topY);
-                AddDecorSprite(chunks[chunks.Count - 1].go.transform, start + len * 0.5f, "grass", pStart - 0.25f, 0.16f, -6);
-                for (var i = 0; i < 5; i++) AddDust(pStart + 0.55f + i * 0.96f, topY + 0.78f + Mathf.Sin(i * 1.3f) * 0.08f);
-                // 光点放在木板靠右端（正常提前起跳的落点附近），保证“上板就能吃到”；板中央留给光屑线。
-                AddLightPoint(pStart + width - 1.0f, topY + 1.02f);
-                // 地面引导：平台前一段光屑（平跑或起跳前都能吃）。
-                for (var i = 0; i < 4; i++) AddDust(start + 4.5f + i * 0.9f, 1.05f);
-            }
-            else if (kind == 2)
-            {
-                // 一簇地刺：起跳越过；上方弧形光屑，最高处悬一枚光点鼓励跳跃。
-                var sx = Mathf.RoundToInt(ox);
-                AddObstacle(ObstacleKind.Spikes, sx);
-                for (var i = -2; i <= 2; i++) AddDust(sx + i * 1.0f, 3.00f - i * i * 0.30f);
-                AddLightPoint(sx, 3.65f);
-                for (var i = 0; i < 3; i++) AddDust(sx + 3.2f + i * 1.0f, 1.05f);
-            }
-            else if (kind == 3)
-            {
-                // 第一关同款棘苔带：必须滑铲穿过，滑行时贴地拾取带内光屑/光点。
-                var sx = Mathf.RoundToInt(ox);
-                AddObstacle(ObstacleKind.Thorns, sx);
-                for (var i = -1; i <= 1; i++) AddDust(sx + i * 1.0f, 0.43f);
-                AddLightPoint(sx, 0.50f);
-                for (var i = 0; i < 3; i++) AddDust(sx - 4.2f - i * 1.0f, 1.05f);
-                for (var i = 0; i < 3; i++) AddDust(sx + 3.0f + i * 1.0f, 1.05f);
-            }
-            else if (kind == 4)
-            {
-                // 必蹲低拱：紫蓝夜幕下的悬顶草皮土块，蹲下(S/↓)或滑铲(C)从下面钻过并吃低位光点。
-                var sx = Mathf.RoundToInt(ox);
-                AddObstacle(ObstacleKind.LowTunnel, sx);
-                for (var i = -1; i <= 1; i++) AddDust(sx + i * 1.05f, 0.45f);
-                AddLightPoint(sx, 0.52f);
-                for (var i = 0; i < 3; i++) AddDust(sx - 4.3f - i * 1.0f, 1.05f);
+                // 双层木台：低台5格(2.65)可提前起跳落脚；其右上方再接4格高台(4.85)，沿低台跑再跳可上高台。
+                int pStart = Mathf.Clamp(Mathf.RoundToInt(ox) - 2, si + 6, ei - 11);
+                CreateRewardDeck(root, mid, pStart, 5, 2.65f);
+                CreateRewardDeck(root, mid, pStart + 6, 4, 4.85f);
+                GroundTrail(start + 1.7f, 5, 1.05f, 1.05f);
+                for (var i = 0; i < 5; i++) AddDust(pStart + 5.3f + i * 0.9f, 1.08f + Mathf.Sin(i * 0.9f) * 0.17f);
             }
             else
             {
-                // 叠木箱：冲刺撞碎（光屑线沿中路，鼓励冲刺）；高跳也可以越过箱顶。
-                var sx = Mathf.RoundToInt(ox);
-                AddObstacle(ObstacleKind.Crates, sx);
-                for (var i = -3; i <= 3; i++) AddDust(sx + i * 1.0f, 1.20f);
-                AddLightPoint(sx, 0.95f);
-                for (var i = 0; i < 3; i++) AddDust(sx + 3.0f + i * 1.0f, 1.05f);
+                // 每个机关段都配：起手失误也看得到的安全路灯高台(3格宽，4.55高) + 通过机关后的低奖励木台(4格宽，2.65高)。
+                // 三格高台放起始侧头顶，不挡机关主路线；高跳/二段跳可上去，拿到额外光屑和光点。
+                CreateRewardDeck(root, mid, si + 4, 3, 4.55f);
+                int exitDeck = Mathf.Min(ei - 5, Mathf.RoundToInt(ox) + 4);
+                if (exitDeck >= si + 8 && exitDeck + 4 <= ei) CreateRewardDeck(root, mid, exitDeck, 4, 2.65f);
+
+                if (kind == 2)
+                {
+                    // 地刺：跳跃；上方大弧线光屑 + 弧顶光点；机关前后各一串引导。
+                    var sx = Mathf.RoundToInt(ox);
+                    AddObstacle(ObstacleKind.Spikes, sx);
+                    for (var i = -2; i <= 2; i++) AddDust(sx + i * 1.0f, 3.00f - i * i * 0.30f);
+                    AddLightPoint(sx, 3.65f);
+                    GroundTrail(sx - 7.4f, 5, 1.05f, 0.92f);
+                    GroundTrail(sx + 3.1f, 3, 1.05f, 0.86f);
+                }
+                else if (kind == 3)
+                {
+                    // 棘苔丛：滑铲 C 穿过，滑行中吃低位光屑/光点；头顶高台是另一条风险路线。
+                    var sx = Mathf.RoundToInt(ox);
+                    AddObstacle(ObstacleKind.Thorns, sx);
+                    for (var i = -1; i <= 1; i++) AddDust(sx + i * 1.0f, 0.43f);
+                    AddLightPoint(sx, 0.50f);
+                    GroundTrail(sx - 7.6f, 6, 1.05f, 0.92f);
+                    GroundTrail(sx + 3.0f, 3, 1.05f, 0.86f);
+                }
+                else if (kind == 4)
+                {
+                    // 低拱土崖：S/↓蹲或C滑铲钻过；前后光屑引导，钻行时低位拾取。
+                    var sx = Mathf.RoundToInt(ox);
+                    AddObstacle(ObstacleKind.LowTunnel, sx);
+                    for (var i = -1; i <= 1; i++) AddDust(sx + i * 1.05f, 0.45f);
+                    AddLightPoint(sx, 0.52f);
+                    GroundTrail(sx - 7.8f, 6, 1.05f, 0.92f);
+                    GroundTrail(sx + 2.2f, 2, 1.05f, 0.86f);
+                }
+                else
+                {
+                    // 叠木箱：Shift冲刺撞碎，中路光屑线贯穿；硬撞扣心、高跳也可越过。
+                    var sx = Mathf.RoundToInt(ox);
+                    AddObstacle(ObstacleKind.Crates, sx);
+                    for (var i = -3; i <= 3; i++) AddDust(sx + i * 1.0f, 1.20f);
+                    AddLightPoint(sx, 0.95f);
+                    GroundTrail(sx - 8.0f, 4, 1.05f, 0.92f);
+                }
             }
         }
 
@@ -526,6 +685,10 @@ namespace LumenTrail
             for (var i = chunks.Count - 1; i >= 0; i--) if (chunks[i].endX < line) { if (chunks[i].go != null) Destroy(chunks[i].go); chunks.RemoveAt(i); }
             for (var i = obstacles.Count - 1; i >= 0; i--) if (obstacles[i].gone || obstacles[i].x < line) { if (obstacles[i].go != null) Destroy(obstacles[i].go); obstacles.RemoveAt(i); }
             for (var i = pickups.Count - 1; i >= 0; i--) if (pickups[i].taken || pickups[i].x < line) { if (pickups[i].go != null) Destroy(pickups[i].go); pickups.RemoveAt(i); }
+            if (motes.Count > 260)
+            {
+                for (var i = motes.Count - 1; i >= 0; i--) if (motes[i] == null) { motes.RemoveAt(i); moteHome.RemoveAt(i); motePhases.RemoveAt(i); }
+            }
         }
 
         // ============================================================ 运行状态
@@ -888,6 +1051,17 @@ namespace LumenTrail
             {
                 var tr = clouds[i]; if (tr == null) continue;
                 var p = tr.localPosition; p.x -= cloudSpeeds[i] * dt; if (p.x < -20f) p.x += 40f; tr.localPosition = p;
+            }
+            for (var i = 0; i < farForest.Count; i++)
+            {
+                var tr = farForest[i]; if (tr == null) continue;
+                var p = tr.localPosition; p.x -= farForestSpeeds[i] * dt; if (p.x < -24f) p.x += 48f; tr.localPosition = p;
+            }
+            for (var i = 0; i < motes.Count; i++)
+            {
+                var tr = motes[i]; if (tr == null) continue;
+                var b = moteHome[i];
+                tr.localPosition = new Vector3(b.x + Mathf.Sin(Time.time * 0.8f + motePhases[i]) * 0.16f, b.y + Mathf.Sin(Time.time * 1.7f + motePhases[i]) * 0.20f, b.z);
             }
         }
 
