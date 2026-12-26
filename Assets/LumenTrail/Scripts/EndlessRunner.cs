@@ -33,12 +33,12 @@ namespace LumenTrail
 
         class Pickup
         {
-            public PickupKind kind; public GameObject go; public Vector3 home; public float phase; public float x; public bool taken; public SpriteRenderer sr; public SpriteRenderer glow;
+            public PickupKind kind; public GameObject go; public Vector3 home; public float phase; public float x; public bool taken; public bool missed; public SpriteRenderer sr; public SpriteRenderer glow; public FloorChunk chunk;
         }
 
         class FloorChunk
         {
-            public GameObject go; public float endX;
+            public GameObject go; public float endX; public int pickupTotal; public int pickupTaken; public int pickupMissed; public bool rewarded;
         }
 
         HeroController hero;
@@ -55,6 +55,9 @@ namespace LumenTrail
         Sprite halo32Sprite, halo64Sprite;
         const float DustPickupScale = 0.86f;
         const float LightPickupScale = 0.94f;
+        // 长跑提速更克制：1800m 才到满速，最高约为起速的1.42倍（原2.18倍太难在高速中全收集）。
+        const float MaxRunBonus = 0.42f;
+        const float SpeedRampDistance = 1800f;
         Texture2D whiteTex;
         Transform starRoot;
 
@@ -75,6 +78,9 @@ namespace LumenTrail
         float cursorX = 14f;
         int chunkIndex;
         int pendingKind = -1;
+        int missedDust, missedLight, perfectChunks;
+        FloorChunk spawningChunk;
+        CharacterGuideHud charGuide;
         // 仅测试/自动演示用：外部可指定下一段类型（-2 自动；0 地面收集、1 木板平台、2 地刺、3 荆棘丛需滑铲、4 低拱土崖需蹲/滑、5 叠木箱需冲刺）
         [NonSerialized] public int debugNextPattern = -2;
 
@@ -305,12 +311,12 @@ namespace LumenTrail
         }
 
         /// <summary>五关同款木块平台（platform_l/m/r）：由实心 1×1 木块拼成，可从下方跑过，提前起跳即可落到木板上捡光点。</summary>
-        void CreateWoodPlatform(Transform chunkRoot, float chunkMid, int startCol, int width, float topY)
+        void CreateWoodPlatform(Transform chunkRoot, float chunkMid, int startCol, int width, float topY, bool solid = true, float visualAlpha = 1f)
         {
             var root = new GameObject("WoodPlatform_" + startCol + "_" + width);
             root.transform.SetParent(chunkRoot, false);
             root.transform.localPosition = new Vector3(startCol + width * 0.5f - chunkMid, topY - 0.5f, 0f);
-            var bc = root.AddComponent<BoxCollider2D>(); bc.size = new Vector2(width, 1f); bc.offset = Vector2.zero;
+            if (solid) { var bc = root.AddComponent<BoxCollider2D>(); bc.size = new Vector2(width, 1f); bc.offset = Vector2.zero; }
             for (var i = 0; i < width; i++)
             {
                 var key = i == 0 ? "platform_l" : i == width - 1 ? "platform_r" : "platform_m";
@@ -320,7 +326,8 @@ namespace LumenTrail
                 var sr = tile.AddComponent<SpriteRenderer>();
                 if (s != null) sr.sprite = s;
                 else { sr.sprite = whiteSprite; sr.color = new Color(0.46f, 0.30f, 0.20f, 1f); sr.transform.localScale = new Vector3(0.98f, 0.98f, 1f); }
-                sr.sortingOrder = -4;
+                sr.sortingOrder = solid ? -4 : -6;
+                if (visualAlpha < 0.999f) sr.color = new Color(0.78f, 0.84f, 1f, visualAlpha);
             }
             // 木台左端挂一盏暖色像素灯（五关同款 lantern），只作装饰，不参与碰撞。
             var lamp = Art.Get("lantern_" + Mathf.Abs(startCol + width) % 3);
@@ -328,7 +335,7 @@ namespace LumenTrail
             {
                 var lgo = new GameObject("PlatformLantern"); lgo.transform.SetParent(root.transform, false);
                 lgo.transform.localPosition = new Vector3(-width * 0.5f + 0.32f, 0.80f, 0.1f); lgo.transform.localScale = Vector3.one * 0.62f;
-                var lsr = lgo.AddComponent<SpriteRenderer>(); lsr.sprite = lamp; lsr.color = new Color(1f, 0.92f, 0.72f, 0.96f); lsr.sortingOrder = 2;
+                var lsr = lgo.AddComponent<SpriteRenderer>(); lsr.sprite = lamp; lsr.color = new Color(1f, 0.92f, 0.72f, 0.96f * visualAlpha); lsr.sortingOrder = solid ? 2 : -2;
                 if (sparkleSprite != null)
                 {
                     var glow = new GameObject("LanternGlow"); glow.transform.SetParent(lgo.transform, false); glow.transform.localPosition = new Vector3(0f, 0f, 0.02f); glow.transform.localScale = Vector3.one * 2.3f;
@@ -482,7 +489,9 @@ namespace LumenTrail
                 else if (r < 81) kind = 4; else if (r < 93) kind = 5; else kind = 0;
                 if (kind >= 2 && kind == lastPattern) kind = kind == 5 ? 2 : kind + 1;
             }
+            spawningChunk = chunks[chunks.Count - 1];
             SpawnPattern(kind, start, len, center);
+            spawningChunk = null;
             lastPattern = kind;
             chunkIndex++; cursorX = end;
         }
@@ -512,7 +521,9 @@ namespace LumenTrail
                 glowSr = halo.AddComponent<SpriteRenderer>(); glowSr.sprite = haloSp; glowSr.sortingOrder = 0;
                 glowSr.color = isDust ? new Color(1f, 0.72f, 0.28f, 0.36f) : new Color(1f, 0.78f, 0.38f, 0.64f);
             }
-            pickups.Add(new Pickup { kind = kind, go = go, home = new Vector3(x, y, 0f), phase = x * 0.31f, x = x, sr = sr, glow = glowSr });
+            var pc = new Pickup { kind = kind, go = go, home = new Vector3(x, y, 0f), phase = x * 0.31f, x = x, sr = sr, glow = glowSr, chunk = spawningChunk };
+            if (spawningChunk != null) spawningChunk.pickupTotal++;
+            pickups.Add(pc);
         }
 
         void AddObstacle(ObstacleKind kind, float x)
@@ -615,71 +626,50 @@ namespace LumenTrail
             var root = chunks[chunks.Count - 1].go.transform;
             var mid = start + len * 0.5f;
             int si = Mathf.RoundToInt(start), ei = Mathf.RoundToInt(start + len);
-            if (kind == 0)
+            if (kind == 0 || kind == 1)
             {
-                // 阶梯木台收集段：低台(2.65)+高台(4.55)双路线，配地面引导光屑与空中弧线，不再只有一个孤零零的板。
-                CreateRewardDeck(root, mid, si + 4, 4, 2.65f);
-                CreateRewardDeck(root, mid, si + 10, 4, 4.55f);
-                GroundTrail(start + 1.4f, 3);
-                for (var i = 0; i < 5; i++) AddDust(si + 15.0f + i * 1.0f, 1.10f + Mathf.Sin(i * 0.8f) * 0.24f);
-                AddLightPoint(si + 16, 3.42f);
+                // 每个平台段只有一块真实可落脚木板、且只有这板上一条光屑线+1枚光点。
+                // 其它木板是远景架空栈道（半透明/不碰撞/不放积分），让画面仍然热闹但绝不制造“拿不到的分支”。
+                int width = kind == 0 ? 4 : 5;
+                int pStart = si + (kind == 0 ? 8 : 9);
+                CreateRewardDeck(root, mid, pStart, width, 2.65f);
+                CreateWoodPlatform(root, mid, pStart - 4, 3, 4.65f, false, 0.58f);
+                CreateWoodPlatform(root, mid, pStart + width + 2, 3, 4.95f, false, 0.58f);
+                return;
             }
-            else if (kind == 1)
+            // 机关段同样只有一条正确操作路线上的积分：无额外高台分、无出口台分、无前后诱饵。
+            // 三块远景木板仅作氛围（不可站立、没有光点），不会让玩家误以为必须全跳。
+            var sx = Mathf.RoundToInt(ox);
+            CreateWoodPlatform(root, mid, si + 4, 3, 4.45f, false, 0.52f);
+            CreateWoodPlatform(root, mid, Mathf.RoundToInt(si + len * 0.50f - 1), 4, 5.05f, false, 0.46f);
+            CreateWoodPlatform(root, mid, ei - 8, 4, 4.70f, false, 0.56f);
+            if (kind == 2)
             {
-                // 双层木台：低台5格(2.65)可提前起跳落脚；其右上方再接4格高台(4.85)，沿低台跑再跳可上高台。
-                int pStart = Mathf.Clamp(Mathf.RoundToInt(ox) - 2, si + 6, ei - 11);
-                CreateRewardDeck(root, mid, pStart, 5, 2.65f);
-                CreateRewardDeck(root, mid, pStart + 6, 4, 4.85f);
-                GroundTrail(start + 1.7f, 5, 1.05f, 1.05f);
-                for (var i = 0; i < 5; i++) AddDust(pStart + 5.3f + i * 0.9f, 1.08f + Mathf.Sin(i * 0.9f) * 0.17f);
+                // 地刺：跳过去，光屑/唯一光点全在跳跃弧线上（抬到正常满跳能到的高度，短跳也能凭吸附拿到）。
+                AddObstacle(ObstacleKind.Spikes, sx);
+                for (var i = -2; i <= 2; i++) AddDust(sx + i * 0.92f, 4.28f - i * i * 0.13f);
+                AddLightPoint(sx, 4.32f);
+            }
+            else if (kind == 3)
+            {
+                // 棘苔丛：滑铲穿过，5枚光屑沿低位滑行线、1枚光点在滑行中心。滑行有充分时间吃到整条。
+                AddObstacle(ObstacleKind.Thorns, sx);
+                for (var i = -2; i <= 2; i++) AddDust(sx + i * 0.78f, 0.48f);
+                AddLightPoint(sx, 0.56f);
+            }
+            else if (kind == 4)
+            {
+                // 低拱土崖：S/↓蹲或C滑铲钻过；光屑沿低位走线，光点在拱心。蹲行/滑行都能完整吃到。
+                AddObstacle(ObstacleKind.LowTunnel, sx);
+                for (var i = -2; i <= 2; i++) AddDust(sx + i * 0.80f, 0.48f);
+                AddLightPoint(sx, 0.56f);
             }
             else
             {
-                // 每个机关段都配：起手失误也看得到的安全路灯高台(3格宽，4.55高) + 通过机关后的低奖励木台(4格宽，2.65高)。
-                // 三格高台放起始侧头顶，不挡机关主路线；高跳/二段跳可上去，拿到额外光屑和光点。
-                CreateRewardDeck(root, mid, si + 4, 3, 4.55f);
-                int exitDeck = Mathf.Min(ei - 5, Mathf.RoundToInt(ox) + 4);
-                if (exitDeck >= si + 8 && exitDeck + 4 <= ei) CreateRewardDeck(root, mid, exitDeck, 4, 2.65f);
-
-                if (kind == 2)
-                {
-                    // 地刺：跳跃；上方大弧线光屑 + 弧顶光点；机关前后各一串引导。
-                    var sx = Mathf.RoundToInt(ox);
-                    AddObstacle(ObstacleKind.Spikes, sx);
-                    for (var i = -2; i <= 2; i++) AddDust(sx + i * 1.0f, 3.00f - i * i * 0.30f);
-                    AddLightPoint(sx, 3.65f);
-                    GroundTrail(sx - 7.4f, 5, 1.05f, 0.92f);
-                    GroundTrail(sx + 3.1f, 3, 1.05f, 0.86f);
-                }
-                else if (kind == 3)
-                {
-                    // 棘苔丛：滑铲 C 穿过，滑行中吃低位光屑/光点；头顶高台是另一条风险路线。
-                    var sx = Mathf.RoundToInt(ox);
-                    AddObstacle(ObstacleKind.Thorns, sx);
-                    for (var i = -1; i <= 1; i++) AddDust(sx + i * 1.0f, 0.43f);
-                    AddLightPoint(sx, 0.50f);
-                    GroundTrail(sx - 7.6f, 6, 1.05f, 0.92f);
-                    GroundTrail(sx + 3.0f, 3, 1.05f, 0.86f);
-                }
-                else if (kind == 4)
-                {
-                    // 低拱土崖：S/↓蹲或C滑铲钻过；前后光屑引导，钻行时低位拾取。
-                    var sx = Mathf.RoundToInt(ox);
-                    AddObstacle(ObstacleKind.LowTunnel, sx);
-                    for (var i = -1; i <= 1; i++) AddDust(sx + i * 1.05f, 0.45f);
-                    AddLightPoint(sx, 0.52f);
-                    GroundTrail(sx - 7.8f, 6, 1.05f, 0.92f);
-                    GroundTrail(sx + 2.2f, 2, 1.05f, 0.86f);
-                }
-                else
-                {
-                    // 叠木箱：Shift冲刺撞碎，中路光屑线贯穿；硬撞扣心、高跳也可越过。
-                    var sx = Mathf.RoundToInt(ox);
-                    AddObstacle(ObstacleKind.Crates, sx);
-                    for (var i = -3; i <= 3; i++) AddDust(sx + i * 1.0f, 1.20f);
-                    AddLightPoint(sx, 0.95f);
-                    GroundTrail(sx - 8.0f, 4, 1.05f, 0.92f);
-                }
+                // 叠木箱：Shift冲刺撞碎；7枚光屑排成贯穿木箱的水平线，1枚光点在木箱中心。
+                AddObstacle(ObstacleKind.Crates, sx);
+                for (var i = -3; i <= 3; i++) AddDust(sx + i * 0.88f, 1.12f);
+                AddLightPoint(sx, 1.02f);
             }
         }
 
@@ -708,6 +698,7 @@ namespace LumenTrail
             countdown = Mathf.Max(0.2f, HUD.autoStartDelay);
             invulnUntil = 0f; flashUntil = 0f; toastUntil = 0f;
             distance = 0f; maxDistance = 0f; dust = 0; lightPoints = 0; hitCount = 0; brokenCount = 0; obstaclesSpawned = 0; serverRank = -1; serverTotal = 0;
+            missedDust = 0; missedLight = 0; perfectChunks = 0; spawningChunk = null;
             maxHearts = 3 + Mathf.Clamp(hero.Character != null ? hero.Character.bonusHearts : 0, 0, 2);
             hearts = maxHearts;
             user = Account.IsLoggedIn ? (Account.CurrentUser ?? "") : (Account.CurrentUser ?? "");
@@ -815,8 +806,9 @@ namespace LumenTrail
             }
             if (gameOverScore != null) gameOverScore.text = "本局积分  " + finalScore.ToString("N0");
             if (gameOverStats != null)
-                gameOverStats.text = "奔跑距离 " + finalDistance + " m     光屑 ×" + dust + "（+" + (dust * DustScore) + "）     光点 ×" + lightPoints + "（+" + (lightPoints * LightPointScore) + "）\n" +
-                                     "承受伤害 " + hitCount + " 次    冲刺碎箱 " + brokenCount + " 次    历史最高 " + best.ToString("N0");
+            gameOverStats.text = "奔跑距离 " + finalDistance + " m     光屑 " + dust + "/" + (dust + missedDust) + "（+" + (dust * DustScore) + "）     光点 " + lightPoints + "/" + (lightPoints + missedLight) + "（+" + (lightPoints * LightPointScore) + "）\n" +
+                "承受伤害 " + hitCount + " 次    冲刺碎箱 " + brokenCount + " 次    完美段落 " + perfectChunks + "    漏接 " + (missedDust + missedLight) + " 枚\n" +
+                "历史最高 " + best.ToString("N0") + "　·　每段只有1枚光点，沿木板/弧线/滑铲/低头/冲刺路线可以全部收入";
             if (gameOverBest != null) gameOverBest.text = wasBest ? "★ 新纪录！已保存到本账号" : "历史最佳 " + best.ToString("N0");
             if (gameOverRank != null) gameOverRank.text = "正在向全服榜提交成绩…";
             if (gameOverOverlay != null) gameOverOverlay.gameObject.SetActive(true);
@@ -859,6 +851,7 @@ namespace LumenTrail
             bgTime += Time.unscaledDeltaTime;
             UpdateStars(Time.unscaledDeltaTime * (paused ? 0f : 1f));
             UpdateToast();
+            if (charGuide != null) charGuide.SetBlocked(gameOver || paused || !running || (boardOverlay != null && boardOverlay.gameObject.activeSelf));
 
             if (boardOverlay != null && boardOverlay.gameObject.activeSelf && (KeyBindings.Pressed(GameAction.Pause) || Input.GetKeyDown(KeyCode.Escape)))
             {
@@ -916,7 +909,7 @@ namespace LumenTrail
             // 提速只影响奔跑上限，最高约2.18倍；不改跳跃/冲刺距离，所以任何障碍组合始终有解。
             distance = Mathf.Max(distance, hero.transform.position.x);
             maxDistance = Mathf.Max(maxDistance, hero.transform.position.x);
-            float targetScale = 1f + Mathf.Min(1.18f, maxDistance / 1350f) + Mathf.Max(0f, debugSpeedBoost);
+            float targetScale = 1f + Mathf.Min(MaxRunBonus, maxDistance / SpeedRampDistance * MaxRunBonus) + Mathf.Max(0f, debugSpeedBoost);
             if (Mathf.Abs(targetScale - runSpeed) > 0.003f) { runSpeed = targetScale; hero.SetRunSpeedScale(runSpeed); }
             EnsureAhead();
             UpdatePickups();
@@ -928,6 +921,7 @@ namespace LumenTrail
         {
             if (gameOver || !running || paused || hero == null) { UpdateCamera(); return; }
             MovePickups(Time.deltaTime);
+            CheckPerfectChunks();
             CheckCollisions();
             UpdateCamera();
         }
@@ -937,7 +931,7 @@ namespace LumenTrail
             for (var i = pickups.Count - 1; i >= 0; i--)
             {
                 var p = pickups[i];
-                if (p.taken || p.go == null) continue;
+                if (p.taken || p.missed || p.go == null) continue;
                 var dx = Mathf.Abs(hero.transform.position.x - p.x);
                 if (dx > 14f) continue; // 只让进视野的收集物浮动/发光
                 var b = p.home; b.y += Mathf.Sin(Time.time * 4.2f + p.phase) * 0.11f;
@@ -970,13 +964,23 @@ namespace LumenTrail
             for (var i = pickups.Count - 1; i >= 0; i--)
             {
                 var p = pickups[i];
-                if (p == null || p.taken || p.go == null) continue;
-                if (Time.time < toastUntil && p.kind == PickupKind.Dust) { }
+                if (p == null || p.taken || p.missed || p.go == null) continue;
+                // 跑过 1.55 格仍没吃到才算漏接。贴地/低柱/高台点都留在各自的跑酷路线上，漏了会如实显示在分子/分母里。
+                if (p.x < hero.transform.position.x - 1.55f)
+                {
+                    p.missed = true;
+                    if (p.kind == PickupKind.Dust) missedDust++; else missedLight++;
+                    if (p.chunk != null) p.chunk.pickupMissed++;
+                    if (p.go != null) { p.go.SetActive(false); Destroy(p.go); }
+                    continue;
+                }
                 var delta = (Vector2)(p.go.transform.position - hero.transform.position);
-                float radius = p.kind == PickupKind.LightPoint ? 0.92f : 0.82f;
+                // 更宽容的吸光手感；Dust=1.05、Light=1.50。仍需走到光点所在路线/平台上才能吸到。
+                float radius = p.kind == PickupKind.LightPoint ? 1.50f : 1.05f;
                 if (delta.sqrMagnitude <= radius * radius)
                 {
                     p.taken = true; p.go.SetActive(false); Destroy(p.go);
+                    if (p.chunk != null) p.chunk.pickupTaken++;
                     if (p.kind == PickupKind.Dust) { dust++; if (dust % 10 == 0) ShowToast("光屑 ×" + dust + "　积分 +" + (DustScore * 10), new Color(0.82f, 1f, 0.95f, 1f)); }
                     else { lightPoints++; ShowToast("光点 +" + LightPointScore, new Color(1f, 0.88f, 0.48f, 1f)); Sound.Play("checkpoint"); }
                 }
@@ -1015,6 +1019,23 @@ namespace LumenTrail
                     : o.kind == ObstacleKind.LowTunnel ? "低拱土崖（要下蹲或滑铲钻过）"
                     : "叠木箱（未冲刺硬撞）";
                 TakeHit(src);
+            }
+        }
+
+        /// <summary>一个段落的全部光屑/光点都被吃掉时立即正反馈；漏接则分子小于分母，绝不可能满分假象。</summary>
+        void CheckPerfectChunks()
+        {
+            if (hero == null) return;
+            for (var i = 0; i < chunks.Count; i++)
+            {
+                var c = chunks[i];
+                if (c == null || c.rewarded || c.pickupTotal <= 0 || c.endX > hero.transform.position.x - 0.6f) continue;
+                c.rewarded = true;
+                if (c.pickupMissed == 0 && c.pickupTaken >= c.pickupTotal)
+                {
+                    perfectChunks++;
+                    ShowToast("完美段落！本段 " + c.pickupTotal + " 枚光屑/光点全部收入，累计完美 ×" + perfectChunks, new Color(1f, 0.9f, 0.55f, 1f));
+                }
             }
         }
 
@@ -1105,13 +1126,13 @@ namespace LumenTrail
         void RefreshHud()
         {
             if (scoreLabel != null) scoreLabel.text = "积分 " + CurrentScore().ToString("N0");
-            if (dustLabel != null) dustLabel.text = "光屑 ×" + dust;
-            if (lightLabel != null) lightLabel.text = "光点 ×" + lightPoints;
+            if (dustLabel != null) dustLabel.text = "光屑 " + dust + "/" + (dust + missedDust);
+            if (lightLabel != null) lightLabel.text = "光点 " + lightPoints + "/" + (lightPoints + missedLight);
             if (speedLabel != null) { var v = Mathf.Abs(heroBody != null ? heroBody.velocity.x : 0f); speedLabel.text = "距离 " + Mathf.FloorToInt(maxDistance) + " m · " + Mathf.RoundToInt(v * 3.6f) + " km/h"; }
             if (bestLabel != null) bestLabel.text = "历史最佳 " + Mathf.Max(best, CurrentScore()).ToString("N0");
             if (rankInlineLabel != null) rankInlineLabel.text = serverRank > 0 ? "全服最高排名 #" + serverRank : "全服榜待提交";
-            if (speedFill != null) speedFill.fillAmount = Mathf.Clamp01((runSpeed - 1f) / 1.18f);
-            if (speedBarFill != null) speedBarFill.fillAmount = Mathf.Clamp01((runSpeed - 1f) / 1.18f);
+            if (speedFill != null) speedFill.fillAmount = Mathf.Clamp01((runSpeed - 1f) / MaxRunBonus);
+            if (speedBarFill != null) speedBarFill.fillAmount = Mathf.Clamp01((runSpeed - 1f) / MaxRunBonus);
         }
 
         // ============================================================ UI
@@ -1173,6 +1194,8 @@ namespace LumenTrail
             canvas = UiKit.CreateCanvas("EndlessCanvas", 100);
             canvas.transform.SetParent(transform, false);
             rootRt = (RectTransform)canvas.transform;
+            charGuide = gameObject.AddComponent<CharacterGuideHud>();
+            charGuide.Build(rootRt, 24f, 72f, 440f);
 
             // ---------------- 左上状态条：位置/尺寸/底色/描边/高光与 GameHud.BuildTopLeft 一致
             var bar = UiRect(rootRt, "StatusBar", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -26f), new Vector2(300f, 178f));
@@ -1189,9 +1212,9 @@ namespace LumenTrail
             else UiKit.Image(dustIconRt, UiKit.GoldSoft);
             scoreLabel = UiLabel(bar, "Score", "积分 0", 27, UiKit.GoldSoft, TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(60f, -63f), new Vector2(226f, 34f));
             UiKit.AddShadow(scoreLabel, new Color(0f, 0f, 0f, 0.65f), 2f);
-            dustLabel = UiLabel(bar, "Dust", "光屑 ×0", 19, new Color(0.78f, 0.87f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(60f, -98f), new Vector2(112f, 26f), FontStyle.Normal);
+            dustLabel = UiLabel(bar, "Dust", "光屑 0/0", 18, new Color(0.78f, 0.87f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(60f, -98f), new Vector2(126f, 26f), FontStyle.Normal);
             UiKit.AddShadow(dustLabel, new Color(0f, 0f, 0f, 0.6f), 1.5f);
-            lightLabel = UiLabel(bar, "LightPoint", "光点 ×0", 19, new Color(0.78f, 0.87f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(176f, -98f), new Vector2(112f, 26f), FontStyle.Normal);
+            lightLabel = UiLabel(bar, "LightPoint", "光点 0/0", 18, new Color(0.78f, 0.87f, 1f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(190f, -98f), new Vector2(112f, 26f), FontStyle.Normal);
             UiKit.AddShadow(lightLabel, new Color(0f, 0f, 0f, 0.6f), 1.5f);
             var runLbl = UiLabel(bar, "RunLabel", "跑速", 17, new Color(0.72f, 0.82f, 0.95f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -136f), new Vector2(54f, 24f), FontStyle.Normal);
             UiKit.AddShadow(runLbl, new Color(0f, 0f, 0f, 0.6f), 1.5f);
@@ -1219,7 +1242,7 @@ namespace LumenTrail
             var goalBg = UiRect(rootRt, "GoalBg", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(820f, 44f));
             var goalImg = goalBg.gameObject.AddComponent<Image>(); goalImg.sprite = UiSkins.RoundedPanel; goalImg.type = Image.Type.Sliced; goalImg.color = new Color(0.04f, 0.06f, 0.12f, 0.72f); goalImg.raycastTarget = false;
             toastBgRt = goalBg;
-            statusDefault = "目标：拾光屑+10 / 光点+50 · 跳上木板拿光点 · 撞障扣 1 心 · 生命归零才结束";
+            statusDefault = "目标：路线全收集！光屑+10 / 每段1枚光点+50 · 漏接会显示在计数里 · 撞障扣1心";
             toastLabel = UiLabel(goalBg, "GoalText", statusDefault, 20, new Color(0.92f, 0.95f, 1f, 1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(800f, 38f), FontStyle.Normal);
             UiKit.AddShadow(toastLabel, new Color(0f, 0f, 0f, 0.7f), 2f);
 
@@ -1236,7 +1259,7 @@ namespace LumenTrail
             UiKit.AddShadow(cTitle, new Color(0f, 0f, 0f, 0.8f), 3f);
             countdownLabel = UiLabel(countdownBox, "CountdownNum", "3", 108, UiKit.GoldSoft, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(600f, 122f));
             UiKit.AddShadow(countdownLabel, new Color(0f, 0f, 0f, 0.85f), 3.5f);
-            countdownTip = UiLabel(countdownBox, "StartTip", "自动向前奔跑 · 跳上木块平台捡光点 · 滑铲滑过棘苔丛 · 按 S 下蹲钻过低拱土崖 · Shift 冲刺撞碎叠木箱\n撞到只扣 1 心 · 生命归零才结束 · 光屑 +10 / 光点 +50", 20, new Color(0.86f, 0.92f, 1f, 0.96f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(800f, 60f), FontStyle.Normal);
+            countdownTip = UiLabel(countdownBox, "StartTip", "每段只有1枚光点：跳上木台 / 跳过地刺弧线 / 滑过棘苔 / 蹲过低拱 / 冲刺穿木箱，就能把本段光点与光屑全收！\n自动奔跑 · 撞到只扣 1 心 · 生命归零才结束 · 光屑 +10 / 光点 +50", 19, new Color(0.86f, 0.92f, 1f, 0.96f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(840f, 62f), FontStyle.Normal);
 
             BuildPauseOverlay();
             BuildGameOverOverlay();

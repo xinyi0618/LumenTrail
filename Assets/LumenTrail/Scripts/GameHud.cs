@@ -67,6 +67,7 @@ namespace LumenTrail
 
         // 操作提示
         Text controlsText;
+        CharacterGuideHud characterGuide;
 
         // 每关一套 HUD 主题（和背景 / 地形 / 开场字幕同一套配色）
         int themeIndex;
@@ -101,6 +102,9 @@ namespace LumenTrail
             BuildPause();
             BuildRevivePrompt();
             BuildEnd();
+            // 局内角色详情框：小卡片常驻左下；鼠标悬停展开完整技能/招牌 Buff（不改角色数值）。
+            characterGuide = gameObject.AddComponent<CharacterGuideHud>();
+            characterGuide.Build(root, 24f, 72f, 440f);
         }
 
         Image HudImage(string path)
@@ -586,7 +590,7 @@ namespace LumenTrail
                 }
                 else
                 {
-                    coopText.text = "✦ 合作印记未点亮：" + CoopSeal.Instance.CurrentHint;
+            coopText.text = "✦ 合作印记待点亮 · 找「协作星印」：" + CoopSeal.Instance.CurrentHint;
                     coopText.color = new Color(1f, 0.88f, 0.55f);
                 }
             }
@@ -970,6 +974,7 @@ namespace LumenTrail
             // 暂停 / 结算面板出现时必须把 Toast 藏掉：Toast 画在 HUD 层、面板是半透明的，
             // 不藏的话 Toast 文字会透过面板变成"幽灵文字"。
             var panelOpen = gm.IsPaused || gm.IsLevelComplete || gm.IsGameOver;
+            if (characterGuide != null) characterGuide.SetBlocked(panelOpen);
 
             if (toastTimer > 0f && !panelOpen)
             {

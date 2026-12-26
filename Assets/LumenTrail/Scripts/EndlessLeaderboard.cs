@@ -56,6 +56,8 @@ namespace LumenTrail
     {
         static IEnumerator Post(string path, string json, Action<string> done, Action<string> fail, int timeout = 5)
         {
+            // 随包 PayServer 由游戏按需拉起：玩家直接启动 LumenTrail.exe 也能用本机全服榜，无需先开 bat。
+            yield return LocalPayServerHost.EnsureRunning();
             using (var req = new UnityWebRequest(ShopApi.Endpoint + path, "POST"))
             {
                 req.timeout = timeout;
@@ -65,7 +67,7 @@ namespace LumenTrail
                 yield return req.SendWebRequest();
                 if (req.result != UnityWebRequest.Result.Success)
                 {
-                    if (fail != null) fail("无法连接全服榜服务：" + req.error);
+                    if (fail != null) fail(LocalPayServerHost.FriendlyLeaderboardError("无法连接全服榜服务：" + req.error));
                     yield break;
                 }
                 if (done != null) done(req.downloadHandler.text);

@@ -1,0 +1,54 @@
+﻿=== 五关协作星印 + 局内角色详情真实 PlayMode 实测 ===
+
+=== 第 1 关 ===
+  OK    L1 找到原合作机关踏板 [count=2 expect=2]
+  OK    旧细木板已隐藏，全部生成显眼新「协作星印」 [built=2 oldHidden=2]
+  OK    星印由新双环星徽 coop_sigil_crest 显示（非旧木板） [crest=2]
+  OK    星印脚下新星盘 coop_sigil_pad 显示 [pad=2]
+  OK    原触发碰撞体保留且为Trigger（站上去行为不变） [trigger=2]
+  OK    局内左侧角色框每局开局常驻
+  OK    初始不悬停时完整详情隐藏
+  OK    鼠标移到角色框上：完整详情展开
+  OK    详情含当前角色名/称号 [角色详情 · 阿跃「提灯少年」]
+  OK    详情含完整常驻/角色特性 [均衡的身手，标准的二段跳，适合任何地形。]
+  OK    详情含招牌动作名称与按键 [【招牌动作】提灯问好（按 E 发动）]
+  OK    详情含招牌动作后的 Buff 说明 [12秒 提灯光灵环绕：每1.1秒自动灼击附近一只普通敌人（不攻击首领）。]
+  OK    详情显示局内 Buff 实时状态 [本局状态：招牌 Buff 尚未使用（按 E 做招牌动作，每局首次发动即生效）]
+
+=== 第 2 关 ===
+  OK    L2 找到原合作机关踏板 [count=2 expect=2]
+  OK    旧细木板已隐藏，全部生成显眼新「协作星印」 [built=2 oldHidden=2]
+  OK    星印由新双环星徽 coop_sigil_crest 显示（非旧木板） [crest=2]
+  OK    星印脚下新星盘 coop_sigil_pad 显示 [pad=2]
+  OK    原触发碰撞体保留且为Trigger（站上去行为不变） [trigger=2]
+  OK    局内左侧角色框每局开局常驻 [阿跃 · 提灯少年]
+  OK    初始不悬停时完整详情隐藏
+
+=== 第 3 关 ===
+  OK    L3 找到原合作机关踏板 [count=1 expect=1]
+  OK    旧细木板已隐藏，全部生成显眼新「协作星印」 [built=1 oldHidden=1]
+  OK    星印由新双环星徽 coop_sigil_crest 显示（非旧木板） [crest=1]
+  OK    星印脚下新星盘 coop_sigil_pad 显示 [pad=1]
+  OK    原触发碰撞体保留且为Trigger（站上去行为不变） [trigger=1]
+  OK    局内左侧角色框每局开局常驻 [阿跃 · 提灯少年]
+  OK    初始不悬停时完整详情隐藏
+
+=== 第 4 关 ===
+  OK    L4 找到原合作机关踏板 [count=1 expect=1]
+  OK    旧细木板已隐藏，全部生成显眼新「协作星印」 [built=1 oldHidden=1]
+  OK    星印由新双环星徽 coop_sigil_crest 显示（非旧木板） [crest=1]
+  OK    星印脚下新星盘 coop_sigil_pad 显示 [pad=1]
+  OK    原触发碰撞体保留且为Trigger（站上去行为不变） [trigger=1]
+  OK    局内左侧角色框每局开局常驻 [阿跃 · 提灯少年]
+  OK    初始不悬停时完整详情隐藏
+
+=== 第 5 关 ===
+  OK    L5 找到原合作机关踏板 [count=2 expect=2]
+  OK    旧细木板已隐藏，全部生成显眼新「协作星印」 [built=2 oldHidden=2]
+  OK    星印由新双环星徽 coop_sigil_crest 显示（非旧木板） [crest=2]
+  OK    星印脚下新星盘 coop_sigil_pad 显示 [pad=2]
+  OK    原触发碰撞体保留且为Trigger（站上去行为不变） [trigger=2]
+  OK    局内左侧角色框每局开局常驻 [阿跃 · 提灯少年]
+  OK    初始不悬停时完整详情隐藏
+
+=== 结论：检查 41 项，通过 41，失败 0 ===

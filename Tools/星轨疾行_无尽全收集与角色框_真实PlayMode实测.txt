@@ -1,0 +1,27 @@
+﻿=== 无尽模式：每段单光点 / 光屑同步计数 / 全收集反馈 / 局内角色框 真实 PlayMode 实测 ===
+开局后 running=False runSpeed=1
+  OK    无尽局内角色框已加载并显示
+  runner.hero=EndlessHero countdown=2.177881 running=False
+  新增实测段#3：总5（光屑4 + 光点1）  光点y=3.67
+  新增实测段#4：总6（光屑5 + 光点1）  光点y=3.67
+  新增实测段#5：总6（光屑5 + 光点1）  光点y=4.32
+  新增实测段#6：总6（光屑5 + 光点1）  光点y=0.56
+  新增实测段#7：总6（光屑5 + 光点1）  光点y=0.56
+  新增实测段#8：总8（光屑7 + 光点1）  光点y=1.02
+  OK    所有有积分的段落：恰好1枚光点（不再一段2~3枚） [有积分段=8 光点异常段=0]
+  OK    每段光屑总数与段绑定一致，无游离/重复计数 [pickupTotal合计=40+8 实例=48]
+  missDebug: chosenX=25.00 heroX=27.50 goNull=False taken=False missed=False pickups=48
+  afterMove: missedDust=4 missedLight=1 chosenMissed=True
+  漏接光点后 HUD：dustLabel="光屑 0/4"  lightLabel="光点 0/1"
+  OK    漏掉一个光点：missedLight 真实+1
+  OK    HUD 如实显示分母，光点不再是只增不减的假象 [光点 0/1]
+  OK    漏掉后尚未给完美段落奖励
+  全收一段后 perfectChunks=1  toast="完美段落！本段 8 枚光屑/光点全部收入，累计完美 ×1"
+  OK    把一段光屑和光点全收：perfectChunks 真实+1
+  OK    全收时出现即时正反馈提示（完美段落）
+  最高提速参数 MaxRunBonus=0.42（原1.18，封顶速度倍数1+0.42；1800m才到满速）
+  OK    长跑最高提速已压低（从2.18倍封顶降到1.42倍）
+  心月狐：招牌「万相照心」→Buff「照心」；特性段长度=71 Buff长度=90
+  OK    角色详情文本覆盖付费专属特性+招牌Buff（不只基础跳/冲）
+
+=== 结论：检查 10 项，通过 10，失败 0 ===

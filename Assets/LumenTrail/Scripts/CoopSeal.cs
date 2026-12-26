@@ -45,6 +45,9 @@ namespace LumenTrail
         void Awake()
         {
             Instance = this;
+            // 旧的0.375格小星屑太容易被当成普通环境闪光；现已由每块合作机关上的大型「协作星印」接替提示。
+            var oldSpark = transform.Find("SealVis");
+            if (oldSpark != null) oldSpark.gameObject.SetActive(false);
         }
 
         void OnDestroy()

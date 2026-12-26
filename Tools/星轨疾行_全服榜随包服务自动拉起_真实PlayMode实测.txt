@@ -1,0 +1,7 @@
+﻿=== 全服榜断线原因 & 随包 PayServer 自动拉起真实 PlayMode 实测 ===
+Endpoint=http://127.0.0.1:47829  PayDir=D:\UnityProjects\pay_autostart_test
+FetchTop ok=True total=0 err=
+Host.LastStatus=ready port=47829
+SubmitRun ok=True score=243 (expect123+70+50=243) err=
+Reload top after submit: ok=True total=1 entryFound=True err=
+=== 结论：PASS —— 未手动启动服务，游戏请求自己拉起随包 PayServer 并完成真实提交、回读，无需刷新/重启。 ===

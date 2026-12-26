@@ -233,6 +233,10 @@ namespace LumenTrail
             case "sky_ashcloud_1": w = 72; h = 32; px = SkyAshCloud(1); break;
             case "sky_ember": w = h = 10; px = SkyEmber(); break;
             case "sky_snow": w = h = 7; px = SkySnow(); break;
+            // ---------- 合作机关新视觉：协作星印（脚下星盘 / 悬浮双环星徽 / 光柱）
+            case "coop_sigil_pad": w = 64; h = 32; px = CoopSigilPad(); break;
+            case "coop_sigil_crest": w = 64; h = 72; px = CoopSigilCrest(); break;
+            case "coop_light_pillar": w = 16; h = 64; px = CoopLightPillar(); break;
             case "wick_0": w = h = 24; px = Wick(0); break;
                     case "wick_1": w = h = 24; px = Wick(1); break;
                     case "heart_on": w = h = 20; px = Heart(true); break;

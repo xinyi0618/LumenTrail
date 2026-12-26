@@ -152,9 +152,9 @@ namespace LumenTrail
                     return new CoopDef
                     {
                         kind = CoopKind.Resonance,
-                        title = "共鸣石台",
-                        hint = "两人各站一块共鸣石台，让光桥浮现",
-                        soloHint = "单人：踩任意一块共鸣石台，即可点亮合作印记",
+                        title = "协作星印·共鸣",
+                        hint = "两人各踩亮一枚协作星印，让光桥浮现",
+                        soloHint = "单人：找到金色大星徽「协作星印」并踩上去，光桥会浮现",
                         switchPos = new[]
                         {
                             new Vector2(16f, 0.5f), new Vector2(20f, 0.5f)
@@ -171,9 +171,9 @@ namespace LumenTrail
                     return new CoopDef
                     {
                         kind = CoopKind.PlateDoor,
-                        title = "双人踏板门",
-                        hint = "两人各踩一块踏板，打开前面的门",
-                        soloHint = "单人：踩任意一块踏板，门会保持开启",
+                        title = "协作星印·风门",
+                        hint = "两人各踩亮一枚协作星印，打开前面的门",
+                        soloHint = "单人：找到发光的「协作星印」踩上去，门会保持开启",
                         switchPos = new[]
                         {
                             new Vector2(26f, 0.5f), new Vector2(29f, 0.5f)
@@ -189,9 +189,9 @@ namespace LumenTrail
                     return new CoopDef
                     {
                         kind = CoopKind.Lift,
-                        title = "合作升降台",
-                        hint = "一人踩住踏板，另一人乘升降台上去",
-                        soloHint = "单人：踩一下踏板启动升降台，升降台会持续运行",
+                        title = "协作星印·升降",
+                        hint = "一人踩住协作星印，另一人乘升降台上去",
+                        soloHint = "单人：踩亮发光的「协作星印」，升降台会持续运行",
                         switchPos = new[]
                         {
                             new Vector2(40f, 0.5f)
@@ -208,9 +208,9 @@ namespace LumenTrail
                     return new CoopDef
                     {
                         kind = CoopKind.SyncPortal,
-                        title = "传送闸",
-                        hint = "一人踩住开关，另一人才能使用传送门",
-                        soloHint = "单人：踩一下开关启动传送门，之后可反复使用",
+                        title = "协作星印·传送",
+                        hint = "一人踩住协作星印，另一人才能使用传送门",
+                        soloHint = "单人：踩亮发光的「协作星印」启动传送门，之后可反复使用",
                         switchPos = new[]
                         {
                             new Vector2(52f, 0.5f)
@@ -226,9 +226,9 @@ namespace LumenTrail
                     return new CoopDef
                     {
                         kind = CoopKind.SyncLock,
-                        title = "同步锁",
-                        hint = "两人同时踩住同步锁，让熔岩暂停",
-                        soloHint = "单人：踩任意一块同步锁，熔岩会暂停 8 秒",
+                        title = "协作星印·熔心锁",
+                        hint = "两人同时踩住协作星印，让熔岩暂停",
+                        soloHint = "单人：踩亮任意一枚「协作星印」，熔岩会暂停 8 秒",
                         switchPos = new[]
                         {
                             new Vector2(50f, 0.5f), new Vector2(52f, 0.5f)
