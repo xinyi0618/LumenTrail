@@ -276,8 +276,13 @@ C. 最终构建：BuildPlayer.Run 成功、错误0；新版 PayServer exe 已随
 · 原因（已实测）：服务与订单都正常。沙箱 PayServer（alipay_sandbox，127.0.0.1:47810）健康；点充值后服务端确实生成订单和合法的支付宝网关支付链接（alipay.trade.page.pay，RSA2，主机 openapi-sandbox.dl.alipaydev.com，链接约900字符）。问题在游戏端用 Unity 的 `Application.OpenURL` 把 URL 交给 Windows 默认关联（Edge）：机器的 Edge 已有以提升权限/管理员运行的会话，普通权限游戏无法把链接交给它，于是弹“Microsoft Edge 未响应，因为现有实例正在以提升的权限运行。是否要用普通权限重启现有实例？”且常常没有窗口。`Application.OpenURL` 不抛异常、也没有返回值，游戏只能记录“正在打开”，看起来就是点了没反应。
 · 本轮修复（新增 Scripts/ExternalBrowser.cs，修改 ShopPanel 沙箱下单分支）：
   1) 不再依赖 `Application.OpenURL` / 默认浏览器的跨权限单实例转发；直接 `Process.Start` Edge 可执行文件（UseShellExecute=false），传入 `--new-window <payUrl>`。
-  2) 使用**独立的 Edge 配置目录** `%LOCALAPPDATA%\LumenTrail\PayBrowserProfile` 与 `--no-first-run --no-default-browser-check --disable-features=msEdgeFirstRunExperience`，让系统开一个独立普通权限的 Edge 进程，不与用户已提升权限的日常 Edge 会话或标签冲突，也不需要改注册表/默认浏览器/管理员权限。
+  2) 使用**独立的 Edge 配置目录** `Application.persistentDataPath\PayBrowserProfile（LocalLow，带 Low 完整性标签）` 与 `--no-first-run --no-default-browser-check --disable-features=msEdgeFirstRunExperience`，让系统开一个独立普通权限的 Edge 进程，不与用户已提升权限的日常 Edge 会话或标签冲突，也不需要改注册表/默认浏览器/管理员权限。
   3) 下单同时把支付链接复制到剪贴板；游戏内提示“若没看到窗口，可在浏览器地址栏粘贴链接（已复制）”。若本机找不到 Edge，退回 `Application.OpenURL`；启动失败则明确提示并让用户粘贴。
   4) `mock` 模式完全不经过此路径，仍是不开浏览器、点击“模拟沙箱·确认已付款”。
 · 实测：用与代码相同的 Edge 参数与独立 profile 从本会话启动，成功新建独立窗口（`about:blank - 用户配置 1 - Microsoft Edge`，进程数15，标题窗口正常出现）；清理仅终止带该 probe profile 的进程，不影响用户已有 Edge。此前命令行以同一独立窗口方式打开Pending订单后，用户完成支付宝沙箱付款，订单 LT26122608340958ca8939 状态 paid，钱包 xinyi +188 月相，游戏日志“月相到账 +188”。旧版进程（16:33启动）需关闭后运行新包才生效。
+· 回合253补充：Low 完整性权限导致的二次修正（2026-12-26 16:50）
+  用户实测新包后提示“自动打开浏览器失败，支付链接已复制到剪贴板”。Player.log 定位：`[Shop] 打开沙箱收银台 method=error:Access to the path 'C:\Users\ASUS\AppData\Local\LumenTrail\PayBrowserProfile' is denied. ok=False`。
+  根因：从下载解压的 LumenTrail.exe（带 Low Mandatory Label）启动时，Unity 进程令牌为 Low 完整性（实测 IL=4096），不能往普通 Medium 的 `%LOCALAPPDATA%` 新建目录；并非 Edge 问题。最初选择该目录未考虑 Unity 低完整性进程。
+  修正：独立 Edge profile 改到 `Application.persistentDataPath\PayBrowserProfile`（即 `C:\Users\ASUS\AppData\LocalLow\DefaultCompany\跃光小径\PayBrowserProfile`，Unity 创建的 LocalLow 带 Low label，游戏可写且启动的 Edge 子进程继承可读写）。代码 `ExternalBrowser.cs` 同步修改；本机另将旧 `%LOCALAPPDATA%\LumenTrail` 空目录授予 Low 标签，使尚未重启的旧进程也能继续测试。新包重新构建/打包；压缩包内文件哈希更新。
+  实测：在 persistentDataPath 下目录创建成功；用与修正后代码相同的独立 profile 参数启动 Edge，`about:blank - 用户配置 1 - Microsoft Edge` 新窗口正常出现；重新构建后 Assembly-CSharp.dll 含 `PayBrowserProfile` 与 `OpenPaymentUrl`。旧游戏 16:33/16:44 启动的进程需关闭并重新解压新包。
 · 本修复不触碰支付数额/钱包逻辑/沙箱密钥，不改 PayServer；仅在普通/提升权限混用的 Windows Edge 环境修正“打开浏览器”这一段。新包重新构建，`ExternalBrowser` 已编译进 Assembly-CSharp.dll。

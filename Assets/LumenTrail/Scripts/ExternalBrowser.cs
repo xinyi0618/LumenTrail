@@ -20,9 +20,11 @@ namespace LumenTrail
             if (string.IsNullOrEmpty(url)) return false;
             try
             {
-                // 受控的独立配置目录：同用户可读写、独立于用户日常 Edge 进程；
+                // 受控的独立配置目录：放 Unity 自己带 Low 完整性标签的 persistentDataPath 下。
+                // Unity 发行的 Windows 播放器进程运行在 Low 完整性级别，不能在我们这里往普通 Local 目录建文件夹；
+                // persistentDataPath 由播放器创建并带 Low 标签，进程可写，启动的 Edge 子进程也能读写同一配置。
                 // 同一 profile 会记住沙箱登录，之后充值无需反复登录；不会与“以提升权限运行的 Edge”抢单实例。
-                string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LumenTrail", "PayBrowserProfile");
+                string profile = Path.Combine(Application.persistentDataPath, "PayBrowserProfile");
                 string edge = FindEdge();
                 if (!string.IsNullOrEmpty(edge))
                 {
