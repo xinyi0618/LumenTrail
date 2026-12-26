@@ -55,6 +55,9 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 > * “全服”范围：同一个 PayServer 实例的所有客户端共享榜单；出厂配置只绑本机127.0.0.1，跨电脑/公网需把 PayServer 部署到共享地址并让客户端用 `LUMEN_PAY_URL`/全局键 `LumenTrail.ShopEndpoint` 指向它（不携带任何真实生产密钥）。当前按用户名记榜，信任客户端上传的距离/收集数量，非电竞反作弊。
 > * 新代码：`EndlessRunner.cs`、`EndlessLeaderboard.cs`、PayServer 两接口、MainMenu 入口、EndlessSceneBuilder（场景）；HeroController仅加无尽速度缩放/IsDashing，既有玩法不变。真实 Endless PlayMode 23/23、独立 PayServer 三用户实测与最终构建/包校验见 `Tools/星轨疾行_无尽跑酷与全服榜_验收报告.txt`、`Tools/星轨疾行_无尽跑酷_真实PlayMode实测.txt` 与111截图/哈希。
 
+> **2026-12-26 回合253·支付宝沙箱打开浏览器修复（真正最新）**
+> * 根因：沙箱服务/订单/支付链接都正常；Unity `Application.OpenURL` 经系统 Edge 转发时，日常 Edge 处于提升权限实例导致“是否重启”提示且无窗口，接口本身不报错。
+> * 修复：新增 `ExternalBrowser`，直接用独立配置目录 `%LOCALAPPDATA%\LumenTrail\PayBrowserProfile` 启动普通 Edge `--new-window <payUrl>`，绕过跨权限单实例转发；同时复制支付链接到剪贴板，游戏内提示可粘贴兜底。mock 模式不受影响。详见验收报告第十八节。
 > **2026-12-26 回合247·星印缩小与无尽紧凑难度（真正最新）**
 > * 协作星印视觉缩到约六成：crest .88→.57、pad 1.17→.82×.72、halo1.65→1.01、光柱高度2.6→1.72；同时降光晕/光柱亮度，保留高不透明星徽与触发碰撞；实机见111/星轨疾行_协作星印_缩小版实机.png。PlayMode实测尺寸通过。
 > * 无尽段落更紧凑：len 27~22→25~20，主机关从段首+14~16提前到+7；第5段起每个机关段追加1~2个攻击点（间隔8.5）：地刺/木箱/甲虫后追加地刺，棘苔/低拱/雾蛾后追加雾灯蛾（滑铲/蹲行可安全过）；追加点无积分，每段仍1枚光点。六种段实测各3个攻击点、最大间距9.0，25/25。详见验收报告第十七节。

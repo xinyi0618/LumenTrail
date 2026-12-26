@@ -574,7 +574,14 @@ namespace LumenTrail
                 return;
             }
             Notice("订单 " + r.orderId + " 已创建，正在打开支付宝沙箱收银台…");
-            try { Application.OpenURL(r.payUrl); } catch (Exception ex) { Notice("无法打开浏览器：" + ex.Message); }
+            // 不再用 Application.OpenURL 交给可能处在管理员权限的旧 Edge 会话。
+            // 直接启动独立 profile 的 Edge 窗口（不需要管理员权限），并把链接放剪贴板作为双重兜底。
+            string openMethod;
+            bool opened = ExternalBrowser.OpenPaymentUrl(r.payUrl, out openMethod);
+            try { GUIUtility.systemCopyBuffer = r.payUrl; } catch { }
+            Debug.Log("[Shop] 打开沙箱收银台 method=" + openMethod + " ok=" + opened);
+            if (!opened) Notice("订单 " + r.orderId + " 已创建；自动打开浏览器失败，支付链接已复制到剪贴板，请粘贴到浏览器地址栏打开（订单15分钟内有效）。");
+            else Notice("订单 " + r.orderId + " 已创建；已打开沙箱收银台。若没看到窗口，可在浏览器地址栏粘贴链接（已复制到剪贴板）。");
             await PollOrder(r.orderId);
         }
 
