@@ -1,0 +1,23 @@
+
+=== 世界外观：五关同款像素块/木平台/树云/障碍
+  OK    地面改为五关 32×32 像素块：草皮顶块 + 泥土填充块 [ground_top=111 ground_fill=333]
+  OK    夜空有同款像素云与树/灌木装饰（替代霓虹长条） [tree/bush=5 cloud=8]
+  OK    生成四类五关风障碍：地刺、棘苔丛(滑铲)、低拱土崖(蹲/滑)、叠木箱(冲刺) [spikes=True thorns=True tunnel=True crates=True]
+  OK    障碍/平台使用五关原像素素材：木块、spike、crate [platformTiles=5 spikes=9 crates=2]
+  OK    程序化轨道生成五关同款木块平台（platform_l/m/r 实心拼接） [wood=True]
+
+=== 跳上木板并拾取光点/光屑
+  OK    提前起跳可真实落在木块平台顶（实心碰撞/物理落脚） [top=2.65 heroY=3.33 dx=4.06]
+  OK    跳上木板后自动跑，吃到板上的光点(+50)与光屑线（地面平跑不会拿到板上光点） [light 0→1 dust 0→2]
+
+=== 跳跃过地刺 / 滑铲过棘苔 / 下蹲过低拱 / 冲刺撞碎木箱
+  OK    地刺：真实跳跃越过，无伤且地刺不消失 [x=1.36 hearts=4]
+  OK    荆棘丛：真实滑铲已起动 [sliding=True]
+  OK    滑铲滑过棘苔丛：不扣心、不触发受击、荆棘保留 [x=2.44 hearts=4 hits=0]
+  OK    低拱土崖：按住下蹲从下方通过，不扣心、土拱保留 [x=2.24 crouching=True hearts=4]
+  OK    叠木箱：真实冲刺撞碎，不扣心、碎箱计数+1 [broken 0→1 hearts=4]
+
+=== 无保护硬撞只扣1心（生命规则保持）
+  OK    不跳硬撞地刺：扣1心、地刺碎掉、还有余心继续跑（非一碰结束） [hearts 4→3 hits=1 over=False]
+
+=== 结论：检查 13 项，通过 13，失败 0 ===
