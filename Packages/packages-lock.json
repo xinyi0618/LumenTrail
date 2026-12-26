@@ -1,5 +1,12 @@
 {
   "dependencies": {
+    "com.code-philosophy.hybridclr": {
+      "version": "9.2.1",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://package.openupm.com"
+    },
     "com.coplaydev.unity-mcp": {
       "version": "file:C:/Users/ASUS/Downloads/unity-mcp-beta/unity-mcp-beta/MCPForUnity",
       "depth": 0,

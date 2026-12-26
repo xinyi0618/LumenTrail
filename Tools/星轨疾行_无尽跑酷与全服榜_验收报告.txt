@@ -403,3 +403,37 @@ C. 最终构建：BuildPlayer.Run 成功、错误0；新版 PayServer exe 已随
 · 最终干净构建 243 个文件（新增三张主页截图、三版背景图、局内梅瓣截图与报告）；Assembly-CSharp.dll 含 HotUpdateTheme/HotUpdateAmbientFx/ApplyHotPalette/hot_menu_backdrop，且不含 ThemeVisualProbe/FinalHotLanProbe（探针已全部删除）。
 · ThemeVisualProbe 真实 PlayMode：19/19；每版24美术键（20主题+hot_menu_backdrop+hot_ambient_0..2），12个 palette_* 文本键，ambient_mode 分别 snow / confetti / petals，menu_subtitle三主题不同。依次切换真实主页截图可见圣诞深松绿、跨年紫蓝霓虹、新春朱红宫金的背景/标题/导航/选中态/面板/按钮/热更中心全套配色。
 · 最终构建冒烟：LumenTrail.exe 启动存活、响应；Player.log 无异常；自动拉起随包更新服务并发现最新1.0.7（当前内置1.0.1）；关闭游戏后自动服务进程退出。
+
+
+二十二、2026-12-26 追加（回合259·HybridCLR 真 C# 代码热更落地）：同一个最终 IL2CPP exe 不重发不改包，规则 12→8→5→12
+
+【0】用户要求与兑现边界
+· 用户要求做到“接入 HybridCLR，证明不重新发布客户端就能改一条规则或数值”，并强调这样才算真正热更新。本轮实际接入 HybridCLR 9.2.1，最终 Windows 客户端改为 IL2CPP（GameAssembly.dll + LumenTrail.exe，基础代码 IL2CPP 原生编译）。
+· 兑现的是真实 C# 规则试点：第一关“需要收集的光屑数”抽成热更程序集 LumenTrail.HotCode.dll，规则入口 LumenTrail.HotCode.HotRules.RequiredDust(int levelIndex,int builtinGoal)。基础 exe 的 AOT 桥 HotCodeRuntime 用 HybridCLR RuntimeApi 加载裁剪 AOT 补充元数据后 Assembly.Load 逐字节装入 DLL，由 HybridCLR 解释器执行；不是改文本/图片/预烘焙表，不是编辑配置。仅迁移这一条规则，不等于全项目脚本/场景/Prefab 都已可热更。
+
+【1】技术接入
+· Packages/manifest.json 新增 com.code-philosophy.hybridclr 9.2.1（OpenUPM scoped com.code-philosophy）；Packages/packages-lock.json 由 Unity 解析。HybridCLR 修改版 libil2cpp 安装到项目 Library/HybridCLR（通过包 InstallerController.InstallDefaultHybridCLR，克隆 v9.2.0/v2022.3.x-9.2.0 源码并替换）。
+· 本机原 Unity 安装只有 Mono，没有 Windows IL2CPP 支持；本轮下载官方 UnitySetup-Windows-IL2CPP-Support-for-Editor-2022.3.62f3c1.exe 并把官方编辑器复制到用户目录 D:\UnityLocalEditor\2022.3.62f3c1 后为该副本安装模块（不改 Program Files）。另安装 MSVC Build Tools 14.44.35207 + Windows SDK 10.0.26100.0 至 D:\VSBuildTools，用于 Unity IL2CPP 原生 C++ 编译；均为开发机工具，不进交付包。包依赖/工程设置已保存，后续可直接按 Tools/HotCode/README.md 重建；若换机器需安装同版本 IL2CPP+BuildTools。
+· 新增 Assets/LumenTrail/HotCode/LumenTrail.HotCode.asmdef（name LumenTrail.HotCode，noEngineReferences，autoReferenced=false）与 HotRules.cs；热更程序集从 AOT 构建排除，不包含在 Data 输出。HybridCLRSettings：hotUpdateAssemblyDefinitions 指向该 asmdef（不要同时在 hotUpdateAssemblies 填同名，否则重复报错）。
+· 新增 Assets/LumenTrail/Editor/HybridCLRSetup.cs（一次性安装）；HotCodeBuild.cs（ConfigureProject / GenerateAllForWindows / CompileRuleAndExport）；BuildPlayer.cs 打包前执行 ConfigureProject + PrebuildCommand.GenerateAll，并强制 buildScriptsOnly=false / WindowsStandalone.UserBuildSettings.createSolution=false，防止 HybridCLR StripAOT 阶段遗留状态只生成 C++ 工程而无 exe。最终真实输出含 LumenTrail.exe/GameAssembly.dll，确认无 LumenTrail_Data/Managed/LumenTrail.HotCode.dll。
+· 新增 Assets/LumenTrail/Scripts/HotCodeRuntime.cs（AOT 宿主桥/下载/SHA校验/缓存）；HotUpdateCenter.cs 底部新增独立的「应用最新代码热更（→5 光屑）」「恢复内置规则」按钮、状态提示和主题色跟随；该按钮路径经 PlayMode 真实调用。GameManager 新增 RequiredDust 属性（HotCodeRuntime.RequiredDust(levelIndex,DustTotal)），AllCollected/MissingHint 与 GameHud 的两处计数/描述统一用它。没有代码包时 RequiredDust 原样返回 DustTotal，全部原玩法不变。
+
+【2】代码包与验证/边界
+· 项目 HMRRuntime 等价于工具目录 Tools/HotCode：HotRules v1.0.1（GetCodeVersion=rule-1.0.1，第一关 builtinGoal>8 返回8）与 v1.0.2（第一关 builtinGoal>5 返回5），其它关卡一律返回 builtinGoal。两个 DLL 都由 HybridCLR CompileDll 在同一项目编译后仅改方法体/版本得到 5,120 bytes：A SHA-256 dc241a79da2d4597023354b99c5966dfff87c8e27e7fe52da27a1c649f828e93；B SHA-256 8e0105158c52b27375a51d3d8143e3e600f4a01014ff2267bb142376ef788980。
+· Tools/HotCode/publish_hotcode.py：读取 releases/rule-1.0.1|rule-1.0.2/LumenTrail.HotCode.dll 生成 Updates/code/rule-*.hotcode.json（唯一允许文件 LumenTrail.HotCode.dll+base64/DLL sha）及 catalog.json（latest=rule-1.0.2，两包）；A 包 SHA-256 前缀 c01973d27b3e，B 包 9ca68144e042。服务用现有静态 HTTP 根直接 /code/catalog.json、/code/rule-*.hotcode.json 分发。Updates/code/aot/{mscorlib,System,System.Core}.dll 是 HybridCLR 从最终基础构建裁出的补充元数据。
+· ApplyPack 校验链：目录 schema/latest/entryType；整包 size+SHA256→JSON→codeVersion/title/entryType→files只允许一个 LumenTrail.HotCode.dll→base64→DLL SHA-256→PE MZ→Assembly.Load→入口类型/方法签名(int RequiredDust(int,int))→读取 DLL 自报版本必须等于目录→预检第一关结果1..12、非目标关卡保持返回值→原子写 installed.json/current.dll→激活。任一失败保留原规则。ResetToBuiltin 删除缓存并不再调用旧程序集（.NET 已载入程序集不能卸载，但桥不在回退后引用）。
+
+【3】真实 PlayMode（Unity 2022.3.62f3c1 编辑器 Mono，临时 HotCodeProbe 已删）：14/14
+· 无代码：DustTotal=12、RequiredDust=12、真实关卡 HUD 0/12；FetchCatalog 读到 latest rule-1.0.2 两包。
+· HTTP下载 A→ApplyPack：Loaded、rule-1.0.1、DLL哈希正确；RequiredDust(0,12)=8 且不改其它关卡 RequiredDust(3,99)=99；同一 GameManager HUD 立即 0/8。AddDust(5)+集齐 totalWicks 灯芯后 Dust=5<8，AllCollected=false，MissingHint=还差3个光屑。
+· 同一进程同一关卡再下载/应用 B：rule-1.0.2；HUD 5/5，Dust=5 已小于原内置12但 AllCollected=true；再 AddDust(3) 到8仍能通关（说明门槛由 A 的8降至B的5）。ResetToBuiltin：HUD 8/12、AllCollected=false（8<12）；篡改 A 包任一字节：ApplyPack 返回代码包 SHA-256 校验失败、仍内置12未加载。
+· 真实 UI 路径：主菜单打开热更新中心，反射取得底部按钮实际点击处理器 OnCodeLatestClicked() 协程并运行→抓 catalog/下载/校验/装入→Active rule-1.0.2、RequiredDust(0,12)=5、notice 显示“已应用代码热更 rule-1.0.2：规则 1.0.2 · 第一关光屑 12→5。第一关现在只需 5 个光屑（内置 12）；无需重装客户端。”；冷重载 Initialize 仍读缓存为5。证据 Tools/HotCode/hotcode_rule_report.txt、hotcode_builtin_12.png / hotcode_A_8.png / hotcode_B_5.png / hotcode_restored_12.png / hotcode_ui_applied.png（111同名中文归档）。
+
+【4】最终 IL2CPP 成品同一 exe 实测（不是只 Editor）
+· 最终干净构建（UnityBuild: Succeeded，错误0，62→最终约60s）：LumenTrail.exe、GameAssembly.dll、UnityPlayer.dll 等原生 IL2CPP；基础 Data 中无 LumenTrail.HotCode.dll、GameAssembly 仅是 AOT 程序和 HybridCLR runtime。最终 exe SHA-256 5b7d85f7d69a1be92841e7a6b630827c079f3bf6c3cfd06e75149cb09e043d7a；GameAssembly.dll SHA-256 1a1d8f072c74ff6e357d8dc3d0c74dbe95b2848b4c8e5c424b900672e30b0421。测试用同一个 exe 与同一个哈希前后未变：5b7d85...e0d7a。
+· 按实际 UI 所用同款 cache 结构安装代码包后启动该 exe（LT_HOT_CACHE_DIR 隔离不同包、Player.log 原文保存于111）：无代码包 → `[HotCode] AOT 内置规则：RequiredDust(0,12)=12（无热更代码包）`；A → `AOT metadata mscorlib.dll => OK / System.dll => OK / System.Core.dll => OK`、`已加载 rule-1.0.1 … 代码热更 rule-1.0.1 已加载（HybridCLR）`、`经 HybridCLR 解释执行真实规则：RequiredDust(0,12)=8，RequiredDust(3,12)=12`；B → 同三 metadata OK、`已加载 rule-1.0.2 … dllSha=8e0105158c52`、`RequiredDust(0,12)=5，RequiredDust(3,12)=12`；删除代码包后同 exe → 回内置12。全程只换被加载的代码包字节，不重编 exe、不重装、不改 exe 文件。
+· 证据：111/星轨疾行_HybridCLR代码热更_同一exe实测.txt、4份 星轨疾行_代码热更_*_Player.log、Tools/HotCode/READ_ME_实测证据.txt、Tools/HotCode/README.md。
+
+【5】工具链说明与后续
+· 最终构建目录只发布运行必需：移除非运行调试备份 LumenTrail_BackUpThisFolder_ButDontShipItWithYourGame（550.6MB pdb级备份）后再打包；最终包还含 HotUpdateServer 更新源/说明/AOT元数据/新证据文档。
+· 未做的：全量现有脚本/预制体/场景迁移、热更公共运营后台、远程公网HTTPS/发布者数字签名（上一轮已说明）。本轮兑现的是用户选定的“接入HybridCLR，证明同一客户端不重发能改一条真实规则”全链路端到端；常规调参/改该规则无需再重发基础 exe，只要走 CompileRuleAndExport→publish_hotcode.py→客户端热更中心。

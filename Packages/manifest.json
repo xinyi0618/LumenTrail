@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.code-philosophy.hybridclr": "9.2.1",
     "com.coplaydev.unity-mcp": "file:C:/Users/ASUS/Downloads/unity-mcp-beta/unity-mcp-beta/MCPForUnity",
     "com.cysharp.unitask": "2.5.12",
     "com.unity.cinemachine": "2.10.7",
@@ -47,7 +48,8 @@
       "name": "OpenUPM",
       "url": "https://package.openupm.com",
       "scopes": [
-        "com.cysharp"
+        "com.cysharp",
+        "com.code-philosophy"
       ]
     }
   ]

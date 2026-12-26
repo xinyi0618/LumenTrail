@@ -51,6 +51,7 @@ namespace LumenTrail
             GameManager.TwoPlayerMode = false;
             // 热更新只在此处读本地已校验缓存（不联网阻塞）；Art.Get 命中热更精灵时覆盖同 key 素材。
             HotUpdateRuntime.Initialize();
+            HotCodeRuntime.Initialize();
             // 每个主题包带自己的完整 UI 调色板 + 主页背景/副标题/局内氛围；未装热更时恢复原版 UiKit 配色。
             HotUpdateTheme.ApplyMenuPalette();
             BuildAll();

@@ -1,0 +1,17 @@
+﻿=== HybridCLR 代码热更：规则真实生效 真实PlayMode实测 ===
+  OK    基础 exe 无代码包：AOT 内置 RequiredDust(0,12)=12，未加载任何热更汇编
+  OK    代码目录可读：latest=rule-1.0.2，包含A/B两个独立DLL包
+  OK    真实第一关：DustTotal=12、RequiredDust=12、HUD显示 0 / 12
+  OK    A 包来自 HTTP 下载并通过整包/逐DLL校验；Loaded=true 规则 rule-1.0.1 [err= title=规则 1.0.1 · 第一关光屑 12→8]
+  OK    A 真实改规则：RequiredDust(0,12)=8；其它关卡 RequiredDust(3,99)=99；HUD立刻 0 / 8
+  OK    A 下实收5光屑+灯芯齐：Dust=5<8，AllCollected=false（尚未达到规则目标） [还差 3 个光屑]
+  OK    B 包应用到同一原进程：rule-1.0.2；DLL SHA与A不同 [err= dll=8e0105158c52b27375a51d3d8143e3e600f4a01014ff2267bb142376ef788980]
+  OK    B 立即改真实判定：HUD 5 / 5，Dust=5<原12但 AllCollected=true
+  OK    B 下 8 光屑仍够（AllCollected=true），说明从 A 的8门槛真实降到5
+  OK    恢复内置：Loaded=false，HUD 8 / 12，8颗不足12 → AllCollected=false（AOT规则回来）
+  OK    篡改 A 包任一字节：ApplyPack 拒绝(SHA-256不符)，仍为内置12且无Loaded [代码包 SHA-256 校验失败（拒绝加载）]
+  OK    真实 UI「应用最新代码热更」→ 下载/校验/装入：Active=rule-1.0.2、RequiredDust(0,12)=5
+  OK    UI 状态栏/按钮显示规则热更已应用 [已应用代码热更 rule-1.0.2：规则 1.0.2 · 第一关光屑 12→5。第一关现在只需 5 个光屑（内置 12）；无需重装客户端。]
+  OK    冷重载本地缓存：仍从 DLL 载入 rule-1.0.2，规则=5
+
+=== 结论：检查 14 项，通过 14，失败 0 ===

@@ -28,6 +28,8 @@ namespace LumenTrail
 
         [Tooltip("本章光屑总数")]
         public int DustTotal;
+        /// <summary>本关实际需要的光屑数。默认等于关卡内置 DustTotal；安装规则热更后由 HybridCLR 程序集决定（HUD 与通关共用同一规则源）。</summary>
+        public int RequiredDust { get { return DustTotal <= 0 ? 0 : HotCodeRuntime.RequiredDust(levelIndex, DustTotal); } }
 
         public static bool TwoPlayerMode;
 
@@ -682,7 +684,7 @@ namespace LumenTrail
         {
             get
             {
-                if (DustTotal > 0 && Dust < DustTotal) return false;
+                if (RequiredDust > 0 && Dust < RequiredDust) return false;
                 if (Wicks < totalWicks) return false;
                 return true;
             }
@@ -693,8 +695,8 @@ namespace LumenTrail
         {
             get
             {
-                if (DustTotal > 0 && Dust < DustTotal)
-                    return "还差 " + (DustTotal - Dust) + " 个光屑";
+                if (RequiredDust > 0 && Dust < RequiredDust)
+                    return "还差 " + (RequiredDust - Dust) + " 个光屑";
                 if (Wicks < totalWicks)
                     return "还差 " + (totalWicks - Wicks) + " 枚灯芯";
                 return "";

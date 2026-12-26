@@ -29,6 +29,9 @@ namespace LumenTrail
         Text panelStatus;
         Button latestButton;
         Text latestLabel;
+        Button codeApplyButton;
+        Button codeResetButton;
+        bool codeBusy;
         Text previewTitle;
         Text previewSlogan;
         Text previewTip;
@@ -151,7 +154,7 @@ namespace LumenTrail
             var title = UiKit.Label(titleRt, "热更新中心", 38, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.AddShadow(title, new Color(0f, 0f, 0f, 0.7f), 2f);
             var subRt = Box(box, "Subtitle", 50f, 78f, 1020f, 30f);
-            UiKit.Label(subRt, "资源热更新 · 只更新美术与活动内容；不改程序集、存档、月相账本、联机与关卡数值框架", 17, TextDim, TextAnchor.MiddleLeft);
+            UiKit.Label(subRt, "内容热更：美术/文案换肤　＋　HybridCLR 代码热更：经校验的规则 DLL（试点：第一关所需光屑）", 17, TextDim, TextAnchor.MiddleLeft);
 
             var closeRt = Box(box, "CloseTop", 1410f, 26f, 88f, 42f);
             var closeBtn = UiKit.Button(closeRt, "关闭", 19, new Color(0.22f, 0.25f, 0.38f, 0.96f), UiKit.TextMain);
@@ -172,8 +175,14 @@ namespace LumenTrail
             var resetBtn = MakeButton(box, "ResetBtn", "恢复内置版本", 20, UiKit.PanelHi, UiKit.GoldSoft, 612f, 742f, 230f, 56f, null);
             resetBtn.onClick.AddListener(() => { Sound.Play("ui"); OnResetClicked(); });
 
-            var footRt = Box(box, "Footer", 900f, 748f, 600f, 44f);
-            UiKit.Label(footRt, "下载走 HTTP · 整包/逐文件 SHA-256 校验 · 离线回落内置", 15, TextDim, TextAnchor.MiddleRight);
+            // 代码热更独立于主题层：原 exe 不变，下载/校验后由 HybridCLR 解释器装载 LumenTrail.HotCode.dll。
+            codeApplyButton = MakeButton(box, "CodeApplyBtn", "应用最新代码热更", 18, UiKit.PanelHi, UiKit.Cyan, 858f, 742f, 290f, 56f, null);
+            codeApplyButton.onClick.AddListener(() => { Sound.Play("ui"); if (!busy && !checking && !codeBusy) StartCoroutine(OnCodeLatestClicked()); });
+            codeResetButton = MakeButton(box, "CodeResetBtn", "恢复内置规则", 18, UiKit.PanelHi, UiKit.GoldSoft, 1158f, 742f, 170f, 56f, null);
+            codeResetButton.onClick.AddListener(() => { Sound.Play("ui"); if (!busy && !checking && !codeBusy) OnCodeResetClicked(); });
+            var footRt = Box(box, "Footer", 1336f, 742f, 190f, 56f);
+            var foot = UiKit.Label(footRt, "HybridCLR · SHA-256\n不改/不重装原 exe", 13, TextDim, TextAnchor.MiddleRight);
+            foot.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
 
         void BuildPreview(RectTransform box)
@@ -343,7 +352,7 @@ namespace LumenTrail
             panelStatus.color = noticeError ? new Color(1f, 0.64f, 0.58f) : new Color(0.84f, 0.91f, 1f);
         }
 
-        void RefreshPanel()
+    void RefreshPanel()
         {
             if (panelCanvas == null) return;
             var m = HotUpdateRuntime.LastManifest;
@@ -352,8 +361,9 @@ namespace LumenTrail
             RefreshStatusOnly();
             RefreshEntry();
             RefreshPreview();
-            if (latestLabel != null) latestLabel.text = (m != null && HotUpdateRuntime.ActiveVersion == m.latest) ? "已是最新版本 ✓" : "一键更新到最新";
-            if (latestButton != null) latestButton.interactable = !busy && !checking;
+        if (latestLabel != null) latestLabel.text = (m != null && HotUpdateRuntime.ActiveVersion == m.latest) ? "已是最新版本 ✓" : "一键更新到最新";
+        if (latestButton != null) latestButton.interactable = !busy && !checking;
+        RefreshCodeButtons();
             if (listRoot == null) return;
             for (int i = listRoot.childCount - 1; i >= 0; i--) Destroy(listRoot.GetChild(i).gameObject);
             if (m == null || m.versions == null || m.versions.Count == 0)
@@ -447,5 +457,57 @@ namespace LumenTrail
             s = s.Replace("\r", "").Replace("\n", " ").Replace("  ", " ");
             return s.Length <= max ? s : s.Substring(0, max) + "…";
         }
+
+    void RefreshCodeButtons()
+    {
+        if (codeApplyButton == null) return;
+        var al = codeApplyButton.GetComponentInChildren<Text>();
+        if (al != null) al.text = HotCodeRuntime.IsCodeLoaded ? ("代码生效 · " + HotCodeRuntime.ActiveCodeVersion + " · 第一关 " + HotCodeRuntime.RequiredDust(0, 12) + " 光屑") : "应用最新代码热更（→5 光屑）";
+        codeApplyButton.interactable = !busy && !checking && !codeBusy;
+        if (codeResetButton != null) codeResetButton.interactable = !busy && !checking && !codeBusy && HotCodeRuntime.IsCodeLoaded;
     }
+
+    IEnumerator OnCodeLatestClicked()
+    {
+        codeBusy = true; noticeError = false;
+        notice = "正在读取代码热更目录…"; RefreshStatusOnly(); RefreshCodeButtons();
+        HotCodeCatalog cat = null; string err = null;
+        yield return HotCodeRuntime.FetchCatalog(HotCodeRuntime.CatalogUrl, delegate(HotCodeCatalog c, string e) { cat = c; err = e; });
+        if (err == null && cat != null)
+        {
+            HotCodeEntry pick = null;
+            foreach (var p in cat.packages) if (p.codeVersion == cat.latest) pick = p;
+            if (pick == null) err = "代码目录没有 latest 对应包";
+            if (err == null)
+            {
+                notice = "正在下载规则代码 " + pick.codeVersion + "「" + pick.title + "」…"; RefreshStatusOnly();
+                byte[] bytes = null; string de = null;
+                yield return HotCodeRuntime.DownloadPack(pick.url, delegate(byte[] b, string e) { bytes = b; de = e; });
+                if (de != null) err = de;
+                else
+                {
+                    notice = "正在校验并装入 HybridCLR 程序集 " + pick.codeVersion + "…"; RefreshStatusOnly();
+                    yield return null;
+                    err = HotCodeRuntime.ApplyPack(pick, bytes);
+                }
+            }
+        }
+        codeBusy = false;
+        if (err != null) { notice = "代码热更失败（已保留原规则）：" + err; noticeError = true; }
+        else
+        {
+            notice = "已应用代码热更 " + HotCodeRuntime.ActiveCodeVersion + "：" + HotCodeRuntime.ActiveCodeTitle + "。第一关现在只需 " + HotCodeRuntime.RequiredDust(0, 12) + " 个光屑（内置 12）；无需重装客户端。";
+            noticeError = false;
+            Debug.Log("[HotCode] UI applied " + HotCodeRuntime.ActiveCodeVersion + " RequiredDust(0,12)=" + HotCodeRuntime.RequiredDust(0, 12));
+        }
+        RefreshPanel();
+    }
+
+    void OnCodeResetClicked()
+    {
+        HotCodeRuntime.ResetToBuiltin();
+        notice = "已恢复 AOT 内置规则：第一关需要 12 个光屑（原 exe 未替换）。"; noticeError = false;
+        RefreshPanel();
+    }
+}
 }

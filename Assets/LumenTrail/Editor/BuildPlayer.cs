@@ -37,6 +37,14 @@ namespace LumenTrail.EditorTools
 
             Debug.Log("[Build] 场景顺序：\n  " + string.Join("\n  ", scenes.ToArray()));
 
+            // 最终构建使用 IL2CPP + HybridCLR：先生成桥接/裁剪元数据，热更程序集 LumenTrail.HotCode 不进 AOT。
+            HotCodeBuild.ConfigureProject();
+            HybridCLR.Commands.PrebuildCommand.GenerateAll();
+            // HybridCLR 的 StripAOT 步骤会临时打开“只生成 C++ 解决方案”，必须在真正打包前强制恢复，
+            // 否则 BuildPipeline 会返回 Success 但只留下 .sln/工程目录而没有可执行文件。
+            EditorUserBuildSettings.buildScriptsOnly = false;
+            UnityEditor.WindowsStandalone.UserBuildSettings.createSolution = false;
+
             var options = new BuildPlayerOptions
             {
                 scenes = scenes.ToArray(),

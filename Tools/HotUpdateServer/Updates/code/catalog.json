@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "generatedAt": "2026-12-26T21:00:00+08:00",
+  "latest": "rule-1.0.2",
+  "packages": [
+    {
+      "codeVersion": "rule-1.0.1",
+      "title": "规则 1.0.1 · 第一关光屑 12→8",
+      "publishedAt": "2026-12-26",
+      "size": 7397,
+      "sha256": "c01973d27b3eb8739298eb969c78707eea8ef0f7e3ea24b390c395bea7d82c49",
+      "url": "rule-1.0.1.hotcode.json",
+      "entryType": "LumenTrail.HotCode.HotRules",
+      "summary": "规则代码热更（A）：第一关通关需求从 12 降到 8；HUD 与通关判定一致改变，其余关卡保持内置。",
+      "notes": [
+        "真实 C# 方法 RequiredDust(levelIndex,builtinGoal) 经 HybridCLR 解释执行；不是资源/文案替换",
+        "base AOT rule 12 → hot assembly A rule 8"
+      ]
+    },
+    {
+      "codeVersion": "rule-1.0.2",
+      "title": "规则 1.0.2 · 第一关光屑 12→5",
+      "publishedAt": "2026-12-26",
+      "size": 7396,
+      "sha256": "9ca68144e042907039ca69022901f6c25d5951cb8574ab156746d80889261429",
+      "url": "rule-1.0.2.hotcode.json",
+      "entryType": "LumenTrail.HotCode.HotRules",
+      "summary": "规则代码热更（B，最新）：同一原 exe 可再换成第一关只需 5 个光屑；验证代码规则可迭代发布。",
+      "notes": [
+        "与 A 同一程序集名/同一入口方法，仅方法体与规则返回值不同（DLL SHA-256 不同）",
+        "base AOT rule 12 → hot assembly B rule 5"
+      ]
+    }
+  ]
+}

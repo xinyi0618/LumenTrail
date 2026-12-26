@@ -1030,7 +1030,7 @@ namespace LumenTrail
             // 光屑
             if (dustIcon != null) dustIcon.enabled = true;
             if (dustText != null)
-                dustText.text = gm.Dust + (gm.DustTotal > 0 ? " / " + gm.DustTotal : "");
+                dustText.text = gm.Dust + (gm.RequiredDust > 0 ? " / " + gm.RequiredDust : "");
 
             // 灯芯
             for (var i = 0; i < wicks.Count; i++)
@@ -1134,7 +1134,7 @@ namespace LumenTrail
                         endGrade.text = g;
                         endGrade.color = g == "S" ? themeAccent : (g == "A" ? UiKit.Green : UiKit.Blue);
                         endStats.text = "用时  " + gm.Elapsed.ToString("0.0") + " 秒\n" +
-                                        "光屑  " + gm.Dust + " / " + gm.DustTotal + "　　灯芯  " + gm.Wicks + " / " + gm.totalWicks + "\n" +
+                                        "光屑  " + gm.Dust + " / " + gm.RequiredDust + "　　灯芯  " + gm.Wicks + " / " + gm.totalWicks + "\n" +
                                         "击败敌人  " + gm.EnemiesKilled;
                         endHint.text = EndHintLine(true);
                     }
