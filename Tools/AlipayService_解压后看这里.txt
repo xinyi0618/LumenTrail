@@ -1,0 +1,24 @@
+《跃光小径》支付宝 / 月相服务 · 解压后直接看这里
+==================================================
+这个压缩包已经把相关程序全部放在一起，不需要去其他文件夹找：
+
+【1】全服排行榜 + 月相商城服务：PayServer 文件夹
+   · PayServer\LumenTrailPayServer.exe        本机账本/全服榜/月相商城服务（监听 127.0.0.1:47810）
+   · PayServer\启用月相商城服务.bat            手动启动脚本（双击后保持黑窗口打开）
+   · PayServer\pay_config.json                当前配置（默认 mode=mock 本机演示，不真实扣款）
+   · PayServer\pay_data.json                  本机账本数据
+   · PayServer\使用说明.txt                    详细接口/沙箱配置
+   通常不需要手动开：启动 LumenTrail.exe 后游戏会在主菜单自动拉起 PayServer，退出游戏自动退出。
+   若安全软件拦截自动启动：双击 PayServer\启用月相商城服务.bat，回游戏点「刷新排行榜」。
+
+【2】支付宝沙箱密钥助手：支付宝沙箱密钥助手 文件夹
+   · 1_先点复制私钥_再双击我保存应用私钥.bat   把沙箱应用私钥保存到 PayServer\pay_keys\app_private_key.pem
+   · 2_再点支付宝公钥的复制公钥_双击我保存.pem.bat 把支付宝公钥保存到 PayServer\pay_keys\alipay_public_key.pem
+   · save_sandbox_key.ps1 / 使用说明.txt
+   仅在使用“真实支付宝沙箱”时需要；随包默认 mock 模式无需密钥，包内也不预置任何私钥。
+   路径已改为相对本包：只要该文件夹与 PayServer 保持同一游戏根目录就能直接用。
+
+【3】热更新 / 联机
+   · HotUpdateServer\ 是随包更新源；启动游戏自动运行，热更新中心/规则代码热更从这读取。
+   · 联机用主菜单「局域网联机」：房主创建 4 位房间号，队友输入同一 Wi-Fi 下的房间号即可。
+   · 若自动启动被拦截，可用 HotUpdateServer\启用热更新服务.bat 手动启动。
