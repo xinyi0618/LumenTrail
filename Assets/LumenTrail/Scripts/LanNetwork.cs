@@ -84,6 +84,29 @@ namespace LumenTrail
         public string LocalHotVersion { get { HotUpdateRuntime.EnsureLoaded(); return HotUpdateRuntime.ActiveVersion; } }
         /// <summary>握手时对方声明的热更新版本；空串表示对方客户端太旧，没有 HOT 字段。</summary>
         public string RemoteHotVersion { get; private set; } = "";
+        /// <summary>本局由房主统一选定的两名角色（房主自己 + 被分配的玩家2）。两端都使用这一份名单。</summary>
+        public int HostCharacterIndex { get; private set; } = -1;
+        public int GuestCharacterIndex { get; private set; } = -1;
+
+        /// <summary>房主在联机页改玩家2角色：立即更新权威名单并下发，不等下一帧轮询。</summary>
+        public void SetGuestCharacterFromHost(int idx)
+        {
+            if (CurrentRole != Role.Host) return;
+            int max = CharacterCatalog.All().Length - 1;
+            HostCharacterIndex = Mathf.Clamp(CharacterCatalog.CurrentIndex, 0, max);
+            GuestCharacterIndex = Mathf.Clamp(idx, 0, max);
+            CharacterCatalog.Player2Index = GuestCharacterIndex;
+            if (IsConnected) SendEvent("cr:" + HostCharacterIndex + ":" + GuestCharacterIndex);
+        }
+
+        /// <summary>客人在联机页选玩家2角色：作为请求发给房主，房主接受后仍以房主广播的名单为准。</summary>
+        public void RequestGuestCharacter(int idx)
+        {
+            if (CurrentRole != Role.Client) return;
+            int max = CharacterCatalog.All().Length - 1;
+            GuestCharacterIndex = Mathf.Clamp(idx, 0, max);
+            if (IsConnected) SendEvent("crq:" + GuestCharacterIndex);
+        }
         /// <summary>握手后双方热更版本不一致（包括对方是旧版本未上报）：LAN 面板显示红色提示并禁止开局。</summary>
         public bool HotVersionMismatch { get { return IsConnected && RemoteHotVersion != LocalHotVersion; } }
         public bool HotVersionSynced { get { return IsConnected && RemoteHotVersion == LocalHotVersion; } }
@@ -311,6 +334,8 @@ namespace LumenTrail
             RoomName = code.Trim();
             CurrentRole = Role.Host;
             LocalPlayerId = 0;
+            HostCharacterIndex = CharacterCatalog.CurrentIndex;
+            GuestCharacterIndex = CharacterCatalog.Player2Index;
 
             try
             {
@@ -739,7 +764,7 @@ namespace LumenTrail
                     StatusMessage = "玩家已加入";
                     Debug.Log("[LAN] 客户端已连接：" + c.Client.RemoteEndPoint);
 
-            SendRaw("WELCOME|1|" + RoomName + "|HOT|" + LocalHotVersion);
+            SendRaw("WELCOME|1|" + RoomName + "|HOT|" + LocalHotVersion + "|CHAR|" + HostCharacterIndex + "|GUEST|" + GuestCharacterIndex);
                 }
                 catch (SocketException) { break; }
                 catch (Exception e)
@@ -869,6 +894,18 @@ namespace LumenTrail
 
         void Update()
         {
+            // 房主菜单里换人（含联机页“玩家2角色”）后，下一帧同步给客人；角色上限/外观/远端镜像都只用这份名单。
+            if (CurrentRole == Role.Host)
+            {
+                int h = CharacterCatalog.CurrentIndex, g = CharacterCatalog.Player2Index;
+                if (h != HostCharacterIndex || g != GuestCharacterIndex)
+                {
+                    HostCharacterIndex = h;
+                    GuestCharacterIndex = g;
+                    if (IsConnected) SendEvent("cr:" + h + ":" + g);
+                }
+            }
+
             // 处理收到的消息（主线程）
             while (true)
             {
@@ -1020,8 +1057,36 @@ namespace LumenTrail
 
                 case "E":
                     lastRecvTime = Time.time;
-                    if (parts.Length >= 2 && OnRemoteEvent != null)
-                        OnRemoteEvent(parts[1]);
+                    if (parts.Length >= 2)
+                    {
+                        // 角色名单更新由房主发出："cr:<房主角色索引>:<玩家2角色索引>"。先更新网络权威字段，再让界面处理。
+                        if (parts[1].StartsWith("cr:"))
+                        {
+                            var cp = parts[1].Split(':');
+                            int hi, gi;
+                            if (cp.Length >= 3 && int.TryParse(cp[1], out hi) && int.TryParse(cp[2], out gi))
+                            {
+                                int max = CharacterCatalog.All().Length - 1;
+                                HostCharacterIndex = Mathf.Clamp(hi, 0, max);
+                                GuestCharacterIndex = Mathf.Clamp(gi, 0, max);
+                                if (CurrentRole == Role.Client) CharacterCatalog.Player2Index = GuestCharacterIndex;
+                            }
+                        }
+                        else if (parts[1].StartsWith("crq:") && CurrentRole == Role.Host)
+                        {
+                            var cp = parts[1].Split(':');
+                            int requested;
+                            if (cp.Length >= 2 && int.TryParse(cp[1], out requested) && requested >= 0 && requested < CharacterCatalog.All().Length && CharacterCatalog.IsUnlocked(requested))
+                            {
+                                int max = CharacterCatalog.All().Length - 1;
+                                HostCharacterIndex = Mathf.Clamp(CharacterCatalog.CurrentIndex, 0, max);
+                                GuestCharacterIndex = requested;
+                                CharacterCatalog.Player2Index = requested;
+                                SendEvent("cr:" + HostCharacterIndex + ":" + GuestCharacterIndex);
+                            }
+                        }
+                        if (OnRemoteEvent != null) OnRemoteEvent(parts[1]);
+                    }
                     break;
 
                 case "PING":
@@ -1044,6 +1109,9 @@ namespace LumenTrail
                     handshaked = true;
                     handshakeTimer = 0f;
                     RemoteHotVersion = HotFromParts(parts);
+                    HostCharacterIndex = IntFromParts(parts, "CHAR", HostCharacterIndex);
+                    GuestCharacterIndex = IntFromParts(parts, "GUEST", GuestCharacterIndex);
+                    CharacterCatalog.Player2Index = GuestCharacterIndex;
                     StatusMessage = "已进入房间";
                     if (OnRemoteJoined != null) OnRemoteJoined(1);
                     break;
@@ -1080,6 +1148,18 @@ namespace LumenTrail
             for (int i = 0; i + 1 < parts.Length; i++)
                 if (parts[i] == "HOT") return parts[i + 1] ?? "";
             return "";
+        }
+
+        static int IntFromParts(string[] parts, string key, int fallback)
+        {
+            if (parts == null) return fallback;
+            for (int i = 0; i + 1 < parts.Length; i++)
+                if (parts[i] == key)
+                {
+                    int v;
+                    if (int.TryParse(parts[i + 1], out v)) return Mathf.Clamp(v, 0, CharacterCatalog.All().Length - 1);
+                }
+            return fallback;
         }
 
         // ======================================================== 关闭

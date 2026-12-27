@@ -283,7 +283,15 @@ namespace LumenTrail
             if (trail != null) trail.enabled = false;
 
             ApplyTuning();
-            ApplyCharacter(CharacterCatalog.Current);
+            var chosen = CharacterCatalog.Current;
+            // 局域网客人的外观由房主选定的“玩家2角色”统一分配；所有技能/动画/提灯颜色都跟随同一个 CharacterDef。
+            var lan = LanNetwork.Instance;
+            if (GameManager.TwoPlayerMode && lan != null && lan.CurrentRole == LanNetwork.Role.Client && lan.GuestCharacterIndex >= 0)
+            {
+                var all = CharacterCatalog.All();
+                chosen = all[Mathf.Clamp(lan.GuestCharacterIndex, 0, all.Length - 1)];
+            }
+            ApplyCharacter(chosen);
         }
 
         /// <summary>读取 ScriptableObject 的全局手感参数（GameTuning.asset）。</summary>

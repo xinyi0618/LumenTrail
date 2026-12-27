@@ -40,6 +40,8 @@ namespace LumenTrail
         public float SleepRemaining { get { return Mathf.Max(0f, sleepTimer); } }
         public bool IsAsleep { get { return sleepTimer > 0f && !dead; } }
         public bool IsFractured { get { return Time.time < fractureUntil && !dead; } }
+        public bool IsDefeated { get { return dead; } }
+        internal Vector3 NetworkAnchor { get { return home; } }
 
         void Awake()
         {
@@ -233,7 +235,12 @@ namespace LumenTrail
             fractureBonus = Mathf.Max(fractureBonus, bonus);
         }
 
-        void Die()
+        void Die() { Defeat(false); }
+
+        /// <summary>队友先击败时，本端对同一只怪执行一次真实击败（只统计一次，不回发事件）。</summary>
+        internal void ApplyNetworkDefeat() { if (!dead) Defeat(true); }
+
+        void Defeat(bool fromNetwork)
         {
             dead = true;
             sleepTimer = 0f;
@@ -250,6 +257,8 @@ namespace LumenTrail
             CodexCatalog.DiscoverEnemy("beetle");
             if (GameManager.Instance != null) GameManager.Instance.OnEnemyDefeated();
             Sound.Play("stomp");
+
+            if (!fromNetwork && LanWorldSync.Instance != null) LanWorldSync.Instance.NotifyEnemyDefeated("beetle", this);
 
             // 不销毁：回收进 EnemyPool；玩家受伤回检查点不会复活（整关重开才刷新敌人）
             EnemyPool.Release("beetle", gameObject);

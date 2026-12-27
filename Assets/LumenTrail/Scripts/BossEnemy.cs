@@ -165,6 +165,12 @@ namespace LumenTrail
             TraitCount = 0;
             BuildTag();
             UpdatePips();
+            // 客人的首领是房主权威状态的显示/交互镜像：不自行巡逻、回血、出招；仍保留踩踏代理供客人发起请求。
+            if (LanWorldSync.IsGuestReplicaMode && body != null)
+            {
+                body.bodyType = RigidbodyType2D.Kinematic;
+                body.velocity = Vector2.zero;
+            }
         }
 
         void BuildTag()
@@ -295,6 +301,7 @@ namespace LumenTrail
             }
 
             UpdatePips();
+            if (LanWorldSync.IsGuestReplicaMode) return;
             if (gm == null || gm.hero == null || gm.IsGameOver || gm.IsLevelComplete) return;
             // 锁定只看横向是否进入场地范围；玩家站在更高的台阶/平台上（纵向差几格甚至十几格）
             // 仍然会出招并按其真实高度瞄准，不能再靠高低差安全站桩。
@@ -411,6 +418,7 @@ namespace LumenTrail
         void FixedUpdate()
         {
             if (IsDefeated || body == null || casting) return;
+            if (LanWorldSync.IsGuestReplicaMode) return;
             var gm = GameManager.Instance;
             if (gm != null && (gm.IsGameOver || gm.IsLevelComplete)) return;
 
@@ -636,8 +644,29 @@ namespace LumenTrail
             }
         }
 
-        /// <summary>由 EnemyContact 的踩踏判定调用。护体中返回 false（不扣血、不打断出招）。</summary>
+        /// <summary>
+        /// 由 EnemyContact 的踩踏判定调用。房主是本关首领的权威模拟端；客人只发送一次踩踏请求，
+        /// 不自行扣首领血量，由房主校验护体/出招状态后广播权威状态。
+        /// </summary>
         public bool TakeStomp(HeroController hero)
+        {
+            if (IsDefeated) return false;
+            if (LanWorldSync.IsGuestReplica)
+            {
+                if (hitGuardTimer > 0f) return false;
+                return LanWorldSync.RequestBossStomp(this);
+            }
+            return ApplyStompCore(hero);
+        }
+
+        /// <summary>房主收到客人的踩踏请求后调用（不替客人触发近身反伤类的角色专属效果）。</summary>
+        internal bool ApplyGuestStompRequest()
+        {
+            if (IsDefeated || hitGuardTimer > 0f) return false;
+            return ApplyStompCore(null);
+        }
+
+        bool ApplyStompCore(HeroController hero)
         {
             if (IsDefeated) return false;
             if (hitGuardTimer > 0f)
@@ -696,7 +725,11 @@ namespace LumenTrail
             return true;
         }
 
-        void Die()
+        void Die() { Defeat(false); }
+
+        internal void DieFromNetwork() { if (!IsDefeated) Defeat(true); }
+
+        void Defeat(bool fromNetwork)
         {
             StopAllCoroutines();
             casting = false;
@@ -734,6 +767,39 @@ namespace LumenTrail
                 gm.OnEnemyDefeated();
                 gm.OnBossDefeated(this);
             }
+        }
+
+        /// <summary>房主发送的权威快照内容；位置以千分之一格整数表示，避免不同系统语言的小数解析差异。</summary>
+        internal string BuildNetworkSnapshot()
+        {
+            var p = transform.position;
+            return remainingStomps + "|" + Mathf.Max(0, Mathf.CeilToInt(hitGuardTimer * 1000f)) + "|"
+                   + (casting ? 1 : 0) + "|" + (IsDefeated ? 1 : 0) + "|"
+                   + Mathf.RoundToInt(p.x * 1000f) + "|" + Mathf.RoundToInt(p.y * 1000f);
+        }
+
+        /// <summary>客人只应用房主快照；真正死亡时执行一次本端击败表现/计数，之后随快照保持消失。</summary>
+        internal void ApplyNetworkSnapshot(int rem, float guard, bool hostCasting, bool defeated, Vector2 pos)
+        {
+            if (!LanWorldSync.IsGuestReplicaMode) return;
+            if (defeated)
+            {
+                if (body != null) body.velocity = Vector2.zero;
+                if (!IsDefeated) DieFromNetwork();
+                return;
+            }
+            if (IsDefeated) return;
+            remainingStomps = Mathf.Clamp(rem, 0, Mathf.Max(1, maxStomps));
+            hitGuardTimer = Mathf.Max(0f, guard);
+            casting = hostCasting;
+            if (body != null)
+            {
+                body.bodyType = RigidbodyType2D.Kinematic;
+                body.position = pos;
+                body.velocity = Vector2.zero;
+            }
+            transform.position = new Vector3(pos.x, pos.y, transform.position.z);
+            UpdatePips();
         }
     }
 }

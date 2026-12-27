@@ -189,6 +189,13 @@ namespace LumenTrail
             t += Time.deltaTime;
 
             if (tab == Tab.Lan) RefreshLanStatus();
+            // 联机角色名单由房主统一：客人请求 / 房主改选都把远端权威索引同步到本地“玩家2角色”面板，避免显示与实际英雄不一致。
+            var lanSync = LanNetwork.Instance;
+            if (lanSync != null && lanSync.IsConnected && lanSync.GuestCharacterIndex >= 0 && lanP2CharIndex != lanSync.GuestCharacterIndex)
+            {
+                lanP2CharIndex = lanSync.GuestCharacterIndex;
+                if (tab == Tab.Lan) UpdateP2Display();
+            }
 
             if (toastTimer > 0f)
             {
@@ -1468,6 +1475,12 @@ namespace LumenTrail
                 }
             }
             CharacterCatalog.Player2Index = lanP2CharIndex;
+            var lan = LanNetwork.Instance;
+            if (lan != null && lan.IsConnected)
+            {
+                if (lan.IsMasterClient) lan.SetGuestCharacterFromHost(lanP2CharIndex);
+                else lan.RequestGuestCharacter(lanP2CharIndex);
+            }
             UpdateP2Display();
             Sound.Play("ui");
         }

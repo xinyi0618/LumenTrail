@@ -13,6 +13,7 @@ namespace LumenTrail
         bool taken;
 
         public bool IsAvailable { get { return !taken; } }
+        internal Vector3 NetworkAnchor { get { return transform.position; } }
 
         void Awake()
         {
@@ -82,9 +83,17 @@ namespace LumenTrail
 
         void Collect()
         {
+            // 与光屑同一套逐物件确认：客人先请求房主，确认后才在两端各移除同一枚并记一次；外观样式不变。
+            if (LanWorldSync.TryCollectWick(this)) return;
+            ApplyAuthoritativeCollect();
+        }
+
+        internal void ApplyAuthoritativeCollect()
+        {
+            if (taken) return;
             taken = true;
 
-            if (GameManager.Instance != null) GameManager.Instance.AddWick();
+            if (GameManager.Instance != null) GameManager.Instance.AddWickShared();
 
             var fx = ParticleFx.Instance;
             if (fx != null)

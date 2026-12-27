@@ -503,3 +503,14 @@ C. 最终构建：BuildPlayer.Run 成功、错误0；新版 PayServer exe 已随
 · 同最终exe综合自检：四插件均仍生效，图鉴28组alpha1/scaleErr0等；LAN toast/p2Hint正常；关卡锁定toast重新落位；badCount0。临探针/meta已删，新增LanSelfTest/UiPolishSelfTest仅环境变量启用，普通启动不创建。最终包重新生成校验，报错0；最终哈希/大小见111最终包哈希.txt与本轮报告 Tools及111《星轨疾行_局域网联机修复与双开实测.txt》。
 
 回合269最终净发布149文件/181,680,419 bytes；重新打包ZIP/RAR/总包并逐文件核对，最终哈希见111/最终包哈希.txt。
+
+
+三十、2026-12-27 追加（回合270·联机世界一致性＋共享血量取高＋光点增强/最近指引，单机同步）
+· 角色外观：根因是HeroController.Awake总用本地CurrentIndex，RemoteHero总用本地Player2Index；无握手角色交换。LanNetwork新增房主权威Host/GuestCharacterIndex，WELCOME CHAR/GUEST下发，联机中cr/crq同步玩家2选择；客人本地英雄按房主分配角色实例化，RemoteHero按名单。实测host Current0 Ayue3心，Player2/Guest4 xingrong4心，client local own2但实际localHero xingrong、sprite hero_xingrong_idle；host remoteIdx4 sprite hero_xingrong；client remoteIdx0 sprite hero_ayue。两端名单(0,4)一致。
+· 共享上限：GameManager.Awake双人不再写Max=3；取max(clamp(3+b_ihost,2,8),clamp(3+b_iguest,2,8))。实测3心Ayue+4心琳奈→两端max4/hearts4（HUD四心）。
+· 光点/灯芯：旧无ID广播导致每端本地拾取+远端的计数重复；新LanWorldSync稳定位置ID d0..d11/w0..w2。房主本地批准或客户端w:dr请求→房主批准且去重→w:da；confirmed两端各移除同一对象各加1。实测d0房主拿走→两端1/1；d1客人拿走→2/2；重复d0仍2/2；余下全拿最终两端dust12/alive0/collected12，总盘恰12；灯芯w0两端1/1/alive2。单人照原本地收集。
+· 敌人：旧各本地Die；新增w:k:<稳定ID>。房主杀b0→guest kills1/beetles3且IsDefeated；客人杀m0→host receives kills2/beetles3/moths0；两端同时/重复幂等，不重复统计。自然AI各自模拟但事件最终收敛（测试幕间灯蛾自行死亡亦通过ID同步）。
+· Boss：旧双方各自本地5踩。现客人副本Kinematic停AI（保留视觉/倒计时），房主20Hz w:bs权威快照；客人踩踏只发w:bh请求，房主判断护体/出招/扣血并回传/拒绝回状态。实测guest首次请求两端口径5→4；host再四次成功→3/2/1/0；两端最终bossRem0,DefeatedTrue,CanStompFalse,enemiesKilled3；两份截图均见击败提示。
+· 光点可见性：只改LumenDust运行期外观，亮核心~1.38倍+两重halo增强+暖点光。LumenDust碰撞/世界位置/数量/磁吸不变；Wick外观不动；Pickup.cs与LuckyReveal.cs git diff为空，任何版本幸运方块的贴图/颜色循环/旋转浮动/开箱全部原封未动。
+· 最近指引：NearestDustGuide在GameManager.Start对单人与双人闯关统一添加。独立Canvas95右下金边徽章箭头实时指向最近可用LumenDust并示距离；无剩余/暂停/结束隐藏，不参与玩法。单人实测初guideTargettrue,alpha1,distance5.01→拾取后Dust0→1/alive12→11/目标切换/distance11.09；单人SOLO_RESULT PASS。联机初host5.01/client5.02均true alpha1，12枚收完两端false alpha0。Endless不通过GameManager，无影响。
+· 最终IL2CPP构建hash6cd046020948f1f34b4af2918ca2e5b31a47c35316914dc1fd8fbd282002a7ae；真实双进程关卡pipeline（用隔离存档副本，host Current0/Player2=4，client ownCurrent=2，实体网络通道）HOST_RESULT PASS + GUEST_RESULT PASS,实际异常头0。综合UI回归pass。非两台实体PC；通用Pickup道具拾取/所有弹幕逐帧锁步未在本轮；自然怪AI瞬态可短暂不同但事件收敛。详报《星轨疾行_联机世界一致性与光点指引实测.txt》，原始结果/日志/截图在Tools与111及最终包。

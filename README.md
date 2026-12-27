@@ -47,7 +47,15 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 >   详见 `Tools/复活卡扣减同步说明.txt` 与 `复活卡扣减同步_用过不回涨_最终实测报告.txt`。
 > * 下文部分早期段落仍写 4 角色/32 clips，属于历史说明；以本节与上述两份月相文档为准。
 
-> **2026-12-27 回合269·局域网两机连不上排查与修复 / 双开联机测试bat / 关卡页解锁提示重叠修复（真正最新）**
+> **2026-12-27 回合270·联机角色/光点/敌人/Boss状态统一 + 共享血量取高 + 光点可见性提升 + 单人/联机最近光点指引（真正最新）**
+> * 角色：房主CurrentIndex+联机页Player2Index为唯一固定名单，WELCOME下发；客人本地英雄用分配角色（HeroController.Awake），房主/客人的RemoteHero各显示对方正确角色；联机中玩家2选择双向cr/crq同步。实测房主Current=0阿跃3心、分配Guest=4琳奈(xingrong)4心、客人本机选2但实际localHero/Sprite=hero_xingrong_idle；房主remoteIdx4/Sprite hero_xingrong，客人remoteIdx0/Sprite hero_ayue。两端maxHearts=4,hearts=4。
+> * 光点/灯芯：旧本地各自加分再无ID广播导致重复。现LanWorldSync按稳定初始位置ID映射；房主批准逐件各记一次，客人先请求w:dr→宿主确认w:da；重复请求/并发不重计。实测12枚全部拿完：两端Dust=12、dustAlive=0、collectedDust=12（非20+）；中途重复已确认d0仍2/2；灯芯1/1也同步。单人无WorldSync走原本地收集。
+> * 普通怪： beetles/moths稳定ID；本地Die发w:k:id，对端仍活着则真实执行一次击败并无回声；两端同时命中也幂等。实测房主杀beetle0→客人kills1/beetles3且IsDefeated；客人杀moth0→两端kills2/beetles3/moths0。
+> * Boss：客人Boss为房主镜像（Kinematic不AI不本地扣血），房主20Hz快照剩余踩踏/护体/出招/击败/位置。客人踩→w:bh请求→房主权威扣；拒绝回快照。实测客人先踩后两端rem5→4，房主再4踩rem3→2→1→0，两端最终defeatedTrue,bossRem0,enemiesKilled3,可见击败提示。
+> * 光点可见性仅改LumenDust运行期：亮核心约1.38倍、原halo放大增亮、新64px暖金外晕、轻量点光；数量/碰撞/收集逻辑不变。Pickup.cs与LuckyReveal.cs完全零改动：任何版本幸运方块的贴图/颜色/45°旋转/浮动/开箱样式原样未动。
+> * NearestDustGuide：GameManager所有闯关（单人与双人）添加，右下角金边徽章箭头实时向最近未收集LumenDust并显示距离；收掉自动换目标，全收完隐藏。实测单人初距5.01→拾取后Dust0→1/alive12→11/目标切换距离11.09，SOLO PASS；联机房主/客人初均显示目标alpha1.0，12枚收完两端alpha0。无尽模式无需改动。
+> * 最终IL2CPP构建成功；最终GameAssembly=6cd046020948f1f34b4af2918ca2e5b31a47c35316914dc1fd8fbd282002a7ae。真实双进程关卡实测host/client均PASS、0异常；UI综合回归通过。非两台实体PC，自然普通怪AI仍各端模拟后事件收敛，通用Pickup道具同步不在本轮范围；幸运方块样式未动。证据与详报111/Tools《星轨疾行_联机世界一致性与光点指引实测.txt》。
+> **2026-12-27 回合269·局域网两机连不上排查与修复 / 双开联机测试bat / 关卡页解锁提示重叠修复（历史：联机发现与关卡提示修复仍有效；已被回合270世界一致性扩展）**
 > * 客户端截图“未找到房间”是UDP发现层未收到应答，并非已拿到IP；房主显示已建房只证明本机监听。旧设计只靠单向广播、被动接收且可能优先选虚拟网卡源；旧防火墙脚本绑定具体exe路径，换解压文件夹即失效。无法远程替你判断第二台PC具体是防火墙还是AP隔离，已同时改软件与脚本。
 > * LanNetwork：新增房主UDP47778主动查询应答；客户端每个本机地址独立绑定临时端口向对应子网广播，回复为已发UDP的回包更易通过客户端防火墙；保留350ms旧广播兜底。回复源优先→包内实体网卡优先候选→虚拟备选，逐地址TCP尝试每地址2秒。碰到UDP无应答、已发现但TCP不通分别给准确提示，不再一律“检查IP”。退出时关线程避免日志空引用。原TCP/握手/热更校验/20Hz/血量/最多2人协议未改。
 > * 防火墙脚本改按端口放行（入站TCP47777/UDP47778，remoteip=localsubnet，不绑exe路径）。两台电脑都必须右键管理员运行新版「启用局域网联机防火墙.bat」一次；若已放行仍失败，重点查Wi-Fi AP/客户端隔离，可先换手机热点。

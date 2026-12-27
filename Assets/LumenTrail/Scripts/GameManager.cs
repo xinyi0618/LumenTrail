@@ -150,10 +150,18 @@ namespace LumenTrail
             // 每次进入关卡清空合作机关的跨端状态，避免上一关的残留
             CoopNet.Reset();
 
-            // 双人模式：两人共享 3 心，不受角色生命加成影响
+            // 双人模式：共享的血量上限取两人所选角色的较高值（3心角色 + 4心角色 → 两人都按4心开局）。
             if (TwoPlayerMode)
             {
-                MaxHearts = 3;
+                var lan = LanNetwork.Instance;
+                var allChars = CharacterCatalog.All();
+                int hostIdx = lan != null && lan.HostCharacterIndex >= 0 ? lan.HostCharacterIndex : CharacterCatalog.CurrentIndex;
+                int guestIdx = lan != null && lan.GuestCharacterIndex >= 0 ? lan.GuestCharacterIndex : CharacterCatalog.Player2Index;
+                var hostDef = allChars[Mathf.Clamp(hostIdx, 0, allChars.Length - 1)];
+                var guestDef = allChars[Mathf.Clamp(guestIdx, 0, allChars.Length - 1)];
+                int hostMax = Mathf.Clamp(baseHearts + hostDef.bonusHearts, 2, MaxHeartsCap);
+                int guestMax = Mathf.Clamp(baseHearts + guestDef.bonusHearts, 2, MaxHeartsCap);
+                MaxHearts = Mathf.Max(hostMax, guestMax);
             }
             else
             {
@@ -171,11 +179,14 @@ namespace LumenTrail
             levelBoss = FindObjectOfType<BossEnemy>();
             BuildAudio();
             BuildRemoteHero();
+            LanWorldSync.Initialize(this);
 
             var hudGo = new GameObject("HUD");
             hudGo.transform.SetParent(transform, false);
             var hud = hudGo.AddComponent<GameHud>();
             hud.ShowIntro(levelName);
+            // 单人与联机闯关都启用：指向离本地角色最近的未收集光屑（不使用/不修改幸运方块外观）。
+            gameObject.AddComponent<NearestDustGuide>();
 
             // 每关一个"必须下蹲"机关（苔帘低拱 / 风匣低膛 / 回声钟印 / 眠月影桥 / 余烬低语）。
             var allLevels = LevelCatalog.All();
@@ -210,7 +221,11 @@ namespace LumenTrail
             go.transform.position = hero != null ? (Vector3)hero.transform.position + Vector3.right * 2f : Vector3.zero;
 
             var rh = go.AddComponent<RemoteHero>();
-            rh.SetCharacter(CharacterCatalog.Player2Index);
+            var lan = LanNetwork.Instance;
+            int remoteChar = lan.CurrentRole == LanNetwork.Role.Host
+                ? (lan.GuestCharacterIndex >= 0 ? lan.GuestCharacterIndex : CharacterCatalog.Player2Index)
+                : (lan.HostCharacterIndex >= 0 ? lan.HostCharacterIndex : CharacterCatalog.CurrentIndex);
+            rh.SetCharacter(remoteChar);
 
             // 网络绑定本地玩家
             LanNetwork.Instance.BindHero(hero);
@@ -241,6 +256,8 @@ namespace LumenTrail
 
         void OnNetEvent(string evt)
         {
+            // 共享世界状态：光屑/灯芯单次收集、普通敌人击杀、Boss房主权威状态。
+            if (LanWorldSync.HandleEvent(evt)) return;
             // 合作机关状态同步（cs:<id>:<0|1>）
             if (CoopNet.HandleEvent(evt)) return;
 
@@ -407,11 +424,14 @@ namespace LumenTrail
 
         // ============================================================ 事件
 
-        /// <summary>本地累加光屑（会广播给队友）。</summary>
+        /// <summary>本地累加光屑。联机时由 LanWorldSync 以物件 ID 做单次确认，不再发送旧的无 ID "dust" 重复计数。</summary>
         public void AddDust(int n)
         {
             AddDustInternal(n, true);
         }
+
+        /// <summary>房主批准或客人收到房主确认时，对同一件光屑在两端各记一次。</summary>
+        public void AddDustShared(int n) { AddDustInternal(n, false); }
 
         // ---- 共享血量同步
 
@@ -477,10 +497,8 @@ namespace LumenTrail
             Dust += n;
             Account.AddInt("Stat.Dust", n);
 
-            // 关键：只有本地拾取才广播，收到的网络事件不再转发
-            // 否则两人会互相触发形成无限循环
-            if (broadcast && TwoPlayerMode && LanNetwork.Instance != null)
-                LanNetwork.Instance.SendEvent("dust");
+            // 光屑的网络计数改由 LanWorldSync 对“物件 ID + 房主确认”逐件结算。
+            // 旧的 broadcast 参数只为兼容调用签名保留；绝不发送无 ID 的累加事件，否则两端重复计分。
         }
 
         /// <summary>本地拾取灯芯（会广播给队友）。</summary>
@@ -489,6 +507,9 @@ namespace LumenTrail
             AddWickInternal(true);
         }
 
+        /// <summary>共享灯芯逐件确认后的单次计数入口。</summary>
+        public void AddWickShared() { AddWickInternal(false); }
+
         /// <summary>核心累加逻辑。broadcast=false 表示来自网络，不再转发。</summary>
         void AddWickInternal(bool broadcast)
         {
@@ -496,8 +517,7 @@ namespace LumenTrail
             Account.AddInt("Stat.Wicks", 1);
             Toast("拾得灯芯  " + Wicks + " / " + totalWicks);
 
-            if (broadcast && TwoPlayerMode && LanNetwork.Instance != null)
-                LanNetwork.Instance.SendEvent("wick");
+            // 灯芯同样由 LanWorldSync 的物件 ID 确认；旧 "wick" 只是加一的通知无法去重，已停用。
         }
 
         public void AddKey() { Keys++; Toast("获得钥匙"); }

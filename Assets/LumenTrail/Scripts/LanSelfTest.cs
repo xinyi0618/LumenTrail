@@ -10,6 +10,14 @@ namespace LumenTrail
     /// <summary>仅环境变量 LT_LAN_PROBE=host|client 启用的联机自检；正常启动完全不会创建，不参与用户联机逻辑。</summary>
     public class LanSelfTest : MonoBehaviour
     {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void IsolatedSave()
+        {
+            // 仅自动验收：每个进程使用各自复制的临时存档，绝不改写玩家的角色选择/进度/余额。
+            string save = Environment.GetEnvironmentVariable("LT_TEST_SAVE_PATH");
+            if (!string.IsNullOrEmpty(save)) SaveStore.OverridePathForTests = save;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
@@ -27,6 +35,16 @@ namespace LumenTrail
             var menu = FindObjectOfType<MainMenu>();
             if (menu != null) menu.ApplyTabForTest(MainMenu.Tab.Lan);
             yield return new WaitForSecondsRealtime(.35f);
+            int testIdx;
+            if (role == "host")
+            {
+                if (int.TryParse(Environment.GetEnvironmentVariable("LT_TEST_HOST_CHAR"), out testIdx)) CharacterCatalog.CurrentIndex = testIdx;
+                if (int.TryParse(Environment.GetEnvironmentVariable("LT_TEST_P2_CHAR"), out testIdx)) CharacterCatalog.Player2Index = testIdx;
+            }
+            else
+            {
+                if (int.TryParse(Environment.GetEnvironmentVariable("LT_TEST_OWN_CHAR"), out testIdx)) CharacterCatalog.CurrentIndex = testIdx;
+            }
             var net = LanNetwork.Instance;
             Debug.Log("[LANPROBE] begin role=" + role + " room=" + room + " net=" + (net != null) + " ip=" + (net != null ? net.LocalIP() : "") + " ips=" + string.Join(",", net.AllLocalIPs()));
             if (role == "host") net.StartHostWithCode(room); else net.JoinByRoomCode(room);
@@ -54,6 +72,16 @@ namespace LumenTrail
             // 两个自检进程都先记录“连接有效”的结果；房主多留一小段，确保客人不会先被诊断程序自身的退出误判为断开。
             yield return new WaitForSecondsRealtime(.8f);
             Debug.Log("[LANPROBE] result role=" + role + " connected=" + net.IsConnected + " isHost=" + net.IsMasterClient + " status=" + net.StatusMessage + " remoteHot=" + net.RemoteHotVersion + " ping=" + net.PingMs + " playerCount=" + net.PlayerCount);
+            if (net.IsConnected && Environment.GetEnvironmentVariable("LT_WORLD_SELFTEST") == "1")
+            {
+                if (role == "host")
+                {
+                    yield return new WaitForSecondsRealtime(.35f);
+                    net.SendEvent("start:0");
+                    MainMenu.LaunchLan(0);
+                }
+                yield break; // 后续由关卡中的 LanWorldSelfTest 驱动并退出
+            }
             if (role == "host") yield return new WaitForSecondsRealtime(1.5f);
             Application.Quit(net.IsConnected ? 0 : 2);
         }

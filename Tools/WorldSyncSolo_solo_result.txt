@@ -1,0 +1,4 @@
+﻿SOLO_BEFORE tscale=1 SOLO_INIT role=solo localHero=feiye localSprite=hero_feiye_idle_1 netHostChar=-1 netGuestChar=-1 remoteObj=False remoteIdx=-1 remoteSprite=none maxHearts=4 hearts=4 dust=0 dustAlive=12 collectedDust=-1 wick=0 wickAlive=3 collectedWick=-1 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 boss=none guideTarget=True guideDist=5.01 guideAlpha=1.00
+SOLO_GUIDE_MATCH nearestExact=True expectedDist=5.01 expectedAngle=4.2 targetAlive=True
+SOLO_AFTER_PICK picked=True dustDelta=1 aliveDelta=-1 SOLO_AFTER role=solo localHero=feiye localSprite=hero_feiye_idle_1 netHostChar=-1 netGuestChar=-1 remoteObj=False remoteIdx=-1 remoteSprite=none maxHearts=4 hearts=4 dust=1 dustAlive=11 collectedDust=-1 wick=0 wickAlive=3 collectedWick=-1 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 boss=none guideTarget=True guideDist=11.09 guideAlpha=1.00
+SOLO_RESULT PASS

@@ -1,0 +1,707 @@
+Input System module state changed to: Initialized.
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+[Subsystems] Discovering subsystems at path D:/UnityProjects/LumenTrail_Coop_Build/LumenTrail_Data/UnitySubsystems
+GfxDevice: creating device client; threaded=1; jobified=1
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: NVIDIA GeForce RTX 4060 Laptop GPU (ID=0x28e0)
+    Vendor:   NVIDIA
+    VRAM:     7957 MB
+    Driver:   32.0.15.6607
+<RI> Initializing input.
+<RI> Input initialized.
+<RI> Initialized touch support.
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+UnloadTime: 0.569200 ms
+[Screen] 应用全屏 2560x1440（窗口分辨率记忆 2560x1440）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.ScreenSettings:Apply(Boolean, Int32)
+
+[Diagnostics] Ingame Debug Console ready: hidden by default, F9 toggles, popup=off, cjkFallback=True
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.DiagnosticConsole:Install()
+LumenTrail.MainMenu:Start()
+
+[HotCode] AOT 内置规则：RequiredDust(0,12)=12（无热更代码包）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.HotCodeRuntime:Initialize()
+LumenTrail.MainMenu:Start()
+
+[CloudAccount] 已恢复云会话：xinyi · rev 311
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.CloudAccount:RestoreSessionOnStartup()
+LumenTrail.MainMenu:Start()
+
+Unloading 5 Unused Serialized files (Serialized files now loaded: 0)
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+UnloadTime: 1.272600 ms
+Unloading 220 unused Assets to reduce memory usage. Loaded Objects now: 2095.
+Total: 1.772800 ms (FindLiveObjects: 0.105900 ms CreateObjectMapping: 0.025600 ms MarkObjects: 1.571300 ms  DeleteObjects: 0.069800 ms)
+
+[HotCode] AOT 内置规则：RequiredDust(0,12)=12（无热更代码包）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.HotCodeRuntime:Initialize()
+LumenTrail.MainMenu:Start()
+
+Curl error 28: Connection timed out after 1000 milliseconds
+Curl error 28: Connection timed out after 1000 milliseconds
+Curl error 7: Failed to connect to 127.0.0.1 port 47999 after 2028 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 47999 after 2050 ms: Could not connect to server
+[HotUpdate] check 未连接更新服务（更新服务未连接（Cannot connect to destination host））；离线仍按 1.0.7 正常运行。
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.<CheckRoutine>d__41:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[LANPROBE] begin role=client room=2054 net=True ip=192.168.3.10 ips=192.168.56.1,192.168.3.10
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.<Start>d__2:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[LAN] 正在按房间号 2054 搜索房主（UDP 47778，主动查询 + 广播兼容）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanNetwork:JoinByRoomCode(String)
+LumenTrail.<Start>d__2:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[LAN] 房间号 2054 主动查询收到回复：192.168.3.10 UDP来自端口 47778（本机查询源地址 192.168.3.10）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanNetwork:QueryRoomHosts(String, Single, List`1)
+LumenTrail.LanNetwork:JoinByRoomCode(String)
+LumenTrail.<Start>d__2:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[LAN] 房间 2054 候选房主地址（按尝试顺序）：192.168.3.10 → 192.168.56.1
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanNetwork:JoinByRoomCode(String)
+LumenTrail.<Start>d__2:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[LAN] 已连接主机 192.168.3.10
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanNetwork:JoinGame(String)
+LumenTrail.LanNetwork:JoinByRoomCode(String)
+LumenTrail.<Start>d__2:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[LAN] 房间 2054 TCP 连接成功：192.168.3.10
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanNetwork:JoinByRoomCode(String)
+LumenTrail.<Start>d__2:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[LANPROBE] after action role=Client connected=False status=已连接到 192.168.3.10 remoteHot=
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.<Start>d__2:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[LAN] 收到队友事件: selftest-from-host
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.MainMenu:OnLanEvent(String)
+LumenTrail.LanNetwork:Parse(String)
+LumenTrail.LanNetwork:Update()
+
+[LANPROBE] result role=client connected=True isHost=False status=已进入房间 remoteHot=1.0.7 ping=44 playerCount=2
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.<Start>d__2:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[LAN] 收到开局通知，进入第 1 关
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.MainMenu:OnLanEvent(String)
+LumenTrail.LanNetwork:Parse(String)
+LumenTrail.LanNetwork:Update()
+
+[SceneFlow] UniTask 异步场景加载已启用（com.cysharp.unitask 2.5.12）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.SceneFlow:Load(String)
+LumenTrail.MainMenu:LoadLevel(Int32, Boolean)
+LumenTrail.MainMenu:OnLanEvent(String)
+LumenTrail.LanNetwork:Parse(String)
+LumenTrail.LanNetwork:Update()
+
+Unloading 5 Unused Serialized files (Serialized files now loaded: 0)
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+UnloadTime: 0.991600 ms
+[HotUpdate] 局内主题氛围装饰 1.0.7 mode=petals
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.HotUpdateAmbientBootstrap:TryAttach(Scene)
+UnityEngine.SceneManagement.SceneManager:Internal_SceneLoaded(Scene, LoadSceneMode)
+
+[LANWorld] ready role=Client dust=12 wick=3 beetle=5 moth=3 boss=1
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSync:Awake()
+UnityEngine.GameObject:AddComponent()
+LumenTrail.LanWorldSync:Initialize(GameManager)
+LumenTrail.GameManager:Start()
+
+Unloading 130 unused Assets to reduce memory usage. Loaded Objects now: 6440.
+Total: 2.395000 ms (FindLiveObjects: 0.640400 ms CreateObjectMapping: 0.132300 ms MarkObjects: 1.522400 ms  DeleteObjects: 0.099900 ms)
+
+[UniTask] 场景=LumenTrail_Level01 完成=184ms 场景=96ms 音频=64ms 音频就绪=24/24（新载 21）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.UniTaskLoadTelemetry:Finish(UniTaskLoadReport)
+LumenTrail.PixelArt:lightenGold(Color32)
+LumenTrail.<RunAsync>d__7:MoveNext()
+Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+Cysharp.Threading.Tasks.YieldPromise:MoveNext()
+Cysharp.Threading.Tasks.Internal.PlayerLoopRunner:RunCore()
+
+[CloudAccount] 同步失败：云端存档已在其他设备更新，请重新登录同步
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:LogWarning(Object)
+LumenTrail.<UploadLoopAsync>d__62:MoveNext()
+Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+LumenTrail.<PostAsync>d__51:MoveNext()
+Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+Cysharp.Threading.Tasks.UnityWebRequestAsyncOperationConfiguredSource:Continuation(AsyncOperation)
+UnityEngine.AsyncOperation:InvokeCompletionEvent()
+
+[WORLD] LAN_INITIAL INIT_client role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=0 dustAlive=12 collectedDust=0 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=5.02 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<Start>d__15:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT INIT_GUEST role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=0 dustAlive=12 collectedDust=0 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=5.02 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT AFTER_HOST_D0 role=client localHero=xingrong localSprite=hero_xingrong_idle_1 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=1 dustAlive=11 collectedDust=1 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=11.08 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_PICK_D1 requested=True dustDelta=1 AFTER_CLIENT_D1 role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=2 dustAlive=10 collectedDust=2 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=17.13 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT AFTER_CLIENT_D1 role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_1 maxHearts=4 hearts=4 dust=2 dustAlive=10 collectedDust=2 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=17.09 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT DUP_RECHECK AFTER_DUP role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=2 dustAlive=10 collectedDust=2 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=17.05 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT AFTER_DUP role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_1 maxHearts=4 hearts=4 dust=2 dustAlive=10 collectedDust=2 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=17.06 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_PICK_D3 requested=True dustDelta=1 AFTER_CLIENT_D3 role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=4 dustAlive=8 collectedDust=4 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=28.62 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_PICK_D5 requested=True dustDelta=1 AFTER_CLIENT_D5 role=client localHero=xingrong localSprite=hero_xingrong_idle_1 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_1 maxHearts=4 hearts=4 dust=6 dustAlive=6 collectedDust=6 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=41.32 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_PICK_D7 requested=True dustDelta=1 AFTER_CLIENT_D7 role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=8 dustAlive=4 collectedDust=8 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=53.48 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_PICK_D9 requested=True dustDelta=1 AFTER_CLIENT_D9 role=client localHero=xingrong localSprite=hero_xingrong_idle_1 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=10 dustAlive=2 collectedDust=10 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=True guideDist=65.27 guideAlpha=1.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_PICK_D11 requested=True dustDelta=1 AFTER_CLIENT_D11 role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_1 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=3 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT AFTER_ALL_12_DUST role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=0 wickAlive=3 collectedWick=0 enemiesKilled=0 beetlesAlive=4 mothsAlive=2 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT AFTER_HOST_W0 role=client localHero=xingrong localSprite=hero_xingrong_idle_1 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=1 wickAlive=2 collectedWick=1 enemiesKilled=0 beetlesAlive=4 mothsAlive=2 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT AFTER_HOST_KILL_B0 role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_1 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=1 wickAlive=2 collectedWick=1 enemiesKilled=1 beetlesAlive=3 mothsAlive=2 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_KILLED_moth0 AFTER_CLIENT_KILL role=client localHero=xingrong localSprite=hero_xingrong_idle_1 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=1 wickAlive=2 collectedWick=1 enemiesKilled=2 beetlesAlive=3 mothsAlive=0 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT AFTER_CLIENT_KILL role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_1 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=1 wickAlive=2 collectedWick=1 enemiesKilled=2 beetlesAlive=3 mothsAlive=0 bossRem=5 bossDefeated=False bossCanStomp=True guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_BOSS_REQUEST acceptedToSend=True AFTER_GUEST_BOSS_HIT role=client localHero=xingrong localSprite=hero_xingrong_idle_1 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=1 wickAlive=2 collectedWick=1 enemiesKilled=2 beetlesAlive=3 mothsAlive=0 bossRem=4 bossDefeated=False bossCanStomp=False guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT AFTER_GUEST_BOSS_HIT role=client localHero=xingrong localSprite=hero_xingrong_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_1 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=1 wickAlive=2 collectedWick=1 enemiesKilled=2 beetlesAlive=3 mothsAlive=0 bossRem=4 bossDefeated=False bossCanStomp=True guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_REPORT AFTER_BOSS_DEFEATED role=client localHero=xingrong localSprite=hero_xingrong_idle_1 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=1 wickAlive=2 collectedWick=1 enemiesKilled=3 beetlesAlive=3 mothsAlive=0 bossRem=0 bossDefeated=True bossCanStomp=False guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_FINAL FINAL_CLIENT role=client localHero=xingrong localSprite=hero_xingrong_idle_1 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=0 remoteSprite=hero_ayue_idle_0 maxHearts=4 hearts=4 dust=12 dustAlive=0 collectedDust=12 wick=1 wickAlive=2 collectedWick=1 enemiesKilled=3 beetlesAlive=3 mothsAlive=0 bossRem=0 bossDefeated=True bossCanStomp=False guideTarget=False guideDist=0.00 guideAlpha=0.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[WORLD] GUEST_RESULT PASS
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.LanWorldSelfTest:Note(String)
+LumenTrail.<GuestLoop>d__18:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+Memory Statistics:
+[ALLOC_TEMP_TLS] TLS Allocator
+  StackAllocators : 
+    [ALLOC_TEMP_MAIN]
+      Peak usage frame count: [2.0 KB-4.0 KB]: 268 frames, [4.0 KB-8.0 KB]: 614 frames, [8.0 KB-16.0 KB]: 1303 frames, [16.0 KB-32.0 KB]: 1526 frames, [32.0 KB-64.0 KB]: 1 frames, [64.0 KB-128.0 KB]: 1 frames, [128.0 KB-256.0 KB]: 20 frames, [0.5 MB-1.0 MB]: 3 frames, [2.0 MB-4.0 MB]: 1 frames
+      Initial Block Size 4.0 MB
+      Current Block Size 4.0 MB
+      Peak Allocated Bytes 2.1 MB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 18]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Loading.PreloadManager]
+      Initial Block Size 256.0 KB
+      Current Block Size 380.0 KB
+      Peak Allocated Bytes 323.9 KB
+      Overflow Count 12
+    [ALLOC_TEMP_Background Job.Worker 8]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 10]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 16]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 6]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 4]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 18.1 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 27]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 14]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 17]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 3]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 18.8 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 12]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_] x 2
+      Initial Block Size 64.0 KB
+      Current Block Size 92.0 KB
+      Peak Allocated Bytes 91.6 KB
+      Overflow Count 10
+    [ALLOC_TEMP_Background Job.Worker 1]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 1.0 KB
+      Overflow Count 0
+    [ALLOC_TEMP_AssetGarbageCollectorHelper] x 31
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 138 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 5]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 13]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 11]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 2]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 44.5 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 3]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 0]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 20]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 11]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 4]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_BatchDeleteObjects]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 30]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 6]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 18.1 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 0]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 9]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 21]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 5]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 28.1 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 14]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 25]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 26]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 29]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 13]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_EnlightenWorker] x 16
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 15]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 2]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 68 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 28]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 22]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_UnityGfxDeviceWorker]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 8.9 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 7]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 9]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 8]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 7]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 23]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 1]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 44.5 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 10]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 24]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 15]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 19]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 12]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Loading.AsyncRead]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 258 B
+      Overflow Count 0
+[ALLOC_DEFAULT] Dual Thread Allocator
+  Peak main deferred allocation count 394
+    [ALLOC_BUCKET]
+      Large Block size 4.0 MB
+      Used Block count 1
+      Peak Allocated bytes 2.7 MB
+    [ALLOC_DEFAULT_MAIN]
+      Peak usage frame count: [32.0 MB-64.0 MB]: 3730 frames, [64.0 MB-128.0 MB]: 7 frames
+      Requested Block Size 16.0 MB
+      Peak Block count 4
+      Peak Allocated memory 71.4 MB
+      Peak Large allocation bytes 14.1 MB
+    [ALLOC_DEFAULT_THREAD]
+      Peak usage frame count: [16.0 MB-32.0 MB]: 3665 frames, [32.0 MB-64.0 MB]: 72 frames
+      Requested Block Size 16.0 MB
+      Peak Block count 1
+      Peak Allocated memory 34.3 MB
+      Peak Large allocation bytes 26.6 MB
+[ALLOC_TEMP_JOB_1_FRAME]
+  Initial Block Size 2.0 MB
+  Used Block Count 0
+  Overflow Count (too large) 0
+  Overflow Count (full) 0
+[ALLOC_TEMP_JOB_2_FRAMES]
+  Initial Block Size 2.0 MB
+  Used Block Count 0
+  Overflow Count (too large) 0
+  Overflow Count (full) 0
+[ALLOC_TEMP_JOB_4_FRAMES (JobTemp)]
+  Initial Block Size 2.0 MB
+  Used Block Count 1
+  Overflow Count (too large) 0
+  Overflow Count (full) 0
+[ALLOC_TEMP_JOB_ASYNC (Background)]
+  Initial Block Size 1.0 MB
+  Used Block Count 1
+  Overflow Count (too large) 0
+  Overflow Count (full) 0
+[ALLOC_GFX] Dual Thread Allocator
+  Peak main deferred allocation count 24
+    [ALLOC_BUCKET]
+      Large Block size 4.0 MB
+      Used Block count 1
+      Peak Allocated bytes 2.7 MB
+    [ALLOC_GFX_MAIN]
+      Peak usage frame count: [16.0 MB-32.0 MB]: 3736 frames, [32.0 MB-64.0 MB]: 1 frames
+      Requested Block Size 16.0 MB
+      Peak Block count 3
+      Peak Allocated memory 32.7 MB
+      Peak Large allocation bytes 0 B
+    [ALLOC_GFX_THREAD]
+      Peak usage frame count: [128.0 KB-256.0 KB]: 886 frames, [0.5 MB-1.0 MB]: 2840 frames, [1.0 MB-2.0 MB]: 11 frames
+      Requested Block Size 16.0 MB
+      Peak Block count 1
+      Peak Allocated memory 2.0 MB
+      Peak Large allocation bytes 0 B
+[ALLOC_CACHEOBJECTS] Dual Thread Allocator
+  Peak main deferred allocation count 165
+    [ALLOC_BUCKET]
+      Large Block size 4.0 MB
+      Used Block count 1
+      Peak Allocated bytes 2.7 MB
+    [ALLOC_CACHEOBJECTS_MAIN]
+      Peak usage frame count: [2.0 MB-4.0 MB]: 3734 frames, [4.0 MB-8.0 MB]: 3 frames
+      Requested Block Size 4.0 MB
+      Peak Block count 2
+      Peak Allocated memory 4.1 MB
+      Peak Large allocation bytes 0 B
+    [ALLOC_CACHEOBJECTS_THREAD]
+      Peak usage frame count: [32.0 KB-64.0 KB]: 884 frames, [64.0 KB-128.0 KB]: 2 frames, [256.0 KB-0.5 MB]: 2 frames, [8.0 MB-16.0 MB]: 2 frames, [16.0 MB-32.0 MB]: 2847 frames
+      Requested Block Size 4.0 MB
+      Peak Block count 5
+      Peak Allocated memory 29.9 MB
+      Peak Large allocation bytes 10.6 MB
+[ALLOC_TYPETREE] Dual Thread Allocator
+  Peak main deferred allocation count 0
+    [ALLOC_BUCKET]
+      Large Block size 4.0 MB
+      Used Block count 1
+      Peak Allocated bytes 2.7 MB
+    [ALLOC_TYPETREE_MAIN]
+      Peak usage frame count: [32.0 KB-64.0 KB]: 3737 frames
+      Requested Block Size 2.0 MB
+      Peak Block count 1
+      Peak Allocated memory 45.2 KB
+      Peak Large allocation bytes 0 B
+    [ALLOC_TYPETREE_THREAD]
+      Peak usage frame count: [0-1.0 KB]: 893 frames, [1.0 KB-2.0 KB]: 2844 frames
+      Requested Block Size 2.0 MB
+      Peak Block count 1
+      Peak Allocated memory 1.1 KB
+      Peak Large allocation bytes 0 B

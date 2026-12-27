@@ -1,0 +1,83 @@
+《跃光小径》联机世界一致性 + 共享血量规则 + 光点可见性 + 最近光点指引（回合270）
+========================================================================
+一、用户提出并逐项落实的需求
+1. 双方所选角色在各自/对方屏幕不同 → 统一为房主权威名单，外观/技能/名字/血量按同一角色。
+2. 两人捡光点重复计分（总共12却可合捡20）→ 每个光点用稳定物件ID，由房主逐件批准，两端各只记账一次。
+3. 一方踩死的普通怪、Boss在另一方仍存在 → 普通敌人击败同步；Boss改为房主权威命中/血量/击败，客人渲染镜像并发送踩踏请求。
+4. 光点非常不明显 → 仅增强 LumenDust 光屑本体的可读性；Pickup.cs 与 LuckyReveal.cs 完全零改动，所有版本幸运方块外观/配色/旋转/浮动/开箱动画未动。
+5. 共享血量原来固定3 → 取两人所选角色较高的生命上限；3心阿跃 + 4心琳奈(xingrong) 两端均4/4。
+6. 离最近光点的指引，单机和联机闯关都加 → 通用 NearestDustGuide：右下角金边徽章，箭头实时指向最近可收集光屑并显示距离；无剩余/暂停/通关/死亡时隐藏。
+
+二、根因与产品修改
+【角色】
+· 旧 HeroController.Awake 总是 ApplyCharacter(CharacterCatalog.Current)；RemoteHero.Build总是用Player2Index。客人本机角色与房主的“玩家2分配”脱节，所以两边看到不同角色。握手从未交换角色名单。
+· LanNetwork 新增 HostCharacterIndex / GuestCharacterIndex（房主CurrentIndex + 房主在联机页选的Player2Index），WELCOME附带CHAR/GUEST；联机中维护房主权威并广播 cr:host:guest。客人点击玩家2切换发 crq:idx给房主，房主验证已解锁后接受并广播；MainMenu.Update同步本地选择面板。房主本地改选立即SetGuestCharacterFromHost。两向选择都收敛到同一名单。
+· HeroController.Awake：联机客人本地英雄明确采用 lan.GuestCharacterIndex（房主分配）。GameManager.BuildRemoteHero：房主显示客人被分配的角色，客人显示房主的角色。角色数值/技能/动画/提灯/HUD均由该 CharacterDef 驱动，不再各用各的。
+· 实测设定（独立临时存档副本）：房主 CurrentIndex=0（ayue，3心）；房主联机页玩家2=4（xingrong/琳奈，4心）；客人本机自己的CurrentIndex=2（故意设为不同，验证会被房主名单覆盖）。结果见下。
+
+【共享血量上限】
+· GameManager.Awake 旧双人分支硬写 MaxHearts=3，完全忽略角色加成。
+· 现计算 max(clamp(baseHearts+房主def.bonusHearts,2,8), clamp(baseHearts+客人def.bonusHearts,2,8))；单机仍用原来的 base+自己的bonus。加到上限/红心道具后两端继续由既有 SharedHearts 同步。
+· 实测两端 maxHearts=4, hearts=4；HUD直接显示4颗心。不是给3心角色偷偷改数值，而是双人共享池取较高者。
+
+【光屑 / 灯芯：单次共享】
+· 旧 LumenDust.Collect 本地 AddDust 后发无ID "dust"；对端收到再加一次但自己的光点还在，可重复捡两份。灯芯同样无ID "wick" 单加，会重复。
+· 新 LanWorldSync 按场景物件稳定初始位置排序生成 d0..d11、w0..w2 等 ID；同一关卡两端场景相同，顺序确定性一致。
+· 房主本地拿：标记该ID→执行移除/特效/本端恰好加一次→发 w:da:<id>；客人收到已确认ID→同一物件执行一次移除/加一次。重复通知因已收集集合直接忽略。
+· 客人本地碰：不先加分/不先消失，发 w:dr:<id>；房主查自己的同一物件、批准/去重、计数并移除、回 w:da:<id>；客人收到才移除并加一次。若房主已先拿到同一件，房主仍回确认使客人消失但不重复计数。TCP保证确认到达；断线则保留未收状态，重开/重连接以实际为准。
+· GameManager.AddDust/AddWick不再发旧的累加广播，只走逐件确认；单人时 LanWorldSync.Instance==null，LumenDust/Wick直接用原来的本地移除/计数，行为不变。
+· 灯芯同类防重复也一起做了，不改变灯芯显示与数量。
+
+【普通敌人】
+· 旧 BeetleEnemy.Die / MothEnemy.Die 仅本地释放入 EnemyPool；没有任何死亡消息。
+· 新 LanWorldSync给虫/蛾同样按初始位置稳定排序ID；任何一端本地真实击败时先完成本地表现与计数，再发 w:k:<id>。对端若该怪仍活着，执行 ApplyNetworkDefeat→Die(fromNetwork=true)：真实播放击败、图鉴/统计/回收，且不回声；已经死的忽略。任意一方击败都会让同一ID在两端一次死亡；两端同时命中也不会双计。
+· 使用现有所有伤害入口（踩踏、技能、IronBall等）最终都走Die，无需逐技能特判。Boss自身另有权威同步，不走普通w:k。
+
+【Boss：房主权威、客人镜像】
+· 旧客人的BossEnemy完全本地AI，各扣各的5点，所以房主打死只消失一边。
+· 新客人BossEnemy：Start将Rigidbody2D设Kinematic；Update保留倒计时/闪烁/名牌刷新但不再本地放招/回血/移动，FixedUpdate不AI。房主每50ms发权威快照 w:bs:<id>:剩余踩踏数:护体ms:是否出招:是否击败:位置x千分位:y千分位，状态不变至少每0.5s心跳；死亡立即进入后续快照。
+· 客人的TakeStomp不再扣本地血量，发一次 w:bh:<id>；房主检查破绽/护体，由自己的Boss权威ApplyGuestStompRequest扣1、出反击或Die；拒绝也回发当前权威快照，客人状态被纠正。房主本地踩踏仍走原方法，快照保持同步。客人ApplyNetworkSnapshot同步位置、剩余踩踏、护盾窗口、出招状态；收到defeated才DieFromNetwork一次，隐藏视觉/名牌/碰撞并计一次统计。由于客人Boss已停AI，不会两套弹幕乱杀；专有近身反击仅房主本地英雄适用，客人请求以null hero扣权威计数。
+· 实测客人先踩：两端5→4；随后房主再踩4次：Remaining 4→3→2→1→0，两端最终IsDefeated=true, HasLivingBoss=false；EnemiesKilled两端各从2→3。
+
+【光点可见性，幸运方块完全不动】
+· LumenDust.Awake/Update原为24px三帧星晶 + 小低透明halo(实际alpha被Update重写为0.25..0.47)。确实容易被背景粒子淹没。
+· 只在LumenDust新增：DustBrightCore 同帧同材质亮核心，视觉scale1.31..1.45（原sr、碰撞体不变）；DustOuterBeacon用现成endless_halo_64，暖金/主题色alpha0.34..0.58、scale1.18..1.44呼吸；原halo放亮至1.04..1.26 scale，alpha0.62..0.86（主题）/0.48..0.72；加轻量暖点光 range3.2 intensity约1.38..1.70。Src仍按原三帧节奏呼吸，位置/磁吸/trigger/数量/分值全未改。
+· Pickup.cs与LuckyReveal.cs git diff为空，一个字符都没改。幸运方块的贴图、彩虹循环、旋转45°/s、浮动0.22、开箱弹窗都沿用旧版，任何主题都不动。也没有改灯芯或角色的美术资源或升级资源sprite；只有LumenDust运行期增强。
+· 未将“幸运方块”纳入任何新描边/提亮/罗盘改写；最近指引只搜索LumenDust。
+
+【最近光点指引，两种模式】
+· 新增 NearestDustGuide，GameManager.Start对所有闯关关卡添加（TwoPlayerMode true/false都添加）；无尽模式不走GameManager，因此原有Endless UI不被它改变。
+· 独立UI Canvas order95位于HUD100之下、教学90之上，全部raycast关闭。右下固定330×64深色金边徽章，箭头“→”旋转指向最近可用LumenDust，文字“最近光点 / 距离 x.x 格”。每帧用本地hero实时搜索最近未收集光屑并刷新；拾取后自动换目标；全收完/隐藏/暂停/结束淡出。只读状态，没有玩法修改。
+· 单机实测：进入第一关1.0.7主题，guideTarget=True,alpha1.00,distance5.01；独立重新枚举最近光屑，CurrentTarget完全一致、角度误差<0.1°。实际拾取后：Dust0→1、Alive12→11、guide目标改变、distance→11.09、alpha仍1.00，SOLO_RESULT PASS。联机初始：房主/客人各自guideTarget=True,distance5.01/5.02,alpha1.00；12枚全收完后两端guideTarget=False,alpha0。单机与联机两边都实际验证。
+
+三、最终IL2CPP exe内实测（不是Editor模拟）
+最终GameAssembly SHA-256：6cd046020948f1f34b4af2918ca2e5b31a47c35316914dc1fd8fbd282002a7ae（构建成功0错）。旧 exe stub 5b7d85…仍不变。测试用两个独立最终exe进程（房主/客人），使用之前已验证成功的实体非回环UDP/TCP通道；测试存档是真实存档的独立临时副本，测试角色只写副本，不改玩家真实余额/进度/角色。
+房主最终关键输出：
+ INIT_host: localHero=ayue localSprite=hero_ayue_idle_0 netHostChar=0 netGuestChar=4 remoteObj=True remoteIdx=4 remoteSprite=hero_xingrong_idle_0 maxHearts=4 hearts=4 dust=0 dustAlive=12 wickAlive=3 enemiesKilled=0 bossRem=5 bossDefeated=False guideTarget=True guideAlpha=1.00
+ 初见->两人不同设定的选择已收敛：房主自己阿跃，他看到的玩家2为琳奈(xingrong)；客人本机自己选的是index2，但本机localHero=xingrong localSprite=hero_xingrong_idle_0，看到的房主remoteIdx=0 remoteSprite=hero_ayue_idle_0。两端maxHearts4, hearts4。双方remoteObj=True。
+ 房主拿d0后 dust1,alive11,collected1；客人报告 dust1,alive11,collected1,wick0。双方一致。
+ 客人拿d1（客人先碰，房主批准后才两端入账）：两端dust2,alive10,collected2；客人日志requested=True,dustDelta1。双方一致。
+ 客人重复提交已确认d0：两端仍dust2,alive10,collected2；无重复加分。
+ 余下10枚交替（偶ID房主、奇ID客人）全部实际 CollectBySkill：最终两端 dust=12, dustAlive=0, collectedDust=12, guideTarget=False,alpha0, Guide距离0。总盘共12，双方各只显示12，不再出现20；客人每次本机请求均delta1。
+ 房主拿w0：两端wick=1,wickAlive2,collectedWick1。灯芯也一致。
+ 房主击败beetle0：房主kills1,beetlesAlive3；客人收到后报告 kills1,beetlesAlive3,并 BeetleAt(0).IsDefeated=True；它没有在客人端残留。
+ 客人击败moth0：客人kills2,beetles3,moths0；房主收到后kills2,beetles3,moths0。两端剩余列表相同。
+ 客人先踩Boss：客人requested=True，不自行扣权威值；房主收请求后Remaining5→4并快照，两端均bossRem=4,bossDefeated=False。客人本地当时bossCanStomp=False为收到的护体窗口。
+ 房主继续4次有效踩踏：日志 remaining=3,2,1,0；最终两端 bossRem0,bossDefeatedTrue,bossCanStompFalse,enemiesKilled3,beetlesAlive3,mothsAlive0。房主与客人截图都可见击败提示、Boss不在场；HUD光点12/12。
+ HOST_RESULT PASS / GUEST_RESULT PASS；两端实际异常头0。原始完整结果与Player.log随包。
+补充诚实边界：普通怪的自然AI/物理仍由两端各自模拟，例如测试幕间观察到灯蛾自行撞环境死亡，各自先本地计入再通过同ID通知收敛；最终阶段两端存活/击败统计一致，但网络传播期间可能有极短瞬态差异，不是逐帧锁步。Boss/收集计分/角色/共享血量已按上述权威或幂等收敛。其余未列入的通用道具(Pickup)的拾取同步/所有弹幕逐帧复刻不在本轮范围；没有改动幸运方块玩法显示代码或资源。两台实体PC尚未实测；本轮是同机两个独立最终exe走真实网络栈的关卡级实测。
+
+四、回归与其他修复
+· 同最终exe运行原 UI综合自检 LT_POLISH_SELFTEST=1 退出0；四插件/F9/商城到账星屑/联机错误Toast/关卡页警告新位置全部pass，实际异常头0（日志中泛型类名“Exception”不是错误）。
+· Git diff 明确不含 Pickup.cs / LuckyReveal.cs；主菜单旧联机双开bat、防火墙、源码包仍保留。新增环境门控 LanWorldSelfTest 仅 LT_WORLD_SELFTEST=1 的验收/双开批处理之外不触发；正常启动无效果。临探针此前已删，不入库不入包。
+· 证据（111/、最终发布包及总源包）：
+  星轨疾行_联机世界一致性_双进程实测_房主.txt / …_客人.txt
+  星轨疾行_联机世界一致性_实测_房主.log / …_客人.log
+  星轨疾行_联机世界_房主初始_四心与最近光点.png
+  星轨疾行_联机世界_客人初始_角色统一四心与最近光点.png
+  星轨疾行_联机世界_房主_Boss同步已击败.png
+  星轨疾行_联机世界_客人_Boss同步已击败.png
+  星轨疾行_单机光点指引实测.txt / .log
+  星轨疾行_单机_光点增强与最近指引.png
+  星轨疾行_单机_拾取后指引换目标.png
+  Tools/WorldSync_*、Tools/WorldSyncSolo_*为对应原始验收摘要/日志/截图；报告本文件在Tools与111。
