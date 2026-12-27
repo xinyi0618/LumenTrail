@@ -80,6 +80,21 @@ namespace LumenTrail
                 DiagnosticConsole.Manager.HideLogWindow(); yield return new WaitForSecondsRealtime(.25f);
                 sb.AppendLine("DEBUG_HIDDEN open=" + DiagnosticConsole.IsOpen);
             }
+            // ---- LAN page: actual validation Toast must stay below P2 panel and above footer.
+            Destroy(shop.gameObject);
+            yield return new WaitForSecondsRealtime(.25f);
+            menu.ApplyTabForTest(MainMenu.Tab.Lan);
+            yield return new WaitForSecondsRealtime(1.05f);
+            typeof(MainMenu).GetMethod("ShowToast", F).Invoke(menu, new object[] { "请输入房主告诉你的 4 位数字房间号（1000~9999）" });
+            yield return new WaitForSecondsRealtime(.22f);
+            var p2 = GameObject.Find("P2Panel").GetComponent<RectTransform>();
+            var toast = GameObject.Find("Toast").GetComponent<RectTransform>();
+            var hint = p2.Find("P2Hint").GetComponent<Text>();
+            var toastText = toast.GetComponentInChildren<Text>(true);
+            float scale = Screen.width / 1920f;
+            Func<RectTransform, string> b = r => { var c = new Vector3[4]; r.GetWorldCorners(c); return string.Format("x={0:F0}..{1:F0} y={2:F0}..{3:F0}", c[0].x / scale, c[2].x / scale, (Screen.height - c[2].y) / scale, (Screen.height - c[0].y) / scale); };
+            sb.AppendLine("LAN p2=" + b(p2) + " toast=" + b(toast) + " fontSize=" + toastText.fontSize + " prefW=" + toastText.preferredWidth.ToString("F0") + " prefH=" + toastText.preferredHeight.ToString("F0") + " p2Hint='" + hint.text + "'");
+            Shot(dir, "exe_06_lan_invalid_toast"); yield return new WaitForSecondsRealtime(.35f);
             File.WriteAllText(Path.Combine(dir, "built_plugin_selftest.txt"), sb.ToString(), Encoding.UTF8);
             Application.Quit(0);
         }

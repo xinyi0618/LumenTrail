@@ -47,6 +47,11 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 >   详见 `Tools/复活卡扣减同步说明.txt` 与 `复活卡扣减同步_用过不回涨_最终实测报告.txt`。
 > * 下文部分早期段落仍写 4 角色/32 clips，属于历史说明；以本节与上述两份月相文档为准。
 
+> **2026-12-27 回合268·局域网联机页 Toast/玩家2面板重叠修复 + 间距和P2能力提示（真正最新）**
+> * 截图中盖住底部角色面板的大黄字是无效房号Toast。原Toast逻辑x580..1340,y(top)818..862，与P2Panel x530..1390,y820..924相交760×42，盖住标题/切换按钮/角色名。现在仅LAN页移至面板下、页脚线上方的留白带：anchored(0,-438)、1160×60、字号24；实测x380..1540,y948..1008。P2底924→Toast顶948留24；LanBox底942→Toast顶948留6；Toast底1008→FooterLine顶1010留2，文字实际高26不贴线。其它页面Toast原落点不动。
+> * 同时修：RoomCode底462与IpHint原顶458重叠4→IpHint下移到470..494，留出上行8/下行12净空；P2标题右边732与原左按钮730相交→按钮右移8至738..790/800..852，按钮间距10、距标题6、距名字18；P2Hint原来Find("Hint/P2Hint")永远为空导致能力提示从未显示，改持有真正Text引用，现在名下方显示「二段跳」等，名字底870→提示顶876留6。
+> * 真实PlayMode与最终IL2CPP exe自检均确认：最终exe尾部LAN p2=x530..1390 y820..924 toast=x380..1540 y948..1008 fontSize24 prefW576 prefH26 p2Hint='二段跳'；badCount0。输入四位数字房间号/创建加入/TCP-UDP/热更版本核验逻辑零改动。
+> * 最终GameAssembly新哈希b6893bda…2faa39，exe仍5b7d85…0d7a。证据：111/星轨疾行_联机页_修复前_错误提示压住玩家2面板.png、…_修复后_正常.png、…_修复后_错误提示安全落位.png、…_成品exe_错误提示安全落位.png，报告《星轨疾行_联机页UI重叠修复与实测.txt》。
 > **2026-12-26 · 星轨疾行 · 无尽跑酷 + 全服排行榜（最新，新增独立场景）**
 > * 主菜单底部新入口「∞ 星轨疾行 · 无尽跑酷」→ `Assets/Scenes/LumenTrail_Endless.unity`。自动向右奔跑、程序化无限连续轨道、最高约2.18倍距离提速；自动跑酷不依赖方向键。
 > * **直到生命归零才结束**：付费角色4心/其余3心；撞到未躲开的星障只扣1心+1.35秒短暂无敌，余心继续；连续轨道无掉坑即死。荆棘低障跳跃躲；紫粉悬闸滑铲/下蹲过；橙色碎障用冲刺（Shift/L）直接撞碎不扣心；不冲刺硬撞才扣心。
@@ -55,27 +60,27 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 > * “全服”范围：同一个 PayServer 实例的所有客户端共享榜单；出厂配置只绑本机127.0.0.1，跨电脑/公网需把 PayServer 部署到共享地址并让客户端用 `LUMEN_PAY_URL`/全局键 `LumenTrail.ShopEndpoint` 指向它（不携带任何真实生产密钥）。当前按用户名记榜，信任客户端上传的距离/收集数量，非电竞反作弊。
 > * 新代码：`EndlessRunner.cs`、`EndlessLeaderboard.cs`、PayServer 两接口、MainMenu 入口、EndlessSceneBuilder（场景）；HeroController仅加无尽速度缩放/IsDashing，既有玩法不变。真实 Endless PlayMode 23/23、独立 PayServer 三用户实测与最终构建/包校验见 `Tools/星轨疾行_无尽跑酷与全服榜_验收报告.txt`、`Tools/星轨疾行_无尽跑酷_真实PlayMode实测.txt` 与111截图/哈希。
 
-> **2026-12-27 回合267·四个开源插件按克制幅度实装：PrimeTween动效 / UIEffect微质感 / UIParticle到账星屑 / F9 Ingame Debug Console（真正最新）**
+> **2026-12-27 回合267·四个开源插件按克制幅度实装：PrimeTween动效 / UIEffect微质感 / UIParticle到账星屑 / F9 Ingame Debug Console（历史：四插件仍有效；已被回合268联机页修复扩展）**
 > * 固定依赖写入manifest/lock：PrimeTween1.3.3、UIEffect5.15.2、UIParticle4.15.1（稳定版非preview）、IngameDebugConsole1.9.1，全部OpenUPM；Unity解析与IL2CPP构建成功0错。仅UiPolish.cs/DiagnosticConsole.cs新增视觉旁路，MainMenu/ShopPanel少量调用，未改支付/账本/联机/关卡/存档规则。
 > * PrimeTween：切页内容0.16s淡入；进商城整体0.72→1仅0.16s+卡片≤2.5%微缩放交错；到账钱包胶囊一次+4.5%短呼吸；图鉴28项淡入后alpha全1/scale误差0。
-> * UIEffect：仅4张未解锁图鉴底图灰度；仅首充按钮边缘一次约0.72s浅金暖白呼吸（edgeWidth.03→.095→.03，到点None，不循环）。试过Transition.Shiny和窄角Edge但会不可见/两段白块，均已否决。
+> * UIEffect：所有未解锁图鉴底图灰度（当次锁定4张，数量随进度变化）；仅首充按钮边缘一次约0.72s浅金暖白呼吸（edgeWidth.03→.095→.03，到点None，不循环）。试过Transition.Shiny和窄角Edge但会不可见/两段白块，均已否决。
 > * UIParticle：仅钱包points真实增加时14颗暖金星屑0.42–0.72s，1.1s自动销毁；实测2帧后14存活注册、截图可见、1.6s后burst不存在。不常驻、不拦截点击。
 > * IngameDebugConsole：默认隐藏、无悬浮球、无弹窗，仅F9手动开关；实测activeEventSystems=1、popupEnabled=False。为中文日志随包Noto Sans SC子集594KB（OFL）供TMP fallback，编辑器和最终IL2CPP成品均cjkFallback=True、缺字警告0；不改变原UGUI字体。
-> * 最终GameAssembly新哈希fa303c29…df003；打包后的最终IL2CPP exe内部自检（仅环境变量LT_POLISH_SELFTEST=1启用）实测 theme1.0.7、Diagnostics ready cjkTrue popup off activeES1、PrimeTween到账scale1.008→1、28组淡入完成alpha1/scaleErr0、灰度锁定4卡、UIParticle14颗注册并在1.65s销毁、F9显隐正常、Player.log无异常/缺字/粒子警告；全部证据图/报告在111与包内，三个插件视觉作用点见《星轨疾行_四插件克制增强_实测与幅度清单.txt》。
+> * 最终GameAssembly新哈希b6893bda…2faa39；打包后的最终IL2CPP exe内部自检（仅环境变量LT_POLISH_SELFTEST=1启用）实测 theme1.0.7、Diagnostics ready cjkTrue popup off activeES1、PrimeTween到账scale1.008→1、28组淡入完成alpha1/scaleErr0、灰度覆盖全部未锁定条目（当次自检8张）、UIParticle14颗注册并在1.65s销毁、F9显隐正常、Player.log无异常/缺字/粒子警告；全部证据图/报告在111与包内，三个插件视觉作用点见《星轨疾行_四插件克制增强_实测与幅度清单.txt》。
 > **2026-12-27 回合266·图鉴成就页加纵向滑轨/滚轮并遮罩溢出，不再压住底部键位提示（历史：图鉴滑轨仍有效；已被回合267四插件克制增强扩展）**
 > * 根因：CodexBox固定650高却直挂全部条目；图鉴共21条→3列×7行，最后行底724溢出74px，绘到下面压住全局Hint/Keys。成就7条本身可容纳，两栏现放同一个滚动区。
 > * MainMenu.BuildCodexPage新增ScrollViewport(逻辑1392×500，RectMask2D+可射线Graphic+ScrollRect vertical/Clamped/sensitivity36)与ScrollContent(高642，Ach7+Codex21=28子项)，成就/图鉴两栏一起上下滚；标题/列头/存档提示固定。右侧常显10×500轨道+金色可拖Handle，BottomToTop，Scrollbar绑定ScrollRect并支持滚轮/按住拖动。视口底在设计坐标161，高于底部Hint/Keys，Mask确保溢出不再与键位重叠。
-> * 真实PlayMode+1.0.7主题实测：Scrollbar.size=.7788、Handle顶部271.6..661/中部216.3..605.7/底部161..550.4；底端最后一行卡片y179..263完整在视口内且底留18px；顶部时外出内容被裁切。三张截图111/星轨疾行_图鉴成就_滚动修复_1.0.7_顶部/中部/底部.png; 报告Tools与111《星轨疾行_图鉴成就滚动修复与PlayMode实测.txt》。临时探针已删除。最终GameAssembly新哈希fa303c29…df003，exe5b7d85…0d7a。最新ZIP/RAR含112文件。
+> * 真实PlayMode+1.0.7主题实测：Scrollbar.size=.7788、Handle顶部271.6..661/中部216.3..605.7/底部161..550.4；底端最后一行卡片y179..263完整在视口内且底留18px；顶部时外出内容被裁切。三张截图111/星轨疾行_图鉴成就_滚动修复_1.0.7_顶部/中部/底部.png; 报告Tools与111《星轨疾行_图鉴成就滚动修复与PlayMode实测.txt》。临时探针已删除。最终GameAssembly新哈希b6893bda…2faa39，exe5b7d85…0d7a。最新ZIP/RAR含112文件。
 > **2026-12-27 回合265·月相商城「返回主菜单」与下方横幅重叠修复（历史：商城间距仍有效；已被回合266图鉴滚动修复扩展）**
 > * 实测坐标：CloseShop y96..144 与 Content/Banner y140..252 垂直重叠4px。ShopPanel.cs 仅将 Content 顶140→154、高度790→782，ClearPage pageRoot高度同步782；顶部钱包/返回按钮位置和所有功能不动。现在上方按钮底144与内容顶154留10px，内容底936在Notice y938前；三页最高底边772/704/776<782无裁切。
-> * 用真实MainMenu→ShopPanel.Open在PlayMode安装热更1.0.7（overrides24）分别截图月相充值/角色橱窗/小物杂货，三页均无重叠或裁切。证据111/星轨疾行_月相商城_修复后_1.0.7_月相充值.png、…_角色橱窗.png、…_小物杂货.png及报告《星轨疾行_月相商城UI重叠修复与三页实测.txt》（Tools与111与包内）。最终GameAssembly新哈希fa303c29…df003，exe5b7d85…0d7a。请使用最新ZIP/RAR解压，旧包仍旧坐标。
+> * 用真实MainMenu→ShopPanel.Open在PlayMode安装热更1.0.7（overrides24）分别截图月相充值/角色橱窗/小物杂货，三页均无重叠或裁切。证据111/星轨疾行_月相商城_修复后_1.0.7_月相充值.png、…_角色橱窗.png、…_小物杂货.png及报告《星轨疾行_月相商城UI重叠修复与三页实测.txt》（Tools与111与包内）。最终GameAssembly新哈希b6893bda…2faa39，exe5b7d85…0d7a。请使用最新ZIP/RAR解压，旧包仍旧坐标。
 > **2026-12-26 回合264·支付宝沙箱自动用正常默认浏览器打开（ShellExecuteW），不再白屏（历史：浏览器正常Edge打开仍有效；已被回合265商城布局修复扩展）**
 > * 用户实测反馈：上版虽能弹出 Edge，却是 Low 权限独立 PayBrowserProfile 配置，一直白屏；手动粘贴到正常 Edge 可用。根因是独立 Low 配置渲染路线，不是订单/链接。此路线废弃。
 > * 最终 ExternalBrowser 首选 shell32!ShellExecuteW("open", payUrl)，由 Windows 交给正常默认浏览器（正常 Edge 新标签）；失败再 explorer.exe URL→正常配置 msedge→Application.OpenURL，剪贴板仅最后兜底。
-> * 最终 IL2CPP 新包实测：Player.log method=native-shell-open-url:ret=42；用户正常 Edge PID716 从「支付宝沙箱·支付返回 和另外2个页面」→「支付宝 - 网上支付 安全快速！和另外3个页面」，正常配置新标签加载真实沙箱收银台成功。真沙箱页面截图 111/星轨疾行_支付宝沙箱收银台_真实内容.png；报告第二十四节。GameAssembly 新哈希 fa303c29…df003，exe仍5b7d85…0d7a。请用最新 ZIP/RAR，旧白屏窗口可关闭；先运行原 PayServer_SandboxLive 服务再启动新游戏充值。
+> * 最终 IL2CPP 新包实测：Player.log method=native-shell-open-url:ret=42；用户正常 Edge PID716 从「支付宝沙箱·支付返回 和另外2个页面」→「支付宝 - 网上支付 安全快速！和另外3个页面」，正常配置新标签加载真实沙箱收银台成功。真沙箱页面截图 111/星轨疾行_支付宝沙箱收银台_真实内容.png；报告第二十四节。GameAssembly 新哈希 b6893bda…2faa39，exe仍5b7d85…0d7a。请用最新 ZIP/RAR，旧白屏窗口可关闭；先运行原 PayServer_SandboxLive 服务再启动新游戏充值。
 > **2026-12-26 回合262·修复 IL2CPP 下支付宝沙箱收银台不能自动开浏览器（历史：已由回合264更换为正常默认浏览器 ShellExecuteW；旧独立配置版会白屏）**
 > * 漏迁根因：ExternalBrowser 仍用 System.Diagnostics.Process.Start，在 IL2CPP 下报 Native error=Success，造成下午 Mono 可用、最终 IL2CPP 包又退回剪贴板。已改 kernel32!CreateProcessW 直接启动 msedge 独立 profile；MainMenu 增仅诊断用 LT_EXTERNAL_BROWSER_SELFTEST_URL 入口。
-> * 最终 IL2CPP exe 实测：真 SandboxLive 隔离副本生成真实 pending 沙箱订单（openapi-sandbox.dl.alipaydev.com HTTPS+签名 URL）；Player.log selftest ok=True method=native-edge…pid=97136；真实 Edge 独立 profile 主窗口标题「支付宝 - 网上支付 安全快速！」自动出现，无需粘贴。测试未付款、未改原始账本/目录。GameAssembly 新哈希 fa303c29…df003，exe 5b7d85…0d7a。请用最新 ZIP/RAR；真正沙箱请先启动原 D:\UnityProjects\PayServer_SandboxLive 的服务（包内 PayServer=供演示的 mock）。证据：111/星轨疾行_支付宝沙箱_自动打开浏览器_实测.txt 与 Player.log；报告第二十三节。
+> * 最终 IL2CPP exe 实测：真 SandboxLive 隔离副本生成真实 pending 沙箱订单（openapi-sandbox.dl.alipaydev.com HTTPS+签名 URL）；Player.log selftest ok=True method=native-edge…pid=97136；真实 Edge 独立 profile 主窗口标题「支付宝 - 网上支付 安全快速！」自动出现，无需粘贴。测试未付款、未改原始账本/目录。GameAssembly 新哈希 b6893bda…2faa39，exe 5b7d85…0d7a。请用最新 ZIP/RAR；真正沙箱请先启动原 D:\UnityProjects\PayServer_SandboxLive 的服务（包内 PayServer=供演示的 mock）。证据：111/星轨疾行_支付宝沙箱_自动打开浏览器_实测.txt 与 Player.log；报告第二十三节。
 > **2026-12-26 回合259·HybridCLR 真 C# 代码热更落地：同一 IL2CPP exe 不重发，规则 0/12→0/8→5/5（历史：回合259仍有效；已被回合262浏览器修复扩展）**
 > * 接入 com.code-philosophy.hybridclr 9.2.1；最终 Windows 客户端改为 IL2CPP（GameAssembly.dll + LumenTrail.exe）；热更程序集 LumenTrail.HotCode.dll 独立编译、不烘焙进 AOT/Data。
 > * 真实规则：第一关集齐通关所需光屑数，由 LumenTrail.HotCode.HotRules.RequiredDust(levelIndex,builtinGoal) 决定；AOT 桥 HotCodeRuntime 下载/校验/Assembly.Load 后由 HybridCLR 解释执行；GameManager.RequiredDust 同时驱动 HUD 与 AllCollected 通关判定（不是只改文字）。

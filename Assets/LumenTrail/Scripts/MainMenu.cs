@@ -31,6 +31,7 @@ namespace LumenTrail
         Text shopEntryLabel;
         ShopPanel shopPanel;
         Text toastText;
+        RectTransform toastRect;
         float toastTimer;
         Image bgImage;
         float t;
@@ -42,6 +43,7 @@ namespace LumenTrail
         GameObject lanP2Panel;
         int lanP2CharIndex;
         Text lanP2CharText;
+        Text lanP2HintText;
 
         void Awake()
         {
@@ -317,9 +319,9 @@ namespace LumenTrail
             contentRoot.offsetMin = new Vector2(0f, 92f);      // 底部避开页脚（68+24）
             contentRoot.offsetMax = new Vector2(0f, -300f);    // 顶部避开导航栏（228+56+16）
 
-            var toastRt = UiKit.Rect(root, "Toast");
-            UiKit.Place(toastRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(760f, 44f));
-            toastText = UiKit.Label(toastRt, "", 26, UiKit.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            toastRect = UiKit.Rect(root, "Toast");
+            UiKit.Place(toastRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(760f, 44f));
+            toastText = UiKit.Label(toastRect, "", 26, UiKit.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             toastText.color = new Color(1f, 1f, 1f, 0f);
 
             BuildFooter(root);
@@ -592,6 +594,7 @@ namespace LumenTrail
         void ApplyTab(Tab newTab)
         {
             tab = newTab;
+            ConfigureToastForTab(newTab);
 
             // 切页签时收起按键面板与改键状态
             capturing = false;
@@ -631,6 +634,28 @@ namespace LumenTrail
 
         /// <summary>自动化测试用：按页签切换。</summary>
         public void ApplyTabForTest(Tab t) { ApplyTab(t); }
+
+        /// <summary>
+        /// 全局 Toast 的安全落位：普通页保持原居中位置；联机页移到主面板下方、页脚分隔线上方的留白带。
+        /// 联机页原 toast 中心 y(top)=840、高44，与 P2 角色面板 y820..924 完全重叠；
+        /// 现在联机页用更宽/稍小字号的单行提示带，y948..1008，位于面板底942与页脚线1010之间，不与任何控件相交。
+        /// </summary>
+        void ConfigureToastForTab(Tab t)
+        {
+            if (toastRect == null || toastText == null) return;
+            if (t == Tab.Lan)
+            {
+                toastRect.anchoredPosition = new Vector2(0f, -438f);
+                toastRect.sizeDelta = new Vector2(1160f, 60f);
+                toastText.fontSize = 24;
+            }
+            else
+            {
+                toastRect.anchoredPosition = new Vector2(0f, -300f);
+                toastRect.sizeDelta = new Vector2(760f, 44f);
+                toastText.fontSize = 26;
+            }
+        }
 
         void HighlightTab(Button b, bool on)
         {
@@ -1165,7 +1190,8 @@ namespace LumenTrail
 
             // 提示行
             var ipHint = UiKit.Rect(box, "IpHint");
-            UiKit.Place(ipHint, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -136f), new Vector2(820f, 24f));
+            // 原 -136 与上一行房间号文字底 140 重叠4px；下移12px 后留出8px 行距，且距主机/加入按钮仍有12px。
+            UiKit.Place(ipHint, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -148f), new Vector2(820f, 24f));
             UiKit.Label(ipHint, "房间号无需输入 IP/域名，自动在同一局域网发现房主；连不上请放行 UDP 47778 + TCP 47777（包内一键脚本）", 15,
                 new Color(0.6f, 0.68f, 0.82f));
 
@@ -1244,12 +1270,13 @@ namespace LumenTrail
 
             // 中段：切换按钮
             var leftRt = UiKit.Rect(p2, "Left");
-            UiKit.Place(leftRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(200f, 0f), new Vector2(52f, 44f));
+            // 原 x=200 的按钮与标题文字矩形（x22..202）有2px交界；整组右移8px，标题与按钮净空6px，按钮组与名字仍净空18px。
+            UiKit.Place(leftRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(208f, 0f), new Vector2(52f, 44f));
             var lb = UiKit.Button(leftRt, "<", 24, UiKit.PanelHi, UiKit.TextMain);
             lb.onClick.AddListener(() => CycleP2(-1));
 
             var rightRt = UiKit.Rect(p2, "Right");
-            UiKit.Place(rightRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(262f, 0f), new Vector2(52f, 44f));
+            UiKit.Place(rightRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(270f, 0f), new Vector2(52f, 44f));
             var rb = UiKit.Button(rightRt, ">", 24, UiKit.PanelHi, UiKit.TextMain);
             rb.onClick.AddListener(() => CycleP2(1));
 
@@ -1262,6 +1289,7 @@ namespace LumenTrail
             UiKit.Place(hintRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(340f, -16f), new Vector2(500f, 24f));
             var hintText = UiKit.Label(hintRt, "", 16, UiKit.TextDim, TextAnchor.MiddleLeft);
             hintText.name = "P2Hint";
+            lanP2HintText = hintText;
 
             UpdateP2Display();
 
@@ -1445,15 +1473,9 @@ namespace LumenTrail
             // 头像：改用 RawImage 刷新（原来查 Image 组件永远是 null，所以头像不换）
             RefreshP2Preview();
 
-            if (lanP2Panel != null)
-            {
-                var hintT = lanP2Panel.transform.Find("Hint/P2Hint");
-                if (hintT != null)
-                {
-                    var tt = hintT.GetComponent<Text>();
-                    if (tt != null) tt.text = def.AbilityText;
-                }
-            }
+            // UiKit.Label 把 Text 直接加在 Hint 自身，并不存在子物体 "Hint/P2Hint"；旧查找永远为空，能力提示因此一直是空白。
+            // 改为持有真正的 Text 引用，在角色名下方显示简短能力摘要，仍在原 500×24 提示行内。
+            if (lanP2HintText != null) lanP2HintText.text = def.AbilityText;
         }
 
         void RefreshLanStatus()
