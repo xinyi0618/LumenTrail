@@ -12,9 +12,9 @@ CHECK_OK actual VideoPlayer prepared and playing
 VIDEO_PROBE name=霜境来信 reportedLength=15.000 frames=450
 CHECK_OK real progress after ~3s watched=3.13
 SHOT first_03_during_video_countdown
-CHECK_OK mid-exit prompts and pauses player watched=3.13
+CHECK_OK mid-exit prompts and pauses player watched=3.17
 SHOT first_04_exit_warning
-CHECK_OK progress frozen while exit prompt open before=3.13 after=3.13
+CHECK_OK progress frozen while exit prompt open before=3.17 after=3.17
 CHECK_OK continue watching resumes real playback now=4.20
 CHECK_OK confirm exit -> explicit no-reward notice phase=CancelledNoReward title=已退出广告 · 本次没有奖励
 CHECK_OK mid-exit adds no card/no count/no pending claim cards=5 claimed=0 next=0
@@ -45,10 +45,18 @@ CHECK_OK rotation advances after completion nextIndex=0 nextTitle=霜境来信
 PLAYBACK_DONE #3 length=0.000 frames=0 watched=15.00 reply.repeated=False
 SHOT first_reward_3_received
 CHECK_OK three completed ads => exactly three cards, no pending cards=8 claimed=3
-CHECK_OK reopen station shows 3/3 daily claimed=3
-SHOT first_07_hub_daily_limit
-CHECK_OK 4th attempt shows over-limit popup title=今日领取已达上限
-CHECK_OK 4th attempt blocked: no playback/no fourth card phase=RewardGranted cards=8 completed=3
-SHOT first_08_over_limit_popup
-FINAL role=first claimed=3/3 cards=8 nextIndex=0 completed=3 cancelled=1 granted=3
+CHECK_OK after third reward the continue button is still usable in no-reward mode label=继续欣赏下一条（无奖励）
+CHECK_OK at-limit hub remains usable for watching label=观看广告 · 今日已领满（仍可看）
+SHOT first_07_hub_daily_limit_still_watchable
+CHECK_OK at-limit click opens explicit no-reward confirmation for next creative next=0 current=frost_letter
+SHOT first_08_limit_confirm_no_reward
+CHECK_OK at-limit VideoPlayer really plays next rotation with rewardEligible=false phase=Playing eligible=False index=0
+CHECK_OK at-limit playback progress advances watched=3.00
+SHOT first_09_limit_playing_no_reward
+CHECK_OK at-limit viewing completes through real playback and never enters claimable phase phase=WatchedNoReward watched=15.00
+CHECK_OK at-limit result explicitly shows watched-no-reward and allows continuing label=继续欣赏下一条（无奖励）
+CHECK_OK at-limit completed watch rotates but creates no claim/no card/no pending next=1 completed=4 granted=3 cards=8 claimed=3 pending=False
+SHOT first_10_limit_result_watched_no_reward
+NO_REWARD_WATCH_COMPLETED role=first id=frost_letter watched=15.000 nextIndex=1 cards=8 claimed=3 pending=False
+FINAL role=first claimed=3/3 cards=8 nextIndex=1 completed=4 cancelled=1 granted=3
 RESULT PASS role=first

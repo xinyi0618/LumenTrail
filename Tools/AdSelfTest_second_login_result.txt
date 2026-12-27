@@ -6,8 +6,15 @@ CHECK_OK second-login persisted claimed=3 actual=3
 CHECK_OK second-login wallet unchanged actual=8 expected=8
 CHECK_OK second-login opens in hub, no auto playback
 SHOT second_after_relogin_hub_persisted_limit
-CHECK_OK second-login limit popup shown title=今日领取已达上限
-CHECK_OK no playback/no reward over daily limit phase=Idle cards=8
-SHOT second_after_relogin_limit_popup_after_relogin
-CHECK_OK second-login limit click did not add card actual=8
+CHECK_OK at-limit hub keeps a usable watch button label=观看广告 · 今日已领满（仍可看）
+CHECK_OK at-limit click opens confirmation for next rotation, not a dead-end popup
+SHOT second_after_relogin_limit_confirm_watch_without_reward
+CHECK_OK actual at-limit VideoPlayer starts in watching-only mode phase=Playing eligible=False
+CHECK_OK at-limit playback really advances with reward ineligible watched=3.00
+SHOT second_after_relogin_limit_watching_no_reward
+CHECK_OK at-limit video genuinely reached end without entering claimable state phase=WatchedNoReward watched=15.00
+CHECK_OK no-reward completion result is shown and next viewing remains available label=继续欣赏下一条（无奖励）
+CHECK_OK at-limit full watch rotates but adds no card/no count/no pending next=1 completed=1 granted=0 cards=8 claimed=3
+SHOT second_after_relogin_limit_result_watched_no_reward
+NO_REWARD_WATCH_COMPLETED role=second_after_relogin id=frost_letter watched=15.000 nextIndex=1 cards=8 claimed=3 pending=False
 RESULT PASS role=second_after_relogin

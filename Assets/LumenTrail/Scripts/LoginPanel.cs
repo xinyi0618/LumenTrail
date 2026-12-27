@@ -26,6 +26,9 @@ namespace LumenTrail
 
         bool isRegisterMode;
         bool authPending;
+        // 成功提示展示0.5秒后关闭。必须用无缩放时钟：旧版Invoke在timeScale=0时永不执行，
+        // 于是服务器已经登录成功、界面却永远停在“已从共享服务器同步账号”。
+        float closeAtRealtime = -1f;
 
         // 面板与控件尺寸（设计分辨率 1920x1080）
         const float PanelW = 760f;
@@ -388,7 +391,7 @@ namespace LumenTrail
 
         void DoLogin()
         {
-            if (authPending) return;
+            if (authPending || closeAtRealtime >= 0f) return;
             DoLoginAsync().Forget();
         }
 
@@ -465,8 +468,8 @@ namespace LumenTrail
                 Sound.Play("checkpoint");
                 RefreshUserList();
 
-                CancelInvoke();
-                Invoke(nameof(ClosePanel), 0.5f);
+                closeAtRealtime = Time.unscaledTime + 0.5f;
+                if (submitButton != null) submitButton.interactable = false;
             }
             catch (System.Exception ex)
             {
@@ -476,15 +479,27 @@ namespace LumenTrail
             finally
             {
                 authPending = false;
-                if (submitButton != null) submitButton.interactable = true;
+                if (submitButton != null && closeAtRealtime < 0f) submitButton.interactable = true;
             }
         }
 
         void ClosePanel()
         {
+            closeAtRealtime = -1f;
             gameObject.SetActive(false);
             if (OnLoggedIn != null) OnLoggedIn();
         }
+
+        /// <summary>最终exe回归专用：填入与真实点击相同的输入框，然后走原始登录按钮处理。</summary>
+        public void SubmitForSelfTest(string user, string pass, string server)
+        {
+            if (userField != null) userField.text = user ?? "";
+            if (passField != null) passField.text = pass ?? "";
+            if (serverField != null) serverField.text = server ?? "";
+            DoLogin();
+        }
+
+        public bool IsAuthPendingForTest { get { return authPending || closeAtRealtime >= 0f; } }
 
         void RefreshUserList()
         {
@@ -506,6 +521,12 @@ namespace LumenTrail
 
         void Update()
         {
+            // 即使本界面是在 timeScale=0 的暂停场景残留，也按真实时间收尾并进入主菜单。
+            if (closeAtRealtime >= 0f)
+            {
+                if (Time.unscaledTime >= closeAtRealtime) ClosePanel();
+                return;
+            }
             // Enter 直接提交
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
             {

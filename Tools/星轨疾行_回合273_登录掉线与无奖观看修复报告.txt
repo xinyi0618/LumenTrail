@@ -1,0 +1,68 @@
+《跃光小径》回合273修复与回归报告：登录被踢回＋已同步进不去＋领满仍可看广告
+==========================================================================================
+一、结论
+用户反馈的两个问题是真实的，而且根因不只是一个。本轮从本机真实运行日志定位到“云存档版本冲突后错误清空本机登录身份”和“登录成功后的关闭使用受timeScale影响的延时”两条独立链路，均已修复并做最终IL2CPP exe实测。另发现并修复了登录/退出后星轨补给站入口文案仍显示“请先登录/0-3”的刷新遗漏。广告改为：达到每日领奖上限后仍可看，且若已登录并领满，三轮后可继续无奖励观看、轮换、看完整15秒；只是不创建领奖请求、不发卡、不增加次数、不写待领记录。未登录也可观看但无奖励（代码分支已接好，本轮自动化重点实测的是已登录领满分支）。
+
+二、真实日志证据（只读取，未改真实云存档）
+位置：C:\Users\ASUS\AppData\LocalLow\DefaultCompany\跃光小径\Player-prev.log、Player.log；真实save.json本轮只读核验，时间戳仍为2026-12-27 23:43:21。
+· Player-prev.log L38：[CloudAccount] 已恢复云会话：xinyi · rev 733。
+· 同日志 L103：[CloudAccount] 同步失败：云端存档已在其他设备更新，请重新登录同步。
+· 同日志 L448-493：本地保存/推进后真正 SceneFlow 回主菜单，随后 [MainMenu] ShowLogin 被调用，创建登录面板。
+· 同日志 L524与L535：连续两次 [CloudAccount] 共享账号已连接：xinyi · rev 740，data=43。服务器登录确实成功，第二次也不该还需要点；日志随后直接进入关闭（没有正常return界面交互），与当时用户截图“已从共享服务器同步账号”却仍停在登录页一致。
+· Player.log L80-153：另一会话成功同步 rev741→744，说明账号、凭据、服务器本身没有坏，不能以“密码错误/网络不通”解释。
+真实日志证明同步冲突是触发事件、服务器认证成功仍卡住是另一层UI关闭问题。
+
+三、根因1：同步冲突/令牌失效被错误升级为退出登录
+旧链路（CloudAccount.cs）：
+  UploadLoopAsync收到code=conflict或unauthorized → session=null、ClearSessionPrefs。
+  只停云同步本应如此，但旧RestoreSessionOnStartup在MainMenu.Start找不到本地会话令牌时执行了 SaveStore.CurrentUser=""。
+  游戏内场景仍共享同一进程的CloudAccount.session=null；结束/返回主菜单重跑MainMenu.Start时便清CurrentUser、弹LoginPanel。
+  所以“有时候玩完一点返回主菜单就回登录页”的根是：另一种设备/另一实例已推进云端revision导致乐观锁冲突，冲突后把用户的本地登录身份也注销了；并非登录过期就真的该踢人。旧提示“请重新登录同步”又只有GameManager存在时弹，主菜单冲突时用户甚至看不到原因。
+修复（回合273）：
+  · CloudAccount新增 NeedsReauthentication = 服务器模式 && 当前有本地登录账号 && 无活跃远程会话。
+  · RestoreSessionOnStartup对无有效令牌只回退为“云同步待重新验证”，绝不修改SaveStore.CurrentUser；保留账号记录、设置、关卡/角色等本机数据。
+  · conflict/unauthorized仍停止云上传并清失效令牌，防旧基线继续撞服务器；但不清当前用户。状态明确写“云同步已暂停：本机进度已保留…”/“本机账号仍可离线使用…”。在游戏内时同时Toast说明。
+  · MainMenu设置页在降级状态显示：“已登录：xinyi · 云同步待重验（本机进度保留）”；正常同步状态仍显示通关数/管理员标志。
+  · 恢复方式：设置→退出登录→重新输入同账号登录。重新登录成功会恢复上传；之后实际保存能正常同步。
+数据边界：冲突期间本地离线进度确实保留在本机；重新登录时现有服务器权威导入逻辑会以云端最新快照覆盖该账号本机缓存，因此若曾离线推进了关键进度，先保留本机save.json备份再重登。本轮没有假称已完成自动三方合并，也没有动Supabase表/RPC/凭据。
+
+四、根因2：已登录成功却留在登录界面
+旧LoginPanel.DoLoginAsync成功后：CancelInvoke(); Invoke(nameof(ClosePanel),0.5f)。
+Unity Invoke按缩放时间计时；游戏里暂停/复活选择/结算等会设Time.timeScale=0，如果回到主菜单时仍为零，这0.5秒永远不走，ClosePanel永不执行；但Account/CloudAccount会话此时已经建立。于是用户再次点登录也再次成功，界面还锁在登录页（正对应真实日志两次ImportServerAccount成功却仍停住）。
+修复：
+  · 登录成功不再用Invoke/协程缩放时间；记录closeAtRealtime=Time.unscaledTime+0.5f，LoginPanel.Update在真实时间到达时ClosePanel。即使timeScale=0也按时关闭并进入主菜单。
+  · 成功待关闭0.5秒期间忽略Enter/重复提交并禁用按钮，避免再次发登录请求；finally不会提前重新启用；失败仍可重试。
+  · MainMenu.Start首行Time.timeScale=1f，任何旧场景暂停/结算遗留的冻结时标不能带进主菜单。LoginPanel无缩放收尾仍额外兜底。
+  · 实测这层修复时还发现：首次在同一主菜单实例登录后，左上“星轨补给站”仍显示登录前“请先登录”；现已把RefreshRewardAdEntry与RefreshShopEntry加入首次/重新登录成功回调，退出登录也立即刷新，不再显示错误态。
+
+五、最终修复构建与自动化回归
+· 最终构建：Unity 2022.3.62f3c1 Windows IL2CPP Succeeded，错误0；GameAssembly.dll SHA-256=19064c10d7cc20bc867d7e4e6215c96fc7c85bb2e3549fc0ceecd33c23369ffd。最终LumenTrail.exe stub仍为5b7d85f7d69a1be92841e7a6b630827c079f3bf6c3cfd06e75149cb09e043d7a。PayServer未改，仍v1.2.0/api3 SHA-256=7391a5f29f9deede2e634982cecb35f98da1ab7bf87e05e9437c9a2d3541a866。
+· 登录回归（LT_LOGIN_SELFTEST=1，最终exe，独立临时存档副本；模拟端点是本机确定性HTTP夹具，不是真实Supabase生产回归）：exit=0，RESULT PASS，20/20 CHECK_OK，异常头0，5张截图。
+  1) 起始currentUser为空→真实LoginPanel出现；人为Time.timeScale=0→提交→0.5秒真实时间后panel inactive、CurrentUser=xinyi、RemoteActive=true、ConnectedUser=xinyi、LastStatus共享账号已连接；证明确实已进入，不再是卡在绿色成功提示。恢复时标后截图可见关卡/页签/欢迎语，左上入口已是“0/3”。
+  2) 恢复时标后触发实际保存；模拟服务按同协议返回conflict。RemoteActive=false、LastError云端其他设备更新、NeedsReauthentication=true，但CurrentUser仍xinyi，本机冲突探针键值仍可读。再调用Restore也不清CurrentUser。
+  3) 真正SceneFlow.Load("MainMenu")回主菜单（故意先置timeScale=0）→新场景加载完成、MainMenu.Start将时标正常化1、账号仍xinyi、active LoginPanel=0，没再被踢登录。设置页截图显示“云同步待重验（本机进度保留）”，无Toast压住按钮。
+  4) 显式Logout后才回登录界面；再次真实提交登录，仍在timeScale=0下于0.5秒真实时间到达后关闭；重新建立会话rev50；随后本地保存上传成功，状态“已同步 · rev52”，uploads=2、pending=false、conflicts=1。模拟调用序：login→sync旧令牌conflict→login→sync新令牌base50成功rev51→下一次保存base51成功rev52。
+  证据：D:\UnityProjects\login_regression_final\login_selftest_result.txt、player.log、mock_calls.jsonl及login_01…05截图；已复制到111/Tools并改名“星轨疾行_登录修复_*”。
+
+六、广告规则修订：领不了也可以看
+· 领域状态机RewardAdSession增rewardEligible；BeginNext(bool rewardEligible=true)；RewardAdPhase新增WatchedNoReward。真实到末帧/15秒仍统一计CompletedCount并轮换nextIndex；rewardEligible=true→CompletedAwaitingReward（唯一可调用领奖分支），false→WatchedNoReward，永远不进领奖状态。
+· Hub：今日已领满3/3仍启用主按钮，蓝色“观看广告 · 今日已领满（仍可看）”，底部说明“仍可观看三条原创短片，观看不再发卡、不增加次数，明日0点刷新”。不再弹旧的“不能继续领取/不播放”死路提示。
+· 满额确认页：大标题“仍可观看 · 霜境来信”，Kicker“今日奖励已领满 / 仍可观看·无奖励”；规则改橙色提醒已领3/3；红底明确“本次为无奖励观看：无论看完或中途退出，都不会发放复活卡”；按钮绿色“仍然观看（本次无奖励）”。底部说明本次不生成领奖请求、不扣余额、不影响明日额度。
+· 播放页面：仍走同一个原生VideoPlayer真实15秒与进度条/倒计时；底栏改蓝白提示“本次为无奖励观看 · 可以完整欣赏本条短片；看完或中途退出都不会发放复活卡、不会增加次数”。退出确认详情也改无奖励版，不再误称“重新看完可领1张”。
+· 完整看完：ShowNoRewardCompletion新结果页“完整观看 · 本次无奖励 / 今日奖励3/3已领满”，说明未增加复活卡、当前仍8张、无领奖请求、不改次数余额，主按钮“继续欣赏下一条（无奖励）”。正常奖励到账第3张的结果页主按钮也保持可用，文案“继续欣赏下一条（无奖励）”，不再置灰/弹上限阻断。未登录的同类无奖观看结果文案另用“未登录·本次无奖励”，不会误称已领满。
+· 奖励边界没有放松：只有rewardEligible为true且真实VideoPlayer到末帧后才EnsurePendingClaim→DeliverAsync→PayServer原子日限；满额/未登录的观看不调用任何领奖接口，不写pending。服务端v1.2每日3张与幂等校验保持，没通过改客户端伪造次数。
+
+七、最终广告回归（最终exe，临时复制账本/存档，云会话令牌先移除避免测试写真实云）
+· 首登：exit=0，RESULT PASS，35/35 CHECK_OK，实际异常头0，17张截图。临时账本xinyi基线5张，claimed0/3。先前原流程保持：中途3.13秒退出→暂停固定/继续恢复/确认退出无奖仍5张0次无pending；三条完整观看后卡5→6→7→8、claimed0→1→2→3、next0→1→2→0，每条rewarded=true/repeated=false。第三条到账页主按钮仍 usable，文案含无奖励。
+· 第4次不再拦播：from result→Hub再用主按钮（Interactable=true）→确认页next0霜境来信→BeginConfirmedPlayback；session.rewardEligible=false、VideoPlayer Play phase Playing、3秒进度3.00/15；一直播到15.000秒后phase=WatchedNoReward（从没进入CompletedAwaitingReward/DailyLimit领奖分支），Flow.CompletedCount 3→4、GrantedCount仍3、next0→1；LastReply=null、RewardAdAccount.HasPendingClaim=false；卡仍8、claimed仍3；结果页LastResultWasNoRewardView=true，主按钮仍可继续。最终终态completed=4,cancelled=1,granted=3。服务端临时账本xinyi.reviveCards=8，adRewards仍仅3条，日期2026-12-28（也自然验证跨过午夜后额度按新自然日从0重新计）。
+  截图17张：first_00主菜单入口、01Hub初始、02确认有奖、03观赏倒计时、04退出提醒、05取消无奖、06第二条确认、playing01/02/03三片实际在播放器内、reward1/2/3、07领满后Hub仍可看、08领满确认无奖、09领满仍真实播放、10领满看完无奖结果。
+· 第二独立进程模拟重新登录/新本地空缓存，同一临时账本：START claimed由服务器刷新为3/3、卡8；Hub按钮Interactable且文案仍可看；点击进确认不是死路提示；Begin后真VideoPlayer Playing且rewardEligible=false，3秒watched3.00，真实到15.000入WatchedNoReward；next0→1、completed1、granted0、卡仍8、claimed仍3、pendingfalse、无新增回执；结果页可继续观看。RESULT PASS exit=0，截图4张second_after_relogin_*（入口、满额仍看Hub、无奖确认、无奖播放中/结果）。服务端账本仍卡8、3条回执、日期2026-12-28。
+· 最终旧UI/四插件事务回归：exit=0，实际异常头0，v1.2 PayServer真实启动并退出无残留。没有改PayServer金额/复活卡消耗/商城/联机协议。
+· 回归范围声明：登录用本机确定性模拟账号服务，不冒用你的真实账号和密码，不向你的真实云写入；它覆盖的是CloudAccount同一套CloudAuthReply/CloudSyncReply解析、导入、上传状态机。真实Player日志用于确认根因。未声称已实际在你的Supabase账号上执行冲突恢复；最终成品可让你正常用原账号验证。
+
+八、复现建议（给用户）
+1) 用新包解压到新目录启动，原save.json不要手删。若仍看到“云同步待重验”，说明云端确实有另一设备的新版本；此时账号已经可以进主菜单，不必反复点登录。进入设置可见该提示；若要恢复云同步，设置→退出登录→重新登录同一账号。不要在两台设备/两个窗口同时游玩同一账号，否则仍可能触发保护性冲突（但现在不会把你踢回登录页）。
+2) 领满3张后再点广告：应看到蓝色“今日已领满（仍可看）”，确认页说明无奖励，仍能实播并换下一条；不会多张。若未登录进入补给站也可观看无奖励。当天已满与未登录都不是领奖资格，只有真看完且有资格才发1张。
+九、边界
+· 本轮最终构建/测试为Windows IL2CPP最终exe；未在第二台实体电脑重新测试云冲突，只使用真实日志+最终exe本机模拟端点回归。云端旧数据不删除不修改；冲突时本机保留，重登云端快照权威，没有实现双向字段级合并。
+· 广告视频仍为本地演示片；添加的无奖励观看不接外部广告平台、不产生收益。领奖上限/幂等仍由原先v1.2服务端验证，未放低发奖条件。

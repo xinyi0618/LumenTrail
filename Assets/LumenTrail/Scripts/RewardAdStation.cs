@@ -29,6 +29,14 @@ namespace LumenTrail
         public bool IsExitPromptVisible { get { return exitModal != null && exitModal.activeSelf; } }
         public bool IsNoticeVisible { get { return noticeModal != null && noticeModal.activeSelf; } }
         public bool IsPlayerVisible { get { return playerRoot != null && playerRoot.gameObject.activeSelf; } }
+        public bool IsHubVisible { get { return hubPage != null && hubPage.gameObject.activeSelf; } }
+        public bool IsConfirmVisible { get { return confirmPage != null && confirmPage.gameObject.activeSelf; } }
+        public bool HubPrimaryInteractableForTest { get { return hubPrimary != null && hubPrimary.interactable; } }
+        public string HubPrimaryLabelForTest { get { return ButtonText(hubPrimary); } }
+        public bool ResultPrimaryInteractableForTest { get { return resultPrimary != null && resultPrimary.interactable; } }
+        public string ResultPrimaryLabelForTest { get { return ButtonText(resultPrimary); } }
+        public bool CurrentSessionRewardEligible { get { return Flow != null && Flow.Session != null && Flow.Session.rewardEligible; } }
+        public bool LastResultWasNoRewardView { get { return lastResultWasNoRewardView; } }
         public float ObservedVideoLength { get { return videoPlayer != null ? (float)videoPlayer.length : 0f; } }
         public long ObservedVideoFrame { get { return videoPlayer != null ? (long)videoPlayer.frame : -1L; } }
         public long ObservedFrameCount { get { return videoPlayer != null ? (long)videoPlayer.frameCount : 0L; } }
@@ -51,6 +59,8 @@ namespace LumenTrail
 
         // 播放前确认
         Text confirmTitle, confirmSubtitle, confirmAccent;
+        Text confirmRule1, confirmRule2, confirmRule4, confirmWarning, confirmFoot;
+        Button confirmStartButton;
 
         // 播放器
         VideoPlayer videoPlayer;
@@ -59,6 +69,7 @@ namespace LumenTrail
         AudioSource videoAudio;
         CanvasGroup playerGroup;
         Text countdownText, playerTitleText, playerReelText;
+        Text playerHint;
         RectTransform progressFill;
         float progressFullWidth = 1740f;
         Button exitButton;
@@ -70,7 +81,7 @@ namespace LumenTrail
 
         // 退出确认 / 通用通知
         GameObject exitModal, noticeModal;
-        Text exitDetail, noticeTitleText, noticeBodyText, noticeButtonLabel;
+        Text exitDetail, exitExtra, noticeTitleText, noticeBodyText, noticeButtonLabel;
         Button exitCancelButton, exitConfirmButton, noticeButton;
         Action noticeCallback;
 
@@ -78,6 +89,7 @@ namespace LumenTrail
         Text resultEyebrow, resultTitle, resultBig, resultBody, resultFoot, resultPrimaryLabel, resultSecondaryLabel;
         Button resultPrimary, resultSecondary;
         bool lastResultWasLimit, lastResultWasSuccess, lastResultDeferred;
+        bool lastResultWasNoRewardView;
         bool busy;
 
         static readonly Color Gold = new Color(1f, 0.84f, 0.48f, 1f);
@@ -275,15 +287,15 @@ namespace LumenTrail
             confirmSubtitle = Label(confirmPage, "ConfirmSub", "霜绯 · 雪巫剑姬", 25, AccentA, 0f, 171f, 1520f, 40f);
             var rules = Box(confirmPage, "Rules", 230f, 247f, 1060f, 320f);
             var rb = UiKit.Image(rules, new Color(0.075f, 0.105f, 0.205f, 0.98f)); rb.raycastTarget = false; Frame(rules, new Color(0.48f, 0.73f, 1f, 0.38f));
-            Label(rules, "R1", "◆  完整看完 15 秒后，可领取 1 张复活卡", 28, new Color(0.62f, 0.95f, 0.83f), 46f, 30f, 968f, 48f, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(rules, "R2", "◆  每条广告只奖励 1 张；每日最多领取 3 张", 28, new Color(0.62f, 0.95f, 0.83f), 46f, 88f, 968f, 48f, TextAnchor.MiddleLeft, FontStyle.Bold);
+            confirmRule1 = Label(rules, "R1", "◆  完整看完 15 秒后，可领取 1 张复活卡", 28, new Color(0.62f, 0.95f, 0.83f), 46f, 30f, 968f, 48f, TextAnchor.MiddleLeft, FontStyle.Bold);
+            confirmRule2 = Label(rules, "R2", "◆  每条广告只奖励 1 张；每日最多领取 3 张", 28, new Color(0.62f, 0.95f, 0.83f), 46f, 88f, 968f, 48f, TextAnchor.MiddleLeft, FontStyle.Bold);
             var warnRow = Box(rules, "WarnRow", 30f, 154f, 1000f, 72f);
             var wr = UiKit.Image(warnRow, new Color(0.45f, 0.13f, 0.15f, 0.78f)); wr.raycastTarget = false; Frame(warnRow, new Color(1f, 0.55f, 0.48f, 0.72f));
-            Label(warnRow, "WarnText", "！ 中途退出、关闭广告或退出游戏：本次没有奖励", 27, new Color(1f, 0.83f, 0.72f), 24f, 0f, 952f, 72f, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(rules, "R4", "◆  中途退出不扣今日次数；再次完整看完 15 秒才可领取", 23, Soft, 46f, 249f, 968f, 44f, TextAnchor.MiddleLeft);
-            MakeButton(confirmPage, "ConfirmStartButton", "开始观看（15秒）", 31, new Color(0.15f, 0.57f, 0.48f, 0.99f), Color.white, 380f, 612f, 760f, 84f, BeginConfirmedPlayback);
+            confirmWarning = Label(warnRow, "WarnText", "！ 中途退出、关闭广告或退出游戏：本次没有奖励", 27, new Color(1f, 0.83f, 0.72f), 24f, 0f, 952f, 72f, TextAnchor.MiddleLeft, FontStyle.Bold);
+            confirmRule4 = Label(rules, "R4", "◆  中途退出不扣今日次数；再次完整看完 15 秒才可领取", 23, Soft, 46f, 249f, 968f, 44f, TextAnchor.MiddleLeft);
+            confirmStartButton = MakeButton(confirmPage, "ConfirmStartButton", "开始观看（15秒）", 31, new Color(0.15f, 0.57f, 0.48f, 0.99f), Color.white, 380f, 612f, 760f, 84f, BeginConfirmedPlayback);
             MakeButton(confirmPage, "ConfirmBackButton", "暂不观看", 23, new Color(0.16f, 0.23f, 0.38f, 0.96f), Soft, 660f, 720f, 200f, 54f, ShowHub);
-            Label(confirmPage, "ConfirmFoot", "只有看到播放结束并进入领奖结果页，才会发放复活卡", 21, Gold, 0f, 812f, 1520f, 40f, TextAnchor.MiddleCenter, FontStyle.Bold);
+            confirmFoot = Label(confirmPage, "ConfirmFoot", "只有看到播放结束并进入领奖结果页，才会发放复活卡", 21, Gold, 0f, 812f, 1520f, 40f, TextAnchor.MiddleCenter, FontStyle.Bold);
             Label(confirmPage, "LocalNote", "本地演示广告 · 非真实第三方投放 · 视频为原创游戏主题短片", 18, Dim, 0f, 870f, 1520f, 30f);
         }
 
@@ -342,7 +354,7 @@ namespace LumenTrail
 
             var bottomShade = Box(playerRoot, "BottomShade", 0f, 855f, 1920f, 225f);
             var bsi = bottomShade.gameObject.AddComponent<Image>(); bsi.color = new Color(0.015f, 0.025f, 0.06f, 0.80f); bsi.raycastTarget = false;
-            Label(playerRoot, "PlayerHint", "完整看完15秒并进入领奖结果页，才发放1张复活卡 · 中途退出没有奖励", 25, new Color(1f, 0.89f, 0.69f), 100f, 882f, 1720f, 44f, TextAnchor.MiddleLeft, FontStyle.Bold);
+            playerHint = Label(playerRoot, "PlayerHint", "完整看完15秒并进入领奖结果页，才发放1张复活卡 · 中途退出没有奖励", 25, new Color(1f, 0.89f, 0.69f), 100f, 882f, 1720f, 44f, TextAnchor.MiddleLeft, FontStyle.Bold);
             var track = Box(playerRoot, "ProgressTrack", 100f, 947f, 1740f, 12f);
             var tri = track.gameObject.AddComponent<Image>(); tri.sprite = UiSkins.RoundedSolid; tri.type = Image.Type.Sliced; tri.color = new Color(0.7f, 0.8f, 1f, 0.19f); tri.raycastTarget = false;
             progressFill = UiKit.Rect(track, "ProgressFill");
@@ -361,7 +373,7 @@ namespace LumenTrail
             var bi = UiKit.Image(box, new Color(0.115f, 0.075f, 0.125f, 0.998f)); bi.raycastTarget = true; Frame(box, new Color(1f, 0.55f, 0.48f, 0.76f));
             Label(box, "ExitTitle", "确定要退出广告吗？", 43, new Color(1f, 0.81f, 0.59f), 0f, 40f, 850f, 65f, TextAnchor.MiddleCenter, FontStyle.Bold);
             exitDetail = Label(box, "ExitDetail", "现在退出不会获得复活卡奖励。\n已观看进度将作废；需重新完整看完15秒才能领取1张。", 26, Main, 55f, 124f, 740f, 92f, TextAnchor.MiddleCenter);
-            Label(box, "ExitExtra", "中途退出不扣今日次数 · 当前不会到账", 20, Warn, 0f, 223f, 850f, 34f, TextAnchor.MiddleCenter, FontStyle.Bold);
+            exitExtra = Label(box, "ExitExtra", "中途退出不扣今日次数 · 当前不会到账", 20, Warn, 0f, 223f, 850f, 34f, TextAnchor.MiddleCenter, FontStyle.Bold);
             exitCancelButton = MakeButton(box, "ContinueWatchingButton", "继续观看", 27, new Color(0.15f, 0.57f, 0.48f, 0.99f), Color.white, 85f, 296f, 320f, 70f, ContinueWatchingAfterPrompt);
             exitConfirmButton = MakeButton(box, "ConfirmExitButton", "确认退出（无奖励）", 25, new Color(0.47f, 0.19f, 0.22f, 0.98f), new Color(1f, 0.89f, 0.8f), 435f, 296f, 330f, 70f, ConfirmExitWithoutReward);
             exitModal.SetActive(false);
@@ -390,7 +402,7 @@ namespace LumenTrail
             bornAt = Time.unscaledTime;
             exitModal.SetActive(false); noticeModal.SetActive(false);
             playerRoot.gameObject.SetActive(false); outer.gameObject.SetActive(true);
-            busy = false; LastReply = null; lastResultWasLimit = lastResultWasSuccess = lastResultDeferred = false;
+            busy = false; LastReply = null; lastResultWasLimit = lastResultWasSuccess = lastResultDeferred = lastResultWasNoRewardView = false;
             ShowHub();
             Debug.Log("[RewardAd] OPEN nextIndex=" + Flow.NextIndex + " claimedToday=" + RewardAdAccount.ClaimedToday + "/3 hasPending=" + RewardAdAccount.HasPendingClaim);
             RefreshOpeningAsync().Forget();
@@ -443,14 +455,26 @@ namespace LumenTrail
             for (int i = 0; i < RewardAdAccount.DailyLimit; i++) { if (i > 0) pips += "  "; pips += i < claimed ? "♥" : "◇"; }
             hubPipsText.text = pips;
             hubPipsText.color = claimed >= RewardAdAccount.DailyLimit ? new Color(1f, 0.67f, 0.68f, 1f) : new Color(0.82f, 0.87f, 0.96f, 0.9f);
-            if (claimed >= RewardAdAccount.DailyLimit)
+            if (!Account.IsLoggedIn)
             {
-                hubPrimaryLabel.text = "今日已领 3 / 3 · 查看说明";
-                hubPrimary.targetGraphic.color = new Color(0.30f, 0.34f, 0.46f, 0.97f);
-                hubStatus.text = "今日领取已达上限 · 每个账号每天只能领取 3 张复活卡，明日 0 点刷新";
+                hubProgress.text = "未登录";
+                hubPipsText.text = "◇  ◇  ◇";
+                hubPipsText.color = new Color(0.65f, 0.73f, 0.88f, 0.62f);
+                hubPrimary.interactable = true;
+                hubPrimaryLabel.text = "观看广告（未登录 · 本次无奖励）";
+                hubPrimary.targetGraphic.color = new Color(0.22f, 0.44f, 0.72f, 0.99f);
+                hubStatus.text = "当前未登录：仍可欣赏三条原创短片；观看不会发放复活卡，登录后才可领取";
+            }
+            else if (claimed >= RewardAdAccount.DailyLimit)
+            {
+                hubPrimary.interactable = true;
+                hubPrimaryLabel.text = "观看广告 · 今日已领满（仍可看）";
+                hubPrimary.targetGraphic.color = new Color(0.22f, 0.44f, 0.72f, 0.99f);
+                hubStatus.text = "今日 3 / 3 张已领满 · 仍可观看三条原创短片，观看不再发卡、不增加次数 · 明日 0 点刷新";
             }
             else
             {
+                hubPrimary.interactable = true;
                 hubPrimaryLabel.text = "观看广告 · 领取复活卡（剩 " + remain + " 次）";
                 hubPrimary.targetGraphic.color = new Color(0.15f, 0.57f, 0.48f, 0.99f);
                 hubStatus.text = "三条原创短片轮播  ·  完整看完15秒才计奖  ·  中途退出没有奖励";
@@ -481,44 +505,69 @@ namespace LumenTrail
         public void OnHubWatch()
         {
             if (busy) return;
-            if (!Account.IsLoggedIn) { ShowNotice("请先登录账号", "广告奖励需发放到账号账本，请登录后再来补给站。", null); return; }
-            if (RewardAdAccount.HasPendingClaim)
+            if (Account.IsLoggedIn && RewardAdAccount.HasPendingClaim)
             {
                 hubStatus.text = "正在补发上一条已看完广告的奖励…";
                 ResumePendingInternalAsync(Account.CurrentUser).Forget();
                 return;
             }
-            if (DisplayedClaimCount >= RewardAdAccount.DailyLimit)
-            {
-                Debug.Log("[RewardAd] LIMIT_BLOCKED claimed=" + DisplayedClaimCount + "/3 noPlayback=true");
-                ShowLimitNotice();
-                return;
-            }
             var next = Flow.PeekNext();
             CurrentCreative = next;
-            confirmTitle.text = "即将播放 · " + next.title;
+            bool rewardEligible = Account.IsLoggedIn && DisplayedClaimCount < RewardAdAccount.DailyLimit;
+            confirmTitle.text = rewardEligible ? "即将播放 · " + next.title : "仍可观看 · " + next.title;
             confirmSubtitle.text = next.subtitle;
             Color accent = Flow.NextIndex == 0 ? AccentA : Flow.NextIndex == 1 ? AccentB : AccentC;
             confirmSubtitle.color = accent;
-            confirmAccent.text = next.reelLabel.ToUpperInvariant() + "   /   观 看 前 请 确 认";
+            confirmAccent.color = rewardEligible ? Gold : new Color(0.69f, 0.88f, 1f, 1f);
+            confirmAccent.text = rewardEligible
+                ? next.reelLabel.ToUpperInvariant() + "   /   观 看 前 请 确 认"
+                : "今 日 奖 励 已 领 满   /   仍 可 观 看 · 无 奖 励";
+            confirmWarning.text = rewardEligible
+                ? "！ 中途退出、关闭广告或退出游戏：本次没有奖励"
+                : "！ 本次为无奖励观看：无论看完或中途退出，都不会发放复活卡";
+            if (rewardEligible)
+            {
+                confirmRule1.text = "◆  完整看完 15 秒后，可领取 1 张复活卡";
+                confirmRule2.text = "◆  每条广告只奖励 1 张；每日最多领取 3 张";
+                confirmRule1.color = new Color(0.62f, 0.95f, 0.83f);
+                confirmRule2.color = new Color(0.62f, 0.95f, 0.83f);
+                confirmRule4.text = "◆  中途退出不扣今日次数；重新完整看完 15 秒后可领取";
+                confirmFoot.text = "只有看到播放结束并进入领奖结果页，才会发放复活卡";
+                SetButtonText(confirmStartButton, "开始观看（15秒）");
+            }
+            else
+            {
+                if (Account.IsLoggedIn)
+                {
+                    confirmRule1.text = "◆  今日已领取 " + DisplayedClaimCount + " / 3 张复活卡，已达每日领取上限";
+                    confirmRule2.text = "◆  仍可观看本条原创短片；完整看完也不会获得复活卡或增加次数";
+                    confirmRule4.text = "◆  本次不生成领奖请求；不扣余额，也不影响明日 0 点刷新额度";
+                    confirmFoot.text = "本次是无奖励观看 · 看完只记为完整观看并轮播下一条 · 不会到账";
+                }
+                else
+                {
+                    confirmRule1.text = "◆  当前未登录账号，本次观看没有复活卡奖励";
+                    confirmRule2.text = "◆  你仍可观看本条原创短片；完整看完也不会获得复活卡或增加次数";
+                    confirmRule4.text = "◆  本次不生成领奖请求、不改存档；登录后仍可按当日额度领取";
+                    confirmFoot.text = "本次是无奖励观看 · 登录账号后才可领取每日最多 3 张复活卡";
+                }
+                confirmRule1.color = new Color(1f, 0.83f, 0.62f);
+                confirmRule2.color = Soft;
+                SetButtonText(confirmStartButton, "仍然观看（本次无奖励）");
+            }
             hubPage.gameObject.SetActive(false); confirmPage.gameObject.SetActive(true); resultPage.gameObject.SetActive(false);
-            Debug.Log("[RewardAd] CONFIRM_SHOWN nextIndex=" + Flow.NextIndex + " id=" + next.id + " warning=true");
-        }
-
-        void ShowLimitNotice()
-        {
-            LastNoticeTitle = "今日领取已达上限";
-            ShowNotice(LastNoticeTitle, "今日已领取 " + DisplayedClaimCount + " / 3 张复活卡，已达每日上限，不能继续领取。\n每个账号每天最多领取 3 张（跨登录累计），明日 0 点自动刷新；现在不会播放广告，也不会增加复活卡。", null, "知道了");
+            Debug.Log("[RewardAd] CONFIRM_SHOWN nextIndex=" + Flow.NextIndex + " id=" + next.id + " warning=true rewardEligible=" + rewardEligible + " loggedIn=" + Account.IsLoggedIn + " claimedToday=" + DisplayedClaimCount + "/3");
         }
 
         // ======================================================== playback
 
         public void BeginConfirmedPlayback()
         {
-            if (!Account.IsLoggedIn || busy) return;
-            if (RewardAdAccount.ClaimedToday >= RewardAdAccount.DailyLimit) { ShowLimitNotice(); return; }
-            if (RewardAdAccount.HasPendingClaim) { ResumePendingInternalAsync(Account.CurrentUser).Forget(); return; }
-            var session = Flow.BeginNext();
+            if (busy) return;
+            if (Account.IsLoggedIn && RewardAdAccount.HasPendingClaim) { ResumePendingInternalAsync(Account.CurrentUser).Forget(); return; }
+            // 未登录、每日领满甚至服务端随后判定超限，都只失去领奖资格，不剥夺观看权。
+            bool rewardEligible = Account.IsLoggedIn && DisplayedClaimCount < RewardAdAccount.DailyLimit;
+            var session = Flow.BeginNext(rewardEligible);
             if (session == null) return;
             activeSessionId = session.sessionId; CurrentCreative = session.creative; LastReply = null;
             playbackStarted = false; completionHandled = false; LastPlaybackSeconds = 0f;
@@ -527,6 +576,9 @@ namespace LumenTrail
             exitButton.gameObject.SetActive(true);
             playerTitleText.text = CurrentCreative.title;
             playerReelText.text = CurrentCreative.reelLabel + "  ·  " + CurrentCreative.subtitle;
+            playerHint.text = session.rewardEligible
+                ? "完整看完15秒并进入领奖结果页，才发放1张复活卡 · 中途退出没有奖励"
+                : "本次为无奖励观看 · 可以完整欣赏本条短片；看完或中途退出都不会发放复活卡、不会增加次数";
             countdownText.text = "正在准备本地演示广告…（15秒）";
             progressFill.sizeDelta = new Vector2(0f, 12f);
             CaptureAndMuteMenuAudio();
@@ -546,9 +598,18 @@ namespace LumenTrail
         {
             if (Flow == null || Flow.Phase != RewardAdPhase.Playing) return;
             if (videoPlayer.isPlaying) videoPlayer.Pause();
-            exitDetail.text = "现在退出不会获得复活卡奖励。\n已观看 " + LastPlaybackSeconds.ToString("0.0") + " / 15.0 秒，退出后本次进度作废；\n需重新完整看完15秒才能领取1张。";
+            if (CurrentSessionRewardEligible)
+            {
+                exitDetail.text = "现在退出不会获得复活卡奖励。\n已观看 " + LastPlaybackSeconds.ToString("0.0") + " / 15.0 秒，退出后本次进度作废；\n需重新完整看完15秒才能领取1张。";
+                exitExtra.text = "中途退出不扣今日次数 · 当前不会到账";
+            }
+            else
+            {
+                exitDetail.text = "本次是无奖励观看，退出不会损失领取次数。\n已观看 " + LastPlaybackSeconds.ToString("0.0") + " / 15.0 秒，退出后本次进度作废；\n重看完整也不会额外发放复活卡。";
+                exitExtra.text = "观看不会发放复活卡 · 不改变今日已领记录或余额";
+            }
             exitModal.SetActive(true);
-            Debug.Log("[RewardAd] EXIT_PROMPT watched=" + LastPlaybackSeconds.ToString("0.0") + " warning=no_reward");
+            Debug.Log("[RewardAd] EXIT_PROMPT watched=" + LastPlaybackSeconds.ToString("0.0") + " warning=no_reward rewardEligible=" + CurrentSessionRewardEligible);
         }
 
         public void ContinueWatchingAfterPrompt()
@@ -563,12 +624,16 @@ namespace LumenTrail
         {
             if (!IsOpen) return;
             exitModal.SetActive(false);
+            bool rewardEligible = Flow.Session != null && Flow.Session.rewardEligible;
             if (Flow.Phase == RewardAdPhase.Playing) Flow.CancelNoReward();
             StopPlaybackAndRestoreAudio();
             Debug.Log("[RewardAd] MID_EXIT_NO_REWARD session=" + activeSessionId + " watched=" + LastPlaybackSeconds.ToString("0.0") + " reward=0");
             ShowHub();
             LastNoticeTitle = "已退出广告 · 本次没有奖励";
-            ShowNotice(LastNoticeTitle, "中途退出不会获得复活卡。\n本次已观看 " + LastPlaybackSeconds.ToString("0.0") + " 秒，不发奖、也不扣今日次数。\n需要从开头重新完整看完15秒，才可领取1张复活卡。", delegate { if (IsOpen) ShowHub(); }, "返回补给站");
+            if (rewardEligible)
+                ShowNotice(LastNoticeTitle, "中途退出不会获得复活卡。\n本次已观看 " + LastPlaybackSeconds.ToString("0.0") + " 秒，不发奖、也不扣今日次数。\n需要从开头重新完整看完15秒，才可领取1张复活卡。", delegate { if (IsOpen) ShowHub(); }, "返回补给站");
+            else
+                ShowNotice(LastNoticeTitle, "本次为无奖励观看，中途退出不会损失领取次数。\n已观看 " + LastPlaybackSeconds.ToString("0.0") + " 秒，不会发放复活卡。\n今日已领记录、余额与每日次数均保持不变。", delegate { if (IsOpen) ShowHub(); }, "返回补给站");
         }
 
         void CaptureAndMuteMenuAudio()
@@ -645,8 +710,14 @@ namespace LumenTrail
                     progressFill.sizeDelta = new Vector2(progressFullWidth, 12f);
                     countdownText.text = "剩余 0.0 秒  ·  完整观看完成";
                     RewardAdSession completed = Flow.Session;
-                    Debug.Log("[RewardAd] VIDEO_COMPLETED index=" + completed.creativeIndex + " id=" + completed.creative.id + " watched=" + completed.maxObservedSeconds.ToString("0.000") + " length=" + length.ToString("0.000") + " frames=" + videoPlayer.frameCount + " session=" + completed.sessionId);
-                    ClaimAfterCompletionAsync(completed).Forget();
+                    Debug.Log("[RewardAd] VIDEO_COMPLETED index=" + completed.creativeIndex + " id=" + completed.creative.id + " watched=" + completed.maxObservedSeconds.ToString("0.000") + " length=" + length.ToString("0.000") + " frames=" + videoPlayer.frameCount + " session=" + completed.sessionId + " rewardEligible=" + completed.rewardEligible);
+                    if (completed.rewardEligible) ClaimAfterCompletionAsync(completed).Forget();
+                    else
+                    {
+                        ShowNoRewardCompletion(completed);
+                        Debug.Log("[RewardAd] WATCHED_NO_REWARD index=" + completed.creativeIndex + " nextIndex=" + Flow.NextIndex + " claimedToday=" + DisplayedClaimCount + "/3 reviveCards=" + ShopAccount.ReviveCards + " pending=" + RewardAdAccount.HasPendingClaim + " claimRequestCreated=false");
+                        if (onChanged != null) onChanged();
+                    }
                 }
             }
         }
@@ -721,7 +792,7 @@ namespace LumenTrail
 
         void ShowResultWorking(string title, string body)
         {
-            lastResultWasLimit = lastResultWasSuccess = lastResultDeferred = false;
+            lastResultWasLimit = lastResultWasSuccess = lastResultDeferred = lastResultWasNoRewardView = false;
             PrepareResultPage(Soft, "观 看 完 成   /   ＡＷＡＩＴＩＮＧ   R E W A R D", title, Main, "…", Soft);
             resultBody.text = body; resultFoot.text = "已保留本次观看完成记录；临时断线不会要求重看";
             resultPrimary.interactable = false; resultPrimaryLabel.text = "正在发放…"; resultSecondary.gameObject.SetActive(false);
@@ -729,22 +800,23 @@ namespace LumenTrail
 
         void ShowRewardSuccess(string title, string big, ShopAdRewardReply reply, bool recovered)
         {
-            lastResultWasSuccess = true; lastResultWasLimit = lastResultDeferred = false;
+            lastResultWasSuccess = true; lastResultWasLimit = lastResultDeferred = lastResultWasNoRewardView = false;
             PrepareResultPage(new Color(0.5f, 1f, 0.82f), recovered ? "观 看 记 录 已 确 认   /   R E C O V E R E D" : "观 看 完 成   /   A D   C O M P L E T E D", title, Gold, big, new Color(1f, 0.68f, 0.72f));
             int claimed = reply != null && reply.ok ? reply.claimedToday : RewardAdAccount.ClaimedToday;
             int remain = Mathf.Max(0, RewardAdAccount.DailyLimit - claimed);
             resultBody.text = "今日已领取 " + claimed + " / 3 张  ·  当前持有复活卡 " + ShopAccount.ReviveCards + " 张";
-            resultFoot.text = remain > 0 ? "还可在今日领取 " + remain + " 张；下一条原创短片已排好，继续看将自动轮播" : "今日 3 张已全部领取完毕 · 明日 0 点刷新额度";
+            resultFoot.text = remain > 0 ? "还可在今日领取 " + remain + " 张；下一条原创短片已排好，继续看将自动轮播" : "今日 3 张已全部领取完毕 · 明日 0 点刷新额度；领满后仍可继续观看，只是不再发卡";
             resultSecondary.gameObject.SetActive(true);
             resultSecondaryLabel.text = "返回星轨";
-            resultPrimary.interactable = remain > 0;
-            resultPrimaryLabel.text = remain > 0 ? "继续看下一条（剩 " + remain + " 次）" : "今日已领满 3 / 3";
-            resultPrimary.targetGraphic.color = remain > 0 ? new Color(0.15f, 0.57f, 0.48f, 0.99f) : new Color(0.28f, 0.31f, 0.42f, 0.96f);
+            // 领满不是观看终点：主按钮保持可用，下一条将以“无奖励观看”确认页继续。
+            resultPrimary.interactable = true;
+            resultPrimaryLabel.text = remain > 0 ? "继续看下一条（剩 " + remain + " 次）" : "继续欣赏下一条（无奖励）";
+            resultPrimary.targetGraphic.color = remain > 0 ? new Color(0.15f, 0.57f, 0.48f, 0.99f) : new Color(0.22f, 0.44f, 0.72f, 0.99f);
         }
 
         void ShowResultDeferred(string why)
         {
-            lastResultDeferred = true; lastResultWasSuccess = lastResultWasLimit = false;
+            lastResultDeferred = true; lastResultWasSuccess = lastResultWasLimit = lastResultWasNoRewardView = false;
             PrepareResultPage(Gold, "观 看 完 成   /   R E W A R D   P E N D I N G", "已看完 · 奖励待发放", Gold, "♥  +1 复活卡（待入账）", new Color(1f, 0.78f, 0.62f));
             resultBody.text = "观看记录已保留，不会要求重新看广告；可在网络/本机服务恢复后重试领取。\n" + why;
             resultFoot.text = "当前尚未到账：下方“重试领奖”使用同一请求编号，服务端幂等不会重复发卡";
@@ -755,13 +827,28 @@ namespace LumenTrail
 
         void ShowLimitResult()
         {
-            lastResultWasLimit = true; lastResultWasSuccess = lastResultDeferred = false;
+            lastResultWasLimit = true; lastResultWasSuccess = lastResultDeferred = lastResultWasNoRewardView = false;
             PrepareResultPage(Warn, "每 日 上 限   /   D A I L Y   L I M I T", "今日已达领取上限", new Color(1f, 0.76f, 0.59f), "今日 3 / 3 张已领满", new Color(1f, 0.73f, 0.63f));
             resultBody.text = "每个账号每天最多领取 3 张复活卡，本次未增加复活卡。\n服务端拒绝超出上限的领奖；明日 0 点自动刷新额度。";
             resultFoot.text = "当前持有复活卡仍为 " + ShopAccount.ReviveCards + " 张 · 不会扣次数或余额";
             resultSecondary.gameObject.SetActive(false); resultPrimary.interactable = true;
             resultPrimary.targetGraphic.color = new Color(0.24f, 0.38f, 0.57f, 0.98f);
-            resultPrimaryLabel.text = "知道了 · 返回补给站";
+            resultPrimaryLabel.text = "返回补给站 · 仍可继续观看";
+        }
+
+        /// <summary>领满/未登录时真实播放结束：记录完成并轮播，但没有领奖请求、没有pending、钱包与次数不变。</summary>
+        void ShowNoRewardCompletion(RewardAdSession session)
+        {
+            lastResultWasNoRewardView = true; lastResultWasSuccess = lastResultWasLimit = lastResultDeferred = false;
+            bool guest = !Account.IsLoggedIn;
+            PrepareResultPage(new Color(0.55f, 0.82f, 1f), "无 奖 励 观 看   /   W A T C H E D   ·   N O   R E W A R D", "完整观看 · 本次无奖励", Main, guest ? "未登录 · 本次无奖励" : "今日奖励 " + DisplayedClaimCount + " / 3 已领满", Gold);
+            resultBody.text = guest
+                ? "你已完整看完《" + session.creative.title + "》，但当前未登录账号，本次不发放复活卡。\n没有创建领奖请求，不会改动任何账号进度或余额。"
+                : "你已完整看完《" + session.creative.title + "》，但今日 3 张奖励已领满，本次不增加复活卡；当前仍持有 " + ShopAccount.ReviveCards + " 张。\n没有创建领奖请求，也不会扣除余额或改变今日已领次数。";
+            resultFoot.text = guest ? "仍可继续观看下一条原创短片；登录账号后可按每日最多 3 张领取" : "仍可继续观看下一条原创短片，三条照常轮播；明日 0 点刷新领取额度";
+            resultSecondary.gameObject.SetActive(true); resultSecondaryLabel.text = "返回星轨";
+            resultPrimary.interactable = true; resultPrimary.targetGraphic.color = new Color(0.22f, 0.44f, 0.72f, 0.99f);
+            resultPrimaryLabel.text = "继续欣赏下一条（无奖励）";
         }
 
         public void OnResultPrimary()
@@ -773,9 +860,8 @@ namespace LumenTrail
                 ResumePendingInternalAsync(Account.CurrentUser).Forget();
                 return;
             }
-            // 成功且还有剩余：回到补给站，下一条高亮；已满/拒绝：回补给站显示上限。
+            // 成功、领满后的纯观看、服务端拒绝：都只回补给站；即使领满也仍可从那里继续观看。
             ShowHub();
-            if (lastResultWasSuccess && DisplayedClaimCount >= RewardAdAccount.DailyLimit) ShowLimitNotice();
         }
 
         // ======================================================== notice / close / update

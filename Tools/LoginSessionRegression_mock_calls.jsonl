@@ -1,0 +1,5 @@
+{"kind": "login", "request": {"user": "xinyi", "loginNumber": 1}, "reply": {"ok": true, "error": "", "code": "", "token": "mock-conflict-token", "account": {"user": "xinyi", "created": 1700000000, "revision": 100, "data": [{"key": "Char", "value": "0"}]}}}
+{"kind": "sync", "request": {"token": "mock-conflict-token", "baseRevision": 100, "keys": ["Char"]}, "reply": {"ok": false, "error": "云端存档已在其他设备更新，请重新登录同步", "code": "conflict", "revision": 120}}
+{"kind": "login", "request": {"user": "xinyi", "loginNumber": 2}, "reply": {"ok": true, "error": "", "code": "", "token": "mock-fresh-token", "account": {"user": "xinyi", "created": 1700000000, "revision": 50, "data": [{"key": "Char", "value": "0"}]}}}
+{"kind": "sync", "request": {"token": "mock-fresh-token", "baseRevision": 50, "keys": ["Char"]}, "reply": {"ok": true, "error": "", "code": "", "revision": 51}}
+{"kind": "sync", "request": {"token": "mock-fresh-token", "baseRevision": 51, "keys": ["Char", "LoginSelfTest.RecoveredSyncProbe"]}, "reply": {"ok": true, "error": "", "code": "", "revision": 52}}

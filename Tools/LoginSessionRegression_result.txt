@@ -1,0 +1,24 @@
+﻿START user='' loggedIn=False panel=True timescale=1 mock=http://127.0.0.1:48001
+CHECK_OK unscaled login-success dismissal closes panel even at timeScale=0 timescale=0 realtimeElapsed=0.5s
+CHECK_OK regression reproduced under frozen scaled clock timescale=0
+CHECK_OK successful account sync really enters the account/menu state user=xinyi remoteActive=True cloudUser=xinyi
+CHECK_OK mock cloud login handshake succeeded status=共享账号已连接：xinyi · rev 100 · http://127.0.0.1:48001
+CHECK_OK login callback refreshes Star Supply entry from logged-out label label=星轨补给站 · 0/3
+CHECK_OK mock server conflict detected as designed status=云同步已暂停：本机进度已保留 · 云端有新版本 · 重新登录后同步 err=云端存档已在其他设备更新 uploadsBefore=0
+CHECK_OK conflict pauses cloud sync but preserves local signed-in identity user=xinyi needsReauth=True
+CHECK_OK local unsynced progress remains readable after conflict
+CHECK_OK startup restore without valid token no longer clears CurrentUser user=xinyi
+CHECK_OK real scene return to main menu completed
+CHECK_OK MainMenu.Start normalizes timescale for interactive UI timescale=1
+CHECK_OK return to main menu after conflict keeps account and does not show login user=xinyi activePanel=False
+CHECK_OK degraded state is explicit and local account retained status=云同步已暂停：本机账号 xinyi 仍可离线使用；请到设置退出登录后重新登录以恢复同步
+AFTER_RETURN user=xinyi loggedIn=True remoteActive=False needsReauth=True timescale=1
+CHECK_OK explicit logout clears local identity for reauthentication
+CHECK_OK fresh login panel available after explicit logout
+CHECK_OK second successful login also dismisses under timeScale=0
+CHECK_OK re-login re-establishes active cloud session user=xinyi remoteActive=True rev=50
+CHECK_OK re-login callback refreshes account-gated menu labels label=星轨补给站 · 0/3
+CHECK_OK a following save uploads successfully after re-login status=已同步 · rev 52 · 00:09:07 uploads=2
+CHECK_OK sync queue recovered and previous conflict was counted once pending=False conflicts=1
+FINAL user=xinyi remoteActive=True revision=52 uploads=2 conflicts=1
+RESULT PASS exit=0

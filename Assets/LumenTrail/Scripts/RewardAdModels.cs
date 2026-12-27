@@ -65,7 +65,9 @@ namespace LumenTrail
         RewardGranted,
         RewardDeferred,
         CancelledNoReward,
-        DailyLimit
+        DailyLimit,
+        /// <summary>今日已领满后仍完整看完了本条；只完成欣赏与轮播，不进入领奖分支。</summary>
+        WatchedNoReward
     }
 
     /// <summary>一次观看尝试；使用递增 SessionId，旧回调不能作用于新会话。</summary>
@@ -77,6 +79,8 @@ namespace LumenTrail
         public double maxObservedSeconds;
         public bool completed;
         public bool cancelled;
+        /// <summary>开始播放时服务器/本地记录是否仍有今日领奖资格；到上限仍允许观看，但为false。</summary>
+        public bool rewardEligible;
         public RewardAdSession(int id, int idx, RewardAdCreative c) { sessionId = id; creativeIndex = idx; creative = c; }
     }
 
@@ -107,11 +111,11 @@ namespace LumenTrail
         public int GrantedCount { get; private set; }
         public RewardAdCreative PeekNext() { return provider.GetCreative(nextIndex); }
 
-        public RewardAdSession BeginNext()
+        public RewardAdSession BeginNext(bool rewardEligible = true)
         {
             if (Phase == RewardAdPhase.Playing || Phase == RewardAdPhase.CompletedAwaitingReward) return null;
             var c = provider.GetCreative(nextIndex);
-            Session = new RewardAdSession(nextSessionId++, nextIndex, c);
+            Session = new RewardAdSession(nextSessionId++, nextIndex, c) { rewardEligible = rewardEligible };
             Phase = RewardAdPhase.Playing;
             return Session;
         }
@@ -130,7 +134,8 @@ namespace LumenTrail
         {
             if (Phase != RewardAdPhase.Playing || Session == null) return false;
             Session.completed = true;
-            Phase = RewardAdPhase.CompletedAwaitingReward;
+            // 领满后不禁看：完整观看同样计完成并轮播，但没有资格时永远不进入可领奖状态。
+            Phase = Session.rewardEligible ? RewardAdPhase.CompletedAwaitingReward : RewardAdPhase.WatchedNoReward;
             CompletedCount++;
             // 只有真正看完才切到下一条；中途退出不会跳过当前创意。
             nextIndex = (nextIndex + 1) % provider.Count;

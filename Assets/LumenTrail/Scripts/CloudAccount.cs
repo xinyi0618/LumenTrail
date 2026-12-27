@@ -142,6 +142,11 @@ namespace LumenTrail
         public static bool IsServerMode { get { return !string.IsNullOrEmpty(Address); } }
         public static bool IsSupabaseMode { get { return IsSupabaseAddress(Address); } }
         public static bool IsRemoteSessionActive { get { return session != null && SaveStore.CurrentUser == session.user; } }
+        /// <summary>
+        /// 本机仍有已登录账号，但云令牌缺失/失效或同步被服务器拒绝。
+        /// 这不是退出登录：保留本地账号可进入主菜单与离线游玩，只暂停云端上传，重新登录后恢复。
+        /// </summary>
+        public static bool NeedsReauthentication { get { return IsServerMode && !string.IsNullOrEmpty(SaveStore.CurrentUser) && !IsRemoteSessionActive; } }
         public static string ConnectedUser { get { return session != null ? session.user : ""; } }
         public static long Revision { get { return session != null ? session.revision : 0L; } }
         public static string LastStatus { get; private set; } = "本机离线账号模式";
@@ -378,7 +383,9 @@ namespace LumenTrail
 
         /// <summary>
         /// MainMenu.Start 调用：恢复进程重启前的云会话令牌，避免“本机仍记着已登录，但实际没有云会话、上传悄悄停止”。
-        /// 如果旧版本留下 CurrentUser 却没有有效令牌，则清掉当前用户并要求重新登录；离线本机账号不受影响。
+        /// 令牌缺失/不匹配只降级为“云同步待重新验证”，绝不注销已登录的本地账号：
+        /// 旧版曾在这里清空CurrentUser，导致游玩返回主菜单被踢回登录页、甚至云登录成功仍被这层遮罩拦住。
+        /// 降级后本机账号、设置和后续单机进度照常保存；重新登录成功后再恢复上传。
         /// </summary>
         public static bool RestoreSessionOnStartup()
         {
@@ -402,11 +409,9 @@ namespace LumenTrail
                 Debug.Log("[CloudAccount] " + LastStatus);
                 return true;
             }
-            var oldSuppress = suppressUpload;
-            suppressUpload = true;
-            try { SaveStore.CurrentUser = ""; }
-            finally { suppressUpload = oldSuppress; }
-            LastStatus = "云会话已过期，请重新登录";
+            LastError = "云同步待重新验证";
+            LastStatus = "云同步已暂停：本机账号 " + localUser + " 仍可离线使用；请到设置退出登录后重新登录以恢复同步";
+            Debug.LogWarning("[CloudAccount] " + LastStatus);
             return false;
         }
 
@@ -506,15 +511,20 @@ namespace LumenTrail
                     if (reply != null && reply.code == "conflict")
                     {
                         ConflictCount++;
-                        // 避免继续用旧基线反复覆盖/报错：停止本会话同步，保留本机存档，要求重新登录拉最新版本。
+                        // 停止本会话上传，但绝不注销本机账号。返回主菜单仍使用这个账号；本机未上传进度保留。
                         session = null;
                         ClearSessionPrefs();
-                        if (GameManager.Instance != null) GameManager.Instance.Toast("云端存档已在其他设备更新，请重新登录同步");
+                        LastError = "云端存档已在其他设备更新";
+                        LastStatus = "云同步已暂停：本机进度已保留 · 云端有新版本 · 重新登录后同步";
+                        if (GameManager.Instance != null) GameManager.Instance.Toast("云同步暂停：云端有新进度，本机进度仍保留；可继续离线游玩，重新登录后恢复同步");
                     }
                     else if (reply != null && reply.code == "unauthorized")
                     {
                         session = null;
                         ClearSessionPrefs();
+                        LastError = "云端登录凭据已失效";
+                        LastStatus = "云同步已暂停：登录凭据失效 · 本机账号与进度仍保留 · 请重新登录";
+                        if (GameManager.Instance != null) GameManager.Instance.Toast("云同步暂停：登录凭据已失效，本机进度仍保留；请重新登录以恢复同步");
                     }
                     else ScheduleRetry(current);
                     break;

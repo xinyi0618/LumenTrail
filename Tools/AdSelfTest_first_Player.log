@@ -13,7 +13,7 @@ Direct3D:
 <RI> Input initialized.
 <RI> Initialized touch support.
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-UnloadTime: 0.516700 ms
+UnloadTime: 0.490900 ms
 [Screen] 应用全屏 2560x1440（窗口分辨率记忆 2560x1440）
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
@@ -31,38 +31,14 @@ UnityEngine.Debug:Log(Object)
 LumenTrail.HotCodeRuntime:Initialize()
 LumenTrail.MainMenu:Start()
 
-[CloudAccount] 已恢复云会话：xinyi · rev 733
+[CloudAccount] 云同步已暂停：本机账号 xinyi 仍可离线使用；请到设置退出登录后重新登录以恢复同步
 UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:Log(Object)
+UnityEngine.Debug:LogWarning(Object)
 LumenTrail.CloudAccount:RestoreSessionOnStartup()
 LumenTrail.MainMenu:Start()
 
-[HotUpdate] 直接拉起失败，尝试 ShellExecute：pid=65656 · ApplicationName='D:\UnityProjects\LumenTrail_Coop_Build\HotUpdateServer\LumenTrailHotUpdateServer.exe', CommandLine='--port 47899 --dir "D:\UnityProjects\LumenTrail_Coop_Build\HotUpdateServer\Updates" --exit-with-pid 65656', CurrentDirectory='D:\UnityProjects\LumenTrail_Coop_Build\HotUpdateServer', Native error= Success
-UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:LogWarning(Object)
-LumenTrail.HotUpdateRuntime:EnsureLocalDemoServer(Boolean&)
-LumenTrail.HotUpdateCenter:Start()
-
-[HotUpdate] ShellExecute 也失败：Success；改用 kernel32!CreateProcessW
-UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:LogWarning(Object)
-LumenTrail.HotUpdateRuntime:EnsureLocalDemoServer(Boolean&)
-LumenTrail.HotUpdateCenter:Start()
-
-[HotUpdate] 已自动拉起本机热更演示服务 pid=58336 (CreateProcessW) dir=D:\UnityProjects\LumenTrail_Coop_Build\HotUpdateServer
-UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:Log(Object)
-LumenTrail.HotUpdateRuntime:EnsureLocalDemoServer(Boolean&)
-LumenTrail.HotUpdateCenter:Start()
-
-[HotUpdate] check 发现新版本 1.0.7（当前 1.0.6）· 可一键更新或选择版本。
-UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:Log(Object)
-LumenTrail.<CheckRoutine>d__41:MoveNext()
-UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
-
 Curl error 28: Connection timed out after 1000 milliseconds
-[LocalPayServerHost] started native pid=49580 port=47996 dir=D:\UnityProjects\ad_selftest_runtime (CreateProcessW fallback after: ApplicationName='D:\UnityProjects\ad_selftest_runtime\LumenTrailPayServer.exe', CommandLine='--port 47996 --exit-with-pid 65656', CurrentDirectory='D:\UnityProjects\ad_selftest_runtime', Native error= Success)
+[LocalPayServerHost] started native pid=97588 port=47996 dir=D:\UnityProjects\ad_fix_selftest_runtime (CreateProcessW fallback after: ApplicationName='D:\UnityProjects\ad_fix_selftest_runtime\LumenTrailPayServer.exe', CommandLine='--port 47996 --exit-with-pid 54940', CurrentDirectory='D:\UnityProjects\ad_fix_selftest_runtime', Native error= Success)
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.<NegotiateOrLaunch>d__8:MoveNext()
@@ -96,6 +72,13 @@ LumenTrail.RewardAdStation:Open()
 LumenTrail.RewardAdStation:Open(Transform, Action, Action)
 LumenTrail.MainMenu:ShowRewardAdStation()
 LumenTrail.<Start>d__9:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+Curl error 7: Failed to connect to 127.0.0.1 port 47899 after 2039 ms: Could not connect to server
+[HotUpdate] check 未连接更新服务（更新服务未连接（Cannot connect to destination host））；离线仍按 1.0.6 正常运行。
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.<CheckRoutine>d__41:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
 [ADSELFTEST] OPEN flow.next=0 nextTitle=霜境来信 claimed=0 cards=5 provider=BundledRewardAdProvider creatives=3
@@ -133,22 +116,12 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] CONFIRM_SHOWN nextIndex=0 id=frost_letter warning=true
+[RewardAd] CONFIRM_SHOWN nextIndex=0 id=frost_letter warning=true rewardEligible=True loggedIn=True claimedToday=0/3
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:OnHubWatch()
 LumenTrail.<Start>d__9:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
-
-[CloudAccount] 同步失败：云端存档已在其他设备更新，请重新登录同步
-UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:LogWarning(Object)
-LumenTrail.<UploadLoopAsync>d__62:MoveNext()
-Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
-LumenTrail.<PostAsync>d__51:MoveNext()
-Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
-Cysharp.Threading.Tasks.UnityWebRequestAsyncOperationConfiguredSource:Continuation(AsyncOperation)
-UnityEngine.AsyncOperation:InvokeCompletionEvent()
 
 [ADSELFTEST] CHECK_OK confirm page before playback, no session/reward yet
 UnityEngine.Logger:Log(LogType, Object)
@@ -206,14 +179,14 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] EXIT_PROMPT watched=3.1 warning=no_reward
+[RewardAd] EXIT_PROMPT watched=3.2 warning=no_reward rewardEligible=True
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:RequestExit()
 LumenTrail.<Start>d__9:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[ADSELFTEST] CHECK_OK mid-exit prompts and pauses player watched=3.13
+[ADSELFTEST] CHECK_OK mid-exit prompts and pauses player watched=3.17
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdSelfTest:Note(String)
@@ -227,7 +200,7 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[ADSELFTEST] CHECK_OK progress frozen while exit prompt open before=3.13 after=3.13
+[ADSELFTEST] CHECK_OK progress frozen while exit prompt open before=3.17 after=3.17
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdSelfTest:Note(String)
@@ -247,7 +220,7 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Start>d__9:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] EXIT_PROMPT watched=4.2 warning=no_reward
+[RewardAd] EXIT_PROMPT watched=4.2 warning=no_reward rewardEligible=True
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:RequestExit()
@@ -289,7 +262,7 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] CONFIRM_SHOWN nextIndex=0 id=frost_letter warning=true
+[RewardAd] CONFIRM_SHOWN nextIndex=0 id=frost_letter warning=true rewardEligible=True loggedIn=True claimedToday=0/3
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:OnHubWatch()
@@ -329,7 +302,7 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] VIDEO_COMPLETED index=0 id=frost_letter watched=15.000 length=15.000 frames=450 session=2
+[RewardAd] VIDEO_COMPLETED index=0 id=frost_letter watched=15.000 length=15.000 frames=450 session=2 rewardEligible=True
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:UpdatePlayerVisuals()
@@ -337,7 +310,7 @@ LumenTrail.RewardAdStation:UpdatePlayerVisuals()
 [RewardAd] CLAIM_REPLY session=2 code= ok=True rewarded=True claimedToday=1 walletCards=6 repeated=False
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
-LumenTrail.<ClaimAfterCompletionAsync>d__162:MoveNext()
+LumenTrail.<ClaimAfterCompletionAsync>d__186:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
 LumenTrail.<DeliverAsync>d__18:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
@@ -353,7 +326,7 @@ UnityEngine.AsyncOperation:InvokeCompletionEvent()
 [RewardAd] REWARD_GRANTED index=0 nextIndex=1 claimedToday=1/3 reviveCards=6
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
-LumenTrail.<ClaimAfterCompletionAsync>d__162:MoveNext()
+LumenTrail.<ClaimAfterCompletionAsync>d__186:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
 LumenTrail.<DeliverAsync>d__18:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
@@ -408,7 +381,7 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] CONFIRM_SHOWN nextIndex=1 id=rail_to_dawn warning=true
+[RewardAd] CONFIRM_SHOWN nextIndex=1 id=rail_to_dawn warning=true rewardEligible=True loggedIn=True claimedToday=1/3
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:OnHubWatch()
@@ -443,7 +416,7 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] VIDEO_COMPLETED index=1 id=rail_to_dawn watched=15.000 length=15.000 frames=450 session=3
+[RewardAd] VIDEO_COMPLETED index=1 id=rail_to_dawn watched=15.000 length=15.000 frames=450 session=3 rewardEligible=True
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:UpdatePlayerVisuals()
@@ -451,7 +424,7 @@ LumenTrail.RewardAdStation:UpdatePlayerVisuals()
 [RewardAd] CLAIM_REPLY session=3 code= ok=True rewarded=True claimedToday=2 walletCards=7 repeated=False
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
-LumenTrail.<ClaimAfterCompletionAsync>d__162:MoveNext()
+LumenTrail.<ClaimAfterCompletionAsync>d__186:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
 LumenTrail.<DeliverAsync>d__18:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
@@ -467,7 +440,7 @@ UnityEngine.AsyncOperation:InvokeCompletionEvent()
 [RewardAd] REWARD_GRANTED index=1 nextIndex=2 claimedToday=2/3 reviveCards=7
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
-LumenTrail.<ClaimAfterCompletionAsync>d__162:MoveNext()
+LumenTrail.<ClaimAfterCompletionAsync>d__186:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
 LumenTrail.<DeliverAsync>d__18:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
@@ -522,7 +495,7 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] CONFIRM_SHOWN nextIndex=2 id=lantern_triptych warning=true
+[RewardAd] CONFIRM_SHOWN nextIndex=2 id=lantern_triptych warning=true rewardEligible=True loggedIn=True claimedToday=2/3
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:OnHubWatch()
@@ -557,7 +530,7 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] VIDEO_COMPLETED index=2 id=lantern_triptych watched=15.000 length=15.000 frames=450 session=4
+[RewardAd] VIDEO_COMPLETED index=2 id=lantern_triptych watched=15.000 length=15.000 frames=450 session=4 rewardEligible=True
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:UpdatePlayerVisuals()
@@ -565,7 +538,7 @@ LumenTrail.RewardAdStation:UpdatePlayerVisuals()
 [RewardAd] CLAIM_REPLY session=4 code= ok=True rewarded=True claimedToday=3 walletCards=8 repeated=False
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
-LumenTrail.<ClaimAfterCompletionAsync>d__162:MoveNext()
+LumenTrail.<ClaimAfterCompletionAsync>d__186:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
 LumenTrail.<DeliverAsync>d__18:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
@@ -581,7 +554,7 @@ UnityEngine.AsyncOperation:InvokeCompletionEvent()
 [RewardAd] REWARD_GRANTED index=2 nextIndex=0 claimedToday=3/3 reviveCards=8
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
-LumenTrail.<ClaimAfterCompletionAsync>d__162:MoveNext()
+LumenTrail.<ClaimAfterCompletionAsync>d__186:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
 LumenTrail.<DeliverAsync>d__18:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
@@ -643,71 +616,127 @@ LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Start>d__9:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] CLOSED nextIndex=0 claimedToday=3/3
-UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:Log(Object)
-LumenTrail.RewardAdStation:CloseStation()
-LumenTrail.<Start>d__9:MoveNext()
-UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
-
-[RewardAd] OPEN nextIndex=0 claimedToday=3/3 hasPending=False
-UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:Log(Object)
-LumenTrail.RewardAdStation:Open()
-LumenTrail.<Start>d__9:MoveNext()
-UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
-
-[ADSELFTEST] CHECK_OK reopen station shows 3/3 daily claimed=3
+[ADSELFTEST] CHECK_OK after third reward the continue button is still usable in no-reward mode label=继续欣赏下一条（无奖励）
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Start>d__9:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[ADSELFTEST] SHOT first_07_hub_daily_limit
+[ADSELFTEST] CHECK_OK at-limit hub remains usable for watching label=观看广告 · 今日已领满（仍可看）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdSelfTest:Note(String)
+LumenTrail.<Start>d__9:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[ADSELFTEST] SHOT first_07_hub_daily_limit_still_watchable
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] LIMIT_BLOCKED claimed=3/3 noPlayback=true
+[RewardAd] CONFIRM_SHOWN nextIndex=0 id=frost_letter warning=true rewardEligible=False loggedIn=True claimedToday=3/3
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdStation:OnHubWatch()
 LumenTrail.<Start>d__9:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[RewardAd] NOTICE title=今日领取已达上限 body=今日已领取 3 / 3 张复活卡，已达每日上限，不能继续领取。 / 每个账号每天最多领取 3 张（跨登录累计），明日 0 点自动刷新；现在不会播放广告，也不会增加复活卡。
-UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:Log(Object)
-LumenTrail.RewardAdStation:ShowLimitNotice()
-LumenTrail.RewardAdStation:OnHubWatch()
-LumenTrail.<Start>d__9:MoveNext()
-UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
-
-[ADSELFTEST] CHECK_OK 4th attempt shows over-limit popup title=今日领取已达上限
+[ADSELFTEST] CHECK_OK at-limit click opens explicit no-reward confirmation for next creative next=0 current=frost_letter
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Start>d__9:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[ADSELFTEST] CHECK_OK 4th attempt blocked: no playback/no fourth card phase=RewardGranted cards=8 completed=3
-UnityEngine.Logger:Log(LogType, Object)
-UnityEngine.Debug:Log(Object)
-LumenTrail.RewardAdSelfTest:Note(String)
-LumenTrail.<Start>d__9:MoveNext()
-UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
-
-[ADSELFTEST] SHOT first_08_over_limit_popup
+[ADSELFTEST] SHOT first_08_limit_confirm_no_reward
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdSelfTest:Note(String)
 LumenTrail.<Shot>d__7:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
-[ADSELFTEST] FINAL role=first claimed=3/3 cards=8 nextIndex=0 completed=3 cancelled=1 granted=3
+[RewardAd] PLAY_START index=0 id=frost_letter duration=15 session=5
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdStation:BeginConfirmedPlayback()
+LumenTrail.<Start>d__9:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[RewardAd] VIDEO_PLAYING index=0 length=15.000 width=1280 height=720 audioTracks=1 session=5
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdStation:UpdatePlayerVisuals()
+
+[ADSELFTEST] CHECK_OK at-limit VideoPlayer really plays next rotation with rewardEligible=false phase=Playing eligible=False index=0
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdSelfTest:Note(String)
+LumenTrail.<Start>d__9:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[ADSELFTEST] CHECK_OK at-limit playback progress advances watched=3.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdSelfTest:Note(String)
+LumenTrail.<Start>d__9:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[ADSELFTEST] SHOT first_09_limit_playing_no_reward
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdSelfTest:Note(String)
+LumenTrail.<Shot>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[RewardAd] VIDEO_COMPLETED index=0 id=frost_letter watched=15.000 length=15.000 frames=450 session=5 rewardEligible=False
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdStation:UpdatePlayerVisuals()
+
+[RewardAd] WATCHED_NO_REWARD index=0 nextIndex=1 claimedToday=3/3 reviveCards=8 pending=False claimRequestCreated=false
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdStation:UpdatePlayerVisuals()
+
+[ADSELFTEST] CHECK_OK at-limit viewing completes through real playback and never enters claimable phase phase=WatchedNoReward watched=15.00
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdSelfTest:Note(String)
+LumenTrail.<Start>d__9:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[ADSELFTEST] CHECK_OK at-limit result explicitly shows watched-no-reward and allows continuing label=继续欣赏下一条（无奖励）
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdSelfTest:Note(String)
+LumenTrail.<Start>d__9:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[ADSELFTEST] CHECK_OK at-limit completed watch rotates but creates no claim/no card/no pending next=1 completed=4 granted=3 cards=8 claimed=3 pending=False
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdSelfTest:Note(String)
+LumenTrail.<Start>d__9:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[ADSELFTEST] SHOT first_10_limit_result_watched_no_reward
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdSelfTest:Note(String)
+LumenTrail.<Shot>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[ADSELFTEST] NO_REWARD_WATCH_COMPLETED role=first id=frost_letter watched=15.000 nextIndex=1 cards=8 claimed=3 pending=False
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.RewardAdSelfTest:Note(String)
+LumenTrail.<Start>d__9:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[ADSELFTEST] FINAL role=first claimed=3/3 cards=8 nextIndex=1 completed=4 cancelled=1 granted=3
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.RewardAdSelfTest:Note(String)
@@ -728,7 +757,7 @@ Memory Statistics:
 [ALLOC_TEMP_TLS] TLS Allocator
   StackAllocators : 
     [ALLOC_TEMP_MAIN]
-      Peak usage frame count: [4.0 KB-8.0 KB]: 9852 frames, [8.0 KB-16.0 KB]: 7 frames, [128.0 KB-256.0 KB]: 8 frames, [0.5 MB-1.0 MB]: 2 frames, [1.0 MB-2.0 MB]: 4 frames, [2.0 MB-4.0 MB]: 1 frames
+      Peak usage frame count: [4.0 KB-8.0 KB]: 12099 frames, [8.0 KB-16.0 KB]: 6 frames, [128.0 KB-256.0 KB]: 6 frames, [0.5 MB-1.0 MB]: 2 frames, [1.0 MB-2.0 MB]: 5 frames, [2.0 MB-4.0 MB]: 1 frames
       Initial Block Size 4.0 MB
       Current Block Size 4.0 MB
       Peak Allocated Bytes 2.1 MB
@@ -736,7 +765,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 18]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 54 B
+      Peak Allocated Bytes 2.6 KB
       Overflow Count 0
     [ALLOC_TEMP_Loading.PreloadManager]
       Initial Block Size 256.0 KB
@@ -766,7 +795,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 4]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 27.2 KB
+      Peak Allocated Bytes 39.4 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 27]
       Initial Block Size 256.0 KB
@@ -776,12 +805,12 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 14]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+      Peak Allocated Bytes 39.4 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 17]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+      Peak Allocated Bytes 39.4 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 3]
       Initial Block Size 256.0 KB
@@ -793,15 +822,15 @@ Memory Statistics:
       Current Block Size 32.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_] x 15
+    [ALLOC_TEMP_] x 17
       Initial Block Size 64.0 KB
       Current Block Size 92.0 KB
       Peak Allocated Bytes 91.6 KB
-      Overflow Count 4
+      Overflow Count 5
     [ALLOC_TEMP_Background Job.Worker 1]
       Initial Block Size 32.0 KB
       Current Block Size 32.0 KB
-      Peak Allocated Bytes 1.0 KB
+      Peak Allocated Bytes 0.8 KB
       Overflow Count 0
     [ALLOC_TEMP_AssetGarbageCollectorHelper] x 31
       Initial Block Size 64.0 KB
@@ -863,37 +892,22 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 6]
-      Initial Block Size 256.0 KB
-      Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+    [ALLOC_TEMP_Background Job.Worker 9]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 0]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 0 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 26]
-      Initial Block Size 256.0 KB
-      Current Block Size 256.0 KB
-      Peak Allocated Bytes 54 B
-      Overflow Count 0
     [ALLOC_TEMP_Job.Worker 21]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 2.6 KB
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 5]
-      Initial Block Size 256.0 KB
-      Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
-      Overflow Count 0
-    [ALLOC_TEMP_Background Job.Worker 9]
-      Initial Block Size 32.0 KB
-      Current Block Size 32.0 KB
-      Peak Allocated Bytes 54 B
-      Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 25]
+    [ALLOC_TEMP_Job.Worker 26]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
@@ -902,6 +916,21 @@ Memory Statistics:
       Initial Block Size 32.0 KB
       Current Block Size 32.0 KB
       Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 6]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.6 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 25]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 5]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 27.2 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 29]
       Initial Block Size 256.0 KB
@@ -926,7 +955,7 @@ Memory Statistics:
     [ALLOC_TEMP_Background Job.Worker 2]
       Initial Block Size 32.0 KB
       Current Block Size 32.0 KB
-      Peak Allocated Bytes 54 B
+      Peak Allocated Bytes 68 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 28]
       Initial Block Size 256.0 KB
@@ -936,7 +965,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 22]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 54 B
+      Peak Allocated Bytes 2.6 KB
       Overflow Count 0
     [ALLOC_TEMP_UnityGfxDeviceWorker]
       Initial Block Size 256.0 KB
@@ -951,7 +980,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 9]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 0 B
+      Peak Allocated Bytes 2.6 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 8]
       Initial Block Size 256.0 KB
@@ -976,7 +1005,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 10]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 15]
       Initial Block Size 256.0 KB
@@ -988,12 +1017,12 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 12]
+    [ALLOC_TEMP_Job.Worker 19]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 39.4 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 19]
+    [ALLOC_TEMP_Job.Worker 12]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
@@ -1004,22 +1033,22 @@ Memory Statistics:
       Peak Allocated Bytes 258 B
       Overflow Count 0
 [ALLOC_DEFAULT] Dual Thread Allocator
-  Peak main deferred allocation count 759
+  Peak main deferred allocation count 769
     [ALLOC_BUCKET]
       Large Block size 4.0 MB
       Used Block count 1
       Peak Allocated bytes 1.3 MB
     [ALLOC_DEFAULT_MAIN]
-      Peak usage frame count: [32.0 MB-64.0 MB]: 9874 frames
+      Peak usage frame count: [32.0 MB-64.0 MB]: 12119 frames
       Requested Block Size 16.0 MB
       Peak Block count 4
-      Peak Allocated memory 63.3 MB
+      Peak Allocated memory 63.1 MB
       Peak Large allocation bytes 14.1 MB
     [ALLOC_DEFAULT_THREAD]
-      Peak usage frame count: [16.0 MB-32.0 MB]: 9671 frames, [32.0 MB-64.0 MB]: 203 frames
+      Peak usage frame count: [16.0 MB-32.0 MB]: 11971 frames, [32.0 MB-64.0 MB]: 148 frames
       Requested Block Size 16.0 MB
       Peak Block count 1
-      Peak Allocated memory 32.7 MB
+      Peak Allocated memory 32.3 MB
       Peak Large allocation bytes 26.6 MB
 [ALLOC_TEMP_JOB_1_FRAME]
   Initial Block Size 2.0 MB
@@ -1042,19 +1071,19 @@ Memory Statistics:
   Overflow Count (too large) 0
   Overflow Count (full) 0
 [ALLOC_GFX] Dual Thread Allocator
-  Peak main deferred allocation count 4
+  Peak main deferred allocation count 3
     [ALLOC_BUCKET]
       Large Block size 4.0 MB
       Used Block count 1
       Peak Allocated bytes 1.3 MB
     [ALLOC_GFX_MAIN]
-      Peak usage frame count: [16.0 MB-32.0 MB]: 9874 frames
+      Peak usage frame count: [16.0 MB-32.0 MB]: 12119 frames
       Requested Block Size 16.0 MB
       Peak Block count 2
-      Peak Allocated memory 28.8 MB
+      Peak Allocated memory 28.7 MB
       Peak Large allocation bytes 0 B
     [ALLOC_GFX_THREAD]
-      Peak usage frame count: [128.0 KB-256.0 KB]: 9874 frames
+      Peak usage frame count: [128.0 KB-256.0 KB]: 12119 frames
       Requested Block Size 16.0 MB
       Peak Block count 1
       Peak Allocated memory 129.8 KB
@@ -1066,13 +1095,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 1.3 MB
     [ALLOC_CACHEOBJECTS_MAIN]
-      Peak usage frame count: [2.0 MB-4.0 MB]: 9874 frames
+      Peak usage frame count: [2.0 MB-4.0 MB]: 12119 frames
       Requested Block Size 4.0 MB
       Peak Block count 1
       Peak Allocated memory 2.9 MB
       Peak Large allocation bytes 0 B
     [ALLOC_CACHEOBJECTS_THREAD]
-      Peak usage frame count: [32.0 KB-64.0 KB]: 9873 frames, [64.0 KB-128.0 KB]: 1 frames
+      Peak usage frame count: [32.0 KB-64.0 KB]: 12118 frames, [64.0 KB-128.0 KB]: 1 frames
       Requested Block Size 4.0 MB
       Peak Block count 1
       Peak Allocated memory 123.3 KB
@@ -1084,13 +1113,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 1.3 MB
     [ALLOC_TYPETREE_MAIN]
-      Peak usage frame count: [32.0 KB-64.0 KB]: 9874 frames
+      Peak usage frame count: [32.0 KB-64.0 KB]: 12119 frames
       Requested Block Size 2.0 MB
       Peak Block count 1
       Peak Allocated memory 45.2 KB
       Peak Large allocation bytes 0 B
     [ALLOC_TYPETREE_THREAD]
-      Peak usage frame count: [0-1.0 KB]: 9874 frames
+      Peak usage frame count: [0-1.0 KB]: 12119 frames
       Requested Block Size 2.0 MB
       Peak Block count 0
       Peak Allocated memory 0 B

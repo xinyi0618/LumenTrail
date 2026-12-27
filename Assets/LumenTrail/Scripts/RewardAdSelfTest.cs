@@ -74,18 +74,32 @@ namespace LumenTrail
             Note("OPEN flow.next=" + flow.NextIndex + " nextTitle=" + flow.PeekNext().title + " claimed=" + station.ClaimedDisplayed + " cards=" + ShopAccount.ReviveCards + " provider=" + new BundledRewardAdProvider().GetType().Name + " creatives=" + new BundledRewardAdProvider().Count);
             if (expected == 3)
             {
-                // 第二次独立启动：只做只读核验 + 上限拦截。证明“跨登录仍只累计3张”，不是每次登录白送3张。
+                // 第二次独立启动、新本地缓存：已领满仍可真实看，但整个过程不发卡、不写pending、不增加次数。
                 Check(station.ClaimedDisplayed == 3, "second-login persisted claimed=3", "actual=" + station.ClaimedDisplayed);
                 Check(ShopAccount.ReviveCards == expectedCards, "second-login wallet unchanged", "actual=" + ShopAccount.ReviveCards + " expected=" + expectedCards);
                 Check(flow.NextIndex == 0 && station.IsPlayerVisible == false, "second-login opens in hub, no auto playback");
                 yield return Shot(role + "_hub_persisted_limit");
+                Check(station.HubPrimaryInteractableForTest && station.HubPrimaryLabelForTest.Contains("仍可看"), "at-limit hub keeps a usable watch button", "label=" + station.HubPrimaryLabelForTest);
                 station.OnHubWatch();
                 yield return WaitReal(.35f);
-                Check(station.LastNoticeTitle == "今日领取已达上限", "second-login limit popup shown", "title=" + station.LastNoticeTitle);
-                Check(station.IsNoticeVisible && !station.IsPlayerVisible && flow.Phase == RewardAdPhase.Idle, "no playback/no reward over daily limit", "phase=" + flow.Phase + " cards=" + ShopAccount.ReviveCards);
-                yield return Shot(role + "_limit_popup_after_relogin");
-                yield return WaitReal(.3f);
-                Check(ShopAccount.ReviveCards == expectedCards, "second-login limit click did not add card", "actual=" + ShopAccount.ReviveCards);
+                Check(station.IsConfirmVisible && !station.IsPlayerVisible && !station.IsNoticeVisible && station.CurrentCreative != null && station.CurrentCreative.id == "frost_letter", "at-limit click opens confirmation for next rotation, not a dead-end popup");
+                yield return Shot(role + "_limit_confirm_watch_without_reward");
+                station.BeginConfirmedPlayback();
+                float until2 = Time.realtimeSinceStartup + 6f;
+                while ((!station.VideoPrepared || !station.VideoPlaying) && Time.realtimeSinceStartup < until2) yield return null;
+                Check(station.VideoPlaying && flow.Phase == RewardAdPhase.Playing && !station.CurrentSessionRewardEligible, "actual at-limit VideoPlayer starts in watching-only mode", "phase=" + flow.Phase + " eligible=" + station.CurrentSessionRewardEligible);
+                yield return WaitReal(3.0f);
+                Check(station.LastPlaybackSeconds >= 2.5f && flow.Session != null && !flow.Session.rewardEligible, "at-limit playback really advances with reward ineligible", "watched=" + station.LastPlaybackSeconds.ToString("0.00"));
+                yield return Shot(role + "_limit_watching_no_reward");
+                int sid2 = flow.Session.sessionId;
+                float deadline2 = Time.realtimeSinceStartup + 24f;
+                while (Time.realtimeSinceStartup < deadline2 && flow.Phase == RewardAdPhase.Playing && flow.Session != null && flow.Session.sessionId == sid2) yield return null;
+                yield return WaitReal(.25f);
+                Check(flow.Phase == RewardAdPhase.WatchedNoReward && flow.Session != null && flow.Session.maxObservedSeconds >= 14.94, "at-limit video genuinely reached end without entering claimable state", "phase=" + flow.Phase + " watched=" + (flow.Session != null ? flow.Session.maxObservedSeconds.ToString("0.00") : "none"));
+                Check(station.LastResultWasNoRewardView && station.ResultPrimaryInteractableForTest && station.LastReply == null, "no-reward completion result is shown and next viewing remains available", "label=" + station.ResultPrimaryLabelForTest);
+                Check(flow.NextIndex == 1 && flow.CompletedCount == 1 && flow.GrantedCount == 0 && ShopAccount.ReviveCards == expectedCards && station.ClaimedDisplayed == 3 && !RewardAdAccount.HasPendingClaim, "at-limit full watch rotates but adds no card/no count/no pending", "next=" + flow.NextIndex + " completed=" + flow.CompletedCount + " granted=" + flow.GrantedCount + " cards=" + ShopAccount.ReviveCards + " claimed=" + station.ClaimedDisplayed);
+                yield return Shot(role + "_limit_result_watched_no_reward");
+                Note("NO_REWARD_WATCH_COMPLETED role=" + role + " id=frost_letter watched=" + flow.Session.maxObservedSeconds.ToString("0.000") + " nextIndex=" + flow.NextIndex + " cards=" + ShopAccount.ReviveCards + " claimed=" + station.ClaimedDisplayed + " pending=" + RewardAdAccount.HasPendingClaim);
                 Note("RESULT " + (failed ? "FAIL" : "PASS") + " role=" + role);
                 yield return WaitReal(.3f); Application.Quit(failed ? 3 : 0); yield break;
             }
@@ -159,18 +173,31 @@ namespace LumenTrail
                 if (i < 2) { station.OnResultPrimary(); yield return WaitReal(.2f); }
             }
             Check(ShopAccount.ReviveCards == expectedCards + 3 && RewardAdAccount.ClaimedToday == 3 && !RewardAdAccount.HasPendingClaim, "three completed ads => exactly three cards, no pending", "cards=" + ShopAccount.ReviveCards + " claimed=" + RewardAdAccount.ClaimedToday);
+            Check(station.ResultPrimaryInteractableForTest && station.ResultPrimaryLabelForTest.Contains("无奖励"), "after third reward the continue button is still usable in no-reward mode", "label=" + station.ResultPrimaryLabelForTest);
 
-            // ---- 3) 第4次不得播放/不得发卡，并弹出超限说明
-            station.CloseStation(); yield return WaitReal(.25f);
-            main.ShowRewardAdStation(); yield return WaitReal(1.6f);
-            station = RewardAdStation.Instance; flow = station.Flow;
-            Check(station.ClaimedDisplayed == 3, "reopen station shows 3/3 daily", "claimed=" + station.ClaimedDisplayed);
-            yield return Shot(role + "_07_hub_daily_limit");
+            // ---- 3) 今日已领满后仍能观看：确认页/播放器/结果页均明确无奖励；真实播完不发卡、不建pending、不推进领奖计数
+            station.OnResultPrimary(); yield return WaitReal(.35f);
+            Check(station.IsHubVisible && station.HubPrimaryInteractableForTest && station.HubPrimaryLabelForTest.Contains("仍可看"), "at-limit hub remains usable for watching", "label=" + station.HubPrimaryLabelForTest);
+            yield return Shot(role + "_07_hub_daily_limit_still_watchable");
             station.OnHubWatch(); yield return WaitReal(.35f);
-            Check(station.LastNoticeTitle == "今日领取已达上限" && station.IsNoticeVisible, "4th attempt shows over-limit popup", "title=" + station.LastNoticeTitle);
-            Check(!station.IsPlayerVisible && flow.Phase != RewardAdPhase.Playing && flow.CompletedCount == 3 && ShopAccount.ReviveCards == expectedCards + 3, "4th attempt blocked: no playback/no fourth card", "phase=" + flow.Phase + " cards=" + ShopAccount.ReviveCards + " completed=" + flow.CompletedCount);
-            yield return Shot(role + "_08_over_limit_popup");
-            yield return WaitReal(.35f); station.DismissNotice(); yield return WaitReal(.15f);
+            Check(station.IsConfirmVisible && !station.IsPlayerVisible && !station.IsNoticeVisible && station.CurrentCreative != null && station.CurrentCreative.id == "frost_letter", "at-limit click opens explicit no-reward confirmation for next creative", "next=" + flow.NextIndex + " current=" + (station.CurrentCreative != null ? station.CurrentCreative.id : "null"));
+            yield return Shot(role + "_08_limit_confirm_no_reward");
+            station.BeginConfirmedPlayback();
+            float untilLimit = Time.realtimeSinceStartup + 6f;
+            while ((!station.VideoPrepared || !station.VideoPlaying) && Time.realtimeSinceStartup < untilLimit) yield return null;
+            Check(station.VideoPlaying && flow.Phase == RewardAdPhase.Playing && flow.Session != null && !flow.Session.rewardEligible && flow.Session.creativeIndex == 0, "at-limit VideoPlayer really plays next rotation with rewardEligible=false", "phase=" + flow.Phase + " eligible=" + station.CurrentSessionRewardEligible + " index=" + (flow.Session != null ? flow.Session.creativeIndex : -1));
+            yield return WaitReal(3.0f);
+            Check(station.LastPlaybackSeconds >= 2.5f, "at-limit playback progress advances", "watched=" + station.LastPlaybackSeconds.ToString("0.00"));
+            yield return Shot(role + "_09_limit_playing_no_reward");
+            int sidLimit = flow.Session.sessionId;
+            float limitDeadline = Time.realtimeSinceStartup + 24f;
+            while (Time.realtimeSinceStartup < limitDeadline && flow.Phase == RewardAdPhase.Playing && flow.Session != null && flow.Session.sessionId == sidLimit) yield return null;
+            yield return WaitReal(.3f);
+            Check(flow.Phase == RewardAdPhase.WatchedNoReward && flow.Session != null && flow.Session.sessionId == sidLimit && flow.Session.maxObservedSeconds >= 14.94, "at-limit viewing completes through real playback and never enters claimable phase", "phase=" + flow.Phase + " watched=" + (flow.Session != null ? flow.Session.maxObservedSeconds.ToString("0.00") : "none"));
+            Check(station.LastResultWasNoRewardView && station.ResultPrimaryInteractableForTest && station.LastReply == null, "at-limit result explicitly shows watched-no-reward and allows continuing", "label=" + station.ResultPrimaryLabelForTest);
+            Check(flow.NextIndex == 1 && flow.CompletedCount == 4 && flow.GrantedCount == 3 && RewardAdAccount.ClaimedToday == 3 && station.ClaimedDisplayed == 3 && ShopAccount.ReviveCards == expectedCards + 3 && !RewardAdAccount.HasPendingClaim, "at-limit completed watch rotates but creates no claim/no card/no pending", "next=" + flow.NextIndex + " completed=" + flow.CompletedCount + " granted=" + flow.GrantedCount + " cards=" + ShopAccount.ReviveCards + " claimed=" + station.ClaimedDisplayed + " pending=" + RewardAdAccount.HasPendingClaim);
+            yield return Shot(role + "_10_limit_result_watched_no_reward");
+            Note("NO_REWARD_WATCH_COMPLETED role=" + role + " id=frost_letter watched=" + flow.Session.maxObservedSeconds.ToString("0.000") + " nextIndex=" + flow.NextIndex + " cards=" + ShopAccount.ReviveCards + " claimed=" + station.ClaimedDisplayed + " pending=" + RewardAdAccount.HasPendingClaim);
             Note("FINAL role=" + role + " claimed=" + RewardAdAccount.ClaimedToday + "/3 cards=" + ShopAccount.ReviveCards + " nextIndex=" + flow.NextIndex + " completed=" + flow.CompletedCount + " cancelled=" + flow.CancelledCount + " granted=" + flow.GrantedCount);
             Note("RESULT " + (failed ? "FAIL" : "PASS") + " role=" + role);
             yield return WaitReal(.4f); Application.Quit(failed ? 3 : 0);

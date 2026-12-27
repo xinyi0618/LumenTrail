@@ -54,6 +54,9 @@ namespace LumenTrail
 
         void Start()
         {
+            // 从暂停/结算/退出确认返回时不得把旧场景的 timeScale=0 带进主菜单。
+            // 登录页的延时关闭另用不受 timeScale 影响的无缩放时钟，双重保证菜单可点击。
+            Time.timeScale = 1f;
             // Ingame Debug Console：默认完全隐藏，只有主动按 F9 才显示；不占主界面、不抢 EventSystem。
             DiagnosticConsole.Install();
             // 回到主菜单时默认按单人处理；只有联机页的“开始双人游戏”/收到房主开局事件才会切到双人
@@ -181,6 +184,7 @@ namespace LumenTrail
                 selLevel = LevelCatalog.CurrentIndex;
                 ApplyTab(tab);
                 RefreshShopEntry();
+                RefreshRewardAdEntry();
                 ShowToast(AdminAccess.WelcomeText(Account.CurrentUser));
             };
             panel.Build();
@@ -598,6 +602,7 @@ namespace LumenTrail
         }
 
         public RewardAdStation RewardStationForTest { get { return rewardAdStation; } }
+        public string RewardAdEntryLabelForTest { get { return rewardAdEntryLabel != null ? rewardAdEntryLabel.text : ""; } }
 
         void OnShopChanged()
         {
@@ -1712,8 +1717,10 @@ namespace LumenTrail
             var accRt = UiKit.Rect(box, "AccInfo");
             UiKit.Place(accRt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 104f), new Vector2(680f, 26f));
             var accText = Account.IsLoggedIn
-                ? "已登录： " + Account.CurrentUser + "　　（已通关 " + Account.ClearedCount() + " / " + LevelCatalog.LevelCount + " 关）"
-                    + (AdminAccess.IsCurrentUserAdmin ? "　【管理员 · F1 开发者模式】" : "")
+                ? (CloudAccount.NeedsReauthentication
+                    ? "已登录：" + Account.CurrentUser + " · 云同步待重验（本机进度保留）"
+                    : "已登录： " + Account.CurrentUser + "　　（已通关 " + Account.ClearedCount() + " / " + LevelCatalog.LevelCount + " 关）"
+                        + (AdminAccess.IsCurrentUserAdmin ? "　【管理员 · F1 开发者模式】" : ""))
                 : "游客模式（进度不保存）";
             UiKit.Label(accRt, accText, 18, UiKit.TextDim, TextAnchor.MiddleLeft);
 
@@ -1723,6 +1730,8 @@ namespace LumenTrail
             loBtn.onClick.AddListener(() =>
             {
                 Account.Logout();
+                RefreshShopEntry();
+                RefreshRewardAdEntry();
                 ShowToast("已退出登录");
                 Sound.Play("ui");
 
@@ -1734,6 +1743,8 @@ namespace LumenTrail
                 {
                     selLevel = LevelCatalog.CurrentIndex;
                     ApplyTab(Tab.Levels);
+                    RefreshShopEntry();
+                    RefreshRewardAdEntry();
                     ShowToast(AdminAccess.WelcomeText(Account.CurrentUser));
                 };
             });
