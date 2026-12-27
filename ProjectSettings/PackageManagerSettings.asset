@@ -32,6 +32,9 @@ MonoBehaviour:
     m_Scopes:
     - com.cysharp
     - com.code-philosophy
+    - com.kyrylokuzyk
+    - com.coffee
+    - com.yasirkula
     m_IsDefault: 0
     m_Capabilities: 0
     m_ConfigSource: 4

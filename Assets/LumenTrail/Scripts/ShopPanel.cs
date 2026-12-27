@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
+using PrimeTween;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -60,6 +61,11 @@ namespace LumenTrail
         Action onChanged;
         Action onClosed;
         RectTransform root;
+        CanvasGroup rootRevealGroup;
+        RectTransform walletPill;
+        Tween walletPulseTween;
+        readonly List<RectTransform> revealCards = new List<RectTransform>();
+        int lastShownPoints = -1;
         RectTransform content;
         RectTransform pageRoot;
         Text headerPoints;
@@ -100,7 +106,17 @@ namespace LumenTrail
         void RefreshHeader()
         {
             if (wallet == null) wallet = ShopAccount.ReadLocalMirror(Account.CurrentUser);
-            if (headerPoints != null) headerPoints.text = "月相  " + Mathf.Max(0, wallet.points);
+            int shown = Mathf.Max(0, wallet.points);
+            bool gained = lastShownPoints >= 0 && shown > lastShownPoints;
+            if (headerPoints != null) headerPoints.text = "月相  " + shown;
+            if (gained && walletPill != null)
+            {
+                // PrimeTween：钱包到账仅做一次约 +4.5% 的短促呼吸；UIParticle：同时在钱包旁喷出少量金色星屑。
+                walletPulseTween.Stop();
+                walletPulseTween = UiPolish.PulseWallet(walletPill);
+                UiPolish.RewardSparkle(walletPill, new Color(1f, 0.82f, 0.42f, 0.95f));
+            }
+            lastShownPoints = shown;
             if (onChanged != null) onChanged();
         }
 
@@ -199,6 +215,10 @@ namespace LumenTrail
             var canvas = UiKit.CreateCanvas("ShopCanvas", 100);
             canvas.transform.SetParent(transform, false);
             root = (RectTransform)canvas.transform;
+            // PrimeTween：打开商城只做一次很短的整体淡入（约0.16秒，从72%不透明度到100%），
+            // 不从全透明出现，避免 backdrop 一瞬间透出后面的主菜单；不缩放全屏、不改输入/布局。
+            rootRevealGroup = root.gameObject.AddComponent<CanvasGroup>();
+            rootRevealGroup.alpha = 0f;
 
             var backdrop = UiKit.Rect(root, "Backdrop");
             UiKit.Stretch(backdrop);
@@ -228,6 +248,7 @@ namespace LumenTrail
 
             var pil = UiKit.Rect(root, "MoonWallet");
             UiKit.Place(pil, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -26f), new Vector2(330f, 58f));
+            walletPill = pil;
             UiKit.Image(pil, new Color(0.16f, 0.14f, 0.29f, 0.96f), UiSkins.RoundedPanel).raycastTarget = false;
             Border(pil, new Color(1f, 0.81f, 0.51f, 0.65f));
             MoonIcon(pil, "WalletMoonIcon", 18f, 11f, 38f);
@@ -276,6 +297,7 @@ namespace LumenTrail
             tab = 0;
             UpdateTabColors();
             BuildTab();
+            UiPolish.RevealPage(rootRevealGroup, 0.16f, 0.72f);
         }
 
         void UpdateTabColors()
@@ -298,10 +320,12 @@ namespace LumenTrail
 
         void BuildTab()
         {
+            revealCards.Clear();
             ClearPage();
             if (tab == 0) BuildRechargeTab();
             else if (tab == 1) BuildCharactersTab();
             else BuildGoodsTab();
+            UiPolish.RevealCards(revealCards, 0.055f, 0.04f);
         }
 
         // ---------------------------------------------------------- 月相充值
@@ -321,6 +345,7 @@ namespace LumenTrail
                 var p = Recharges[i];
                 var x = i * (cw + gap);
                 var card = Box(pageRoot, "Recharge" + i, x, top, cw, ch);
+                revealCards.Add(card);
                 var accent = p.featured ? new Color(1f, 0.80f, 0.57f) : new Color(0.62f, 0.75f, 1f);
                 PanelBg(card, p.featured ? new Color(0.19f, 0.13f, 0.26f, 0.97f) : new Color(0.075f, 0.085f, 0.17f, 0.97f));
                 Border(card, new Color(accent.r, accent.g, accent.b, p.featured ? 0.82f : 0.38f));
@@ -352,9 +377,11 @@ namespace LumenTrail
                 else
                     Label(card, "Bonus", "1 元 = 10 月相 · 足额到账", 15, new Color(0.67f, 0.76f, 0.90f), 22f, 334f, cw - 44f, 25f);
                 var pid = p.id;
-                MakeButton(card, "Buy", "立即充值", 22, p.featured ? new Color(1f, 0.73f, 0.40f) : new Color(0.37f, 0.47f, 0.82f),
+                var buyBtn = MakeButton(card, "Buy", "立即充值", 22, p.featured ? new Color(1f, 0.73f, 0.40f) : new Color(0.37f, 0.47f, 0.82f),
                     p.featured ? new Color(0.18f, 0.09f, 0.08f) : new Color(0.97f, 0.97f, 1f), 22f, 382f, cw - 44f, 58f,
                     () => BeginTopUp(pid).Forget());
+                // UIEffect：只给首充主按钮一次0.62秒、低宽度柔光扫过；其它三个按钮与其他页签不加闪光，避免花哨。
+                if (p.featured) UiPolish.AddGentleShineOnce(buyBtn.targetGraphic as Graphic, 0.55f, 0.72f);
             }
 
             var info = Box(pageRoot, "FirstGiftInfo", 0f, 630f, 1572f, 142f);
@@ -381,6 +408,7 @@ namespace LumenTrail
                 var selected = owned && CharacterCatalog.CurrentIndex == idx;
                 var accent = i == 0 ? new Color(0.95f, 0.72f, 1f) : (i == 1 ? new Color(0.50f, 0.90f, 0.92f) : new Color(1f, 0.48f, 0.62f));
                 var card = Box(pageRoot, "HeroCard" + i, i * (cw + gap), 0f, cw, ch);
+                revealCards.Add(card);
                 PanelBg(card, i == 0 ? new Color(0.13f, 0.095f, 0.21f, 0.98f) : (i == 1 ? new Color(0.055f, 0.13f, 0.17f, 0.98f) : new Color(0.16f, 0.07f, 0.12f, 0.98f)));
                 Border(card, new Color(accent.r, accent.g, accent.b, selected ? 0.95f : 0.42f));
 
@@ -470,6 +498,7 @@ namespace LumenTrail
                 var col = i % 2;
                 var row = i / 2;
                 var card = Box(pageRoot, "GoodsCard" + i, col * 798f, row * 382f, 774f, 360f);
+                revealCards.Add(card);
                 PanelBg(card, new Color(0.07f, 0.075f, 0.15f, 0.97f));
                 Border(card, new Color(it.tint.r, it.tint.g, it.tint.b, 0.48f));
                 var iconHalo = UiKit.Rect(card, "Halo");

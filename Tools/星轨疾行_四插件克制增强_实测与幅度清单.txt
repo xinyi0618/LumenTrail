@@ -1,0 +1,81 @@
+《跃光小径》四插件克制增强 · 实测与幅度清单（回合267）
+================================================================
+一、结论
+按用户“1234都加、但绝不能太花里胡哨”的要求，已实际安装四个固定版本并从真实 PlayMode（MainMenu真实入口、热更1.0.7 palette overrides=24）验证。最终只把动效用于“切页/进商城/到账”的短暂时刻，常态画面仍是原来的布局、字体、颜色、背景与可读性。没有改关卡玩法、移动/跳跃/物理、联机协议、存档结构、支付宝/PayServer协议、热更协议，也没有增加常驻特效、全屏滤镜或鼠标跟随。
+
+二、固定依赖（OpenUPM；manifest及packages-lock已写入）
+· com.kyrylokuzyk.primetween 1.3.3
+· com.coffee.ui-effect 5.15.2（OpenUPM 正确包名 com.coffee.ui-effect，非旧 com.coffee.uieffect）
+· com.coffee.ui-particle 4.15.1（采用稳定版本，不选5.0 preview）
+· com.yasirkula.ingamedebugconsole 1.9.1
+安装后 Unity batchmode解析/编译退出码0。旧功能均仍由各自原代码处理，插件只是旁路展示层。
+
+三、每个插件实际加在哪、做什么、克制在哪里
+【1 PrimeTween 1.3.3】实现文件 UiPolish.cs；调用点 MainMenu.cs、ShopPanel.cs
+ · 主菜单切换页签：内容区 CanvasGroup alpha 0→1，仅0.16秒；不改坐标/不动背景/不做横飞弹跳。收起时 PrimeTween handle.Stop()，快速连点不叠层。
+ · 打开月相商城：整体CanvasGroup从0.72→1.0仅0.16秒（故意不从0透明，避免深色遮罩瞬间透出主菜单），三页卡片依次淡入0.18秒+0.975→1回正0.24秒；卡片间距0.04秒，共4张，全部用Index与unscaled delta，不拖慢/阻塞支付按钮。它替代了原来瞬间硬切，幅度仅≤2.5%缩放，无飞入/旋转/抖动。
+ · 图鉴成就页：7条成就先以0.022秒间隔淡入、21张图鉴卡以0.018秒间隔淡入（scale .975→1），总共28个CanvasGroup。实测全部落定alpha=28/28=1.000、maxScaleError=0.0000；该页纵向滑轨/ScrollRect/RectMask2D/grayscale/底部Hint关系全部保持上轮正确状态，底部normalized滚到0、scrollbar0。
+ · 月相到账：仅当钱包显示的 points 实际增加时（RefreshHeader: shown>lastShownPoints且旧值>=0），做一次最大+4.5%的短促Yoyo呼吸（0.13s单程×2返回原点），实测+2帧时scale≈1.014，约0.3秒回1.000。充值/模拟付款/支付宝回查入账共用RefreshHeader，所以都能触发；首次打开商城同步旧余额 lastShownPoints=-1不会乱放。
+ · 不碰：UiHoverFx原有悬停缩放（不重复动画同一按钮）；关卡Time.timeScale/角色运动/相机/物理；无Update轮询。
+
+【2 UIEffect 5.15.2】实现文件 UiPolish.cs；调用点 MainMenu.cs（图鉴卡）、ShopPanel.cs（首充按钮）
+ · 未解锁图鉴条目：只给卡片的背景Image挂UIEffect：toneFilter=Grayscale、toneIntensity=1、colorFilter=None、samplingFilter=None、transitionFilter=None；实测4张未解锁卡全部有UIEffect灰度，已解锁卡/图标/文字无此组件，不整体降饱和整个页面。
+ · 首充主按钮（仅第一个6元档的“立即充值”金色按钮，不是所有按钮）：对金色圆角底图挂 UIEffect 的 Edge Shiny，edgeShinyWidth=1使整圈为连续柔光，不做跑马灯旋转；只播放一次约0.72秒的“呼吸”：edgeWidth 0.03→0.095→0.03，暖金 edgeColor=RGBA(1.00,0.86,0.58,0.55)，Additive且不发光溢出。到点 OnComplete 把 edgeMode=None，恢复普通材质。实测截到edgeWidth≈0.093、无循环；稍后edgeMode=None回到原始按钮；其它3个档位/角色/杂物按钮均未加组件。选择的是浅金细边一次淡亮，不是整块高亮、不是全屏滤镜、不闪屏。
+ · 调参记录：最初Transition.Shiny在整色按钮上几乎不可见，改为小角度Edge.Shiny时出现上下两段白块的怪效果，已被否决；最终采用整圈低透明暖金呼吸。以上仅保留最终版。
+
+【3 UI Particle 4.15.1（Coffee.UIParticle）】实现文件 UiPolish.cs.RewardSparkle；调用点 ShopPanel.RefreshHeader
+ · 仅月相到账时（points实际上升）在右上月相胶囊处喷出14颗小型4角暖金星屑；生命周期0.42–0.72秒，尺度从0.35→1→0.08，透明度先在0.035内快速显形、中段保持、末段淡出；范围约36设计单位（不是爆炸铺屏），不循环，1.1秒后对象自动Destroy，不拦截点击。金子/暖白两色随机，轻微重力/旋转，作为到账反馈不做常驻背景。
+ · 技术保证：UIParticle运行时创建子ParticleSystem后调用RefreshParticles生成UI网格（只加入列表不会显示）；Resources/UiSparkAdditive.mat使用插件UI/Additive，Resources生成4角星形小纹理。  
+ · 实测：通过真实ShopPanel.RefreshHeader（仅在内存把镜像1392→1402，不写账本/服务器/存档）触发：headerPoints显示“月相 1402”；2帧后14颗粒存活、UIParticle已注册、headerScale≈1.014；约0.19秒时有存活颗粒（截图取景落在星屑可见时刻），1.6秒后子对象burstExists=False、headerScale=1.000。没有修改任何真实余额。星屑在1080p近看是环绕余额的小金粉，不遮挡数字；用户觉得仍太静时只能轻微调大，不会改成礼花。
+ · 无该trigger时不存在UIParticle对象、不持续占用；不参与物理/碰撞/Network。
+
+【4 Ingame Debug Console 1.9.1】实现文件 DiagnosticConsole.cs；调用点 MainMenu.Start开头 DiagnosticConsole.Install()
+ · 仅开发诊断：默认完全隐藏，不显示插件的圆形日志悬浮球/未读徽标/日志窗口；只有主动按 F9 才展开或收起。它只监听Unity日志并提供现有控制台命令，无玩法作用。
+ · 运行时加载Assets/Resources/IngameDebugConsole.prefab；禁用并销毁预制体自带的调试EventSystem，保留主游戏唯一EventSystem（实测activeEventSystems=1）。设置startMinimized=true、popupVisibility=Never、toggleWithKey=true、toggleKey=F9、PopupEnabled=false。实测安装后installed=True/open=False/popupEnabled=False；执行显示后open=True且popupEnabled=False，隐藏后open=False。
+ · 日志显示中文：TMP原版LiberationSans缺中文，首次实测F9里满屏缺字方块并产生72条缺字警告，因此只为诊断控制台加了随包Noto Sans SC静态子集 Resources/DiagnosticCjk.ttf（594KB，SIL OFL1.1，含本项目源码所用中文字符/ASCII/标点），运行时生成TMP动态fallback；现F9截图5条真实日志完整中文可读、0条warning、0条error。未改任何游戏现有UGUI Text的字体，旧UI完全仍用原字体。
+ · Assets/TextMesh Pro为TMP essentials（仅供调试控制台TMP）；正常画面没有TMP新增占位。F9是原项目预留未用的安全键（现有A/D/Tab/Enter/Esc/F11等均不冲突）。最终包不依赖MCP/Editor；MCP日志仅编辑器探针期出现，发行版不会连接。
+
+四、最终PlayMode探针证据（已删除探针源码/启动器，不入库不入包）
+最终探针PluginPolishProbe真实加载MainMenu→仅隐藏登录遮罩（保留1.0.7主题画面）→切图鉴→滚底→ShopPanel.Open→真实RefreshHeader→显式打开Debug Console；每次都yield到帧结束再截图。最终结果：
+theme=1.0.7 overrides=24
+DEBUG installed=True open=False popupEnabled=False activeEventSystems=1
+CODEX revealGroups=28 settledAlpha=28 minAlpha=1.000 maxScaleErr=0.0000 grayscaleLockedCards=4
+CODEX scrollRect=True vertical=True bar=True handle=True mask=True；bottomNormalized=0.000 scrollbar=0.000
+SHOP rootAlpha=1.000 cardGroups=4 cardAlphas=1.00,1.00,1.00,1.00
+UIEFFECT count=1 edgeMode=Shiny edgeWidth≈0.093 edgeShinyWidth=1.000 color=RGBA(1,0.86,0.58,0.55)；稍后edgeMode=None
+PARTICLE header=月相 1402；2帧后alive=14/playing registered；约0.19秒有存活；1.6s后burstExists=False headerScale=1.000
+DEBUG afterShow open=True popupEnabled=False；afterHide open=False
+TMP missing glyph warnings=0；Particle duration errors=0
+截图证据（111/，同时进最终包和总源包证据目录）：
+· 星轨疾行_插件增强_1.0.7_主界面_默认无调试UI.png（确认主菜单无调试球/无遮挡）
+· 星轨疾行_插件增强_1.0.7_图鉴渐入过程.png（约0.11s，首行开始亮起，随后全部出现）
+· 星轨疾行_插件增强_1.0.7_图鉴完成.png（全部28项alpha1/scale1，滑轨仍在）
+· 星轨疾行_插件增强_1.0.7_商城打开过程.png（0.16s淡入中的一帧，可见轻量卡片渐显）
+· 星轨疾行_插件增强_1.0.7_首充柔光边.png 与 星轨疾行_插件增强_首充按钮柔光_局部放大.png
+· 星轨疾行_插件增强_1.0.7_商城完成.png（常态恢复，只首充按钮曾有轻亮边）
+· 星轨疾行_插件增强_1.0.7_到账金色星屑.png 与 星轨疾行_插件增强_月相到账星屑_局部放大.png
+· 星轨疾行_插件增强_1.0.7_F9诊断控制台.png（中文可读、0 warn/0 err；仅按F9才出现）
+本报告：Tools与111同名，最后打包进总包。探针的临时截图目录D:\UnityProjects\plugin_polish_probe不进入任何交付包（只把选定证据图复制到111）。
+
+五、范围与回退
+· 改动展示层文件仅 Assets/LumenTrail/Scripts/UiPolish.cs、DiagnosticConsole.cs，外加MainMenu.cs/ShopPanel.cs少量调用；业务函数（支付、钱包账本、成就数据、滚动位置、关卡启动、联机）未改逻辑。
+· 若不喜欢单项：PrimeTween只影响视觉节奏，可去调用恢复硬切；UIEffect仅附加于未解锁卡背景/首充按钮，可移除组件；UIParticle只在到账瞬时创建，可删RewardSparkle调用；Debug Console可移除Install一行即不再加载，四者互不依赖、不影响此前PayServer/支付宝浏览器/月相滚动/热更等修复。
+
+六、最终 IL2CPP 发行构建验证（不是只跑编辑器）
+· final Player 使用 D:\UnityLocalEditor\2022.3.62f3c1 IL2CPP 后端重新构建成功（[Build] 结果: Succeeded，0 error）。GameAssembly.dll SHA-256=fa303c291682e3bd36a291a0b06a363aaf84fd40e92cdcb02d609f5b68cdf003；LumenTrail.exe stub仍为5b7d85f7…0d7a。
+· 直接启动最终 LumenTrail.exe，挂真实已安装1.0.7热更缓存并确认 Player.log 输出：`[Diagnostics] Ingame Debug Console ready: hidden by default, F9 toggles, popup=off, cjkFallback=True`。此行来自IL2CPP发行版中实际运行的 DiagnosticConsole.Install，证明插件预制体/中文后备字体/隐藏与F9策略已进入成品并初始化成功。
+· Player.log无 NullReference、无插件异常、无TMP缺字警告、无ParticleSystem duration警告；仅保留我们主动设无效测试端点产生的两条网络连接Curl提示（测试环境未启动HotUpdate服务，非插件错误；正常游戏由HotUpdateServer/PayServer原流程处理）。
+· 四插件均已打入成品：构建输出出现其运行库/着色器/资源。Unity Build结果含自动备份显示704.7MB、456项，其中自动生成的 LumenTrail_BackUpThisFolder_ButDontShipItWithYourGame 已按惯例删除；最终完整净发布133文件/175.4MB（回合266为112文件/156.2MB；回合267新增21项主要包含四个插件的运行库/着色器/诊断字体及10张插件证据图与报告），完整发布比上轮约增19.2MB，主要来自插件程序集/着色器、TMP essentials用于F9诊断的字体、中文子集0.6MB及新增证据截图。四个插件没有额外的常驻粒子/摄像头/全屏后处理，运行时只在小交互瞬间工作。
+· 最终快照在111/最终包哈希.txt；Git HEAD/origin main=本轮最终提交（见哈希清单）；交付ZIP/RAR/总包重建并逐文件一致。临时插件探针及其meta已删除，源码/成品/总包均不含探针。
+
+七、最终 Windows IL2CPP exe 内部四插件运行时自检（LT_POLISH_SELFTEST=1，仅环境变量开启；普通启动不创建该自检对象）
+使用已安装1.0.7缓存直接运行打包目录的 LumenTrail.exe（2560×1440离线，无PayServer/热更测试端口），成品自己输出 built_plugin_selftest.txt/Player.log：
+· 环境行：BUILT_EXE_PLUGIN_SELFTEST 0.1 unity=2022.3.62f3c1 platform=WindowsPlayer dataPath=…/LumenTrail_Data。
+· MAIN theme=1.0.7 overrides=24 menu=True diagnosticsInstalled=True consoleOpen=False popupEnabled=False activeEventSystems=1。
+· PrimeTween+滚动：切图鉴220ms截到中间态，随后CODEX_SETTLED groups=28 minAlpha=1.000 maxScaleErr=0.0000；scrollVertical=True rail=True。到账时 built exe pulseScale=1.008（呼吸中），1.65秒后=1.000。成品运行了PrimeTween，不是只编译。
+· UIEffect：灰度锁定卡grayscaleLocked=4；商城 UI uiEffectCount=1（仅首充按钮）。成品截图商城常态=原金色按钮，无残留描边。
+· UIParticle：成品内置触发后REWARD header=月相1402 pulseScale=1.008 burst=True ui=True psAlive=14 burstChildren=3；1.65s后burstExists=False、scale1.000。成品截图星屑可见于钱包附近。
+· IngameDebugConsole：DEBUG_SHOWN open=True popupEnabled=False；DEBUG_HIDDEN open=False；成品Player.log [Diagnostics] … cjkFallback=True。成品F9控制台截图中文正常、6条真实日志、warning=0、error=0（含我们自检有效但非报错的日志）。
+· 成品Player.log无NullReference/MissingReference/ArgumentException/缺字警告/Particle duration警告（badCount=0）。  
+成品截图证据（111/、包内）：星轨疾行_插件增强_成品exe_01主界面.png、…_02图鉴.png、…_03商城常态.png、…_04到账星屑.png、…_05F9控制台.png；原始结果星轨疾行_插件增强_成品exe实测.txt与…_Player.log；Tools同名对应PluginPolish_BuiltExe_selftest.txt / PluginPolish_BuiltExe_Player.log。
+

@@ -1,0 +1,3 @@
+Noto Sans SC (subset for diagnostic console text only)
+Source: installed Noto Sans SC, SIL Open Font License 1.1.
+This is a small subset generated for the project's own log strings and ASCII/punctuation; it is used only as TMP fallback for the F9 Ingame Debug Console.

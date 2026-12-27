@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using PrimeTween;
 
 namespace LumenTrail
 {
@@ -21,6 +22,8 @@ namespace LumenTrail
         int selLevel;
 
         RectTransform contentRoot;
+        CanvasGroup menuRevealGroup;
+        Tween menuRevealTween;
         readonly List<GameObject> spawned = new List<GameObject>();
 
         Button tabLevels, tabChars, tabLan, tabSettings, tabCodex, tabCredits;
@@ -47,6 +50,8 @@ namespace LumenTrail
 
         void Start()
         {
+            // Ingame Debug Console：默认完全隐藏，只有主动按 F9 才显示；不占主界面、不抢 EventSystem。
+            DiagnosticConsole.Install();
             // 回到主菜单时默认按单人处理；只有联机页的“开始双人游戏”/收到房主开局事件才会切到双人
             GameManager.TwoPlayerMode = false;
             // 热更新只在此处读本地已校验缓存（不联网阻塞）；Art.Get 命中热更精灵时覆盖同 key 素材。
@@ -612,8 +617,16 @@ namespace LumenTrail
                 case Tab.Settings: BuildSettingsPage(); break;
             case Tab.Codex: BuildCodexPage(); break;
             case Tab.Credits: BuildCreditsPage(); break;
-        }
+            }
             RefreshShopEntry();
+            // PrimeTween：仅切页时对内容层做 0.16 秒快速淡入，不改布局坐标，不使用夸张位移/回弹。
+            if (contentRoot != null)
+            {
+                if (menuRevealGroup == null) menuRevealGroup = contentRoot.GetComponent<CanvasGroup>();
+                if (menuRevealGroup == null) menuRevealGroup = contentRoot.gameObject.AddComponent<CanvasGroup>();
+                menuRevealTween.Stop();
+                menuRevealTween = UiPolish.RevealPage(menuRevealGroup, 0.16f);
+            }
         }
 
         /// <summary>自动化测试用：按页签切换。</summary>
@@ -2114,11 +2127,14 @@ namespace LumenTrail
             UiKit.Place(achHead, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(34f, -66f), new Vector2(430f, 28f));
             UiKit.Label(achHead, "成 就　" + foundAch + " / " + totalAch, 23, UiKit.GoldSoft, TextAnchor.MiddleLeft, FontStyle.Bold);
 
+            var codexRevealRows = new List<RectTransform>();
+            var codexRevealCards = new List<RectTransform>();
             for (var i = 0; i < achs.Count; i++)
             {
                 var a = achs[i];
                 var row = UiKit.Rect(contentRt, "Ach_" + a.id);
                 UiKit.Place(row, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -i * 64f), new Vector2(430f, 58f));
+                codexRevealRows.Add(row);
                 UiKit.Image(row, a.unlocked ? new Color(0.15f, 0.23f, 0.35f, 0.94f) : new Color(0.08f, 0.10f, 0.17f, 0.9f)).raycastTarget = false;
 
                 var stripe = UiKit.Rect(row, "Stripe");
@@ -2162,7 +2178,11 @@ namespace LumenTrail
                 var card = UiKit.Rect(contentRt, "Codex_" + e.id);
                 UiKit.Place(card, new Vector2(0f, 1f), new Vector2(0f, 1f),
                     new Vector2(458f + col * (cardW + gapX), -row * (cardH + gapY)), new Vector2(cardW, cardH));
-                UiKit.Image(card, e.unlocked ? new Color(0.11f, 0.15f, 0.27f, 0.95f) : new Color(0.065f, 0.08f, 0.14f, 0.9f)).raycastTarget = false;
+                codexRevealCards.Add(card);
+                var cardBg = UiKit.Image(card, e.unlocked ? new Color(0.11f, 0.15f, 0.27f, 0.95f) : new Color(0.065f, 0.08f, 0.14f, 0.9f));
+                cardBg.raycastTarget = false;
+                // UIEffect：只对未解锁条目的底图去饱和；不影响已解锁条目/图标/文字，不改变可读性。
+                if (!e.unlocked) UiPolish.MuteLocked(cardBg, 1f);
 
                 // 左侧强调色条：已解锁金色，未解锁灰蓝
                 var stripe = UiKit.Rect(card, "Stripe");
@@ -2191,6 +2211,9 @@ namespace LumenTrail
                 UiKit.Place(descRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(86f, -36f), new Vector2(206f, 44f));
                 UiKit.Label(descRt, e.desc, 13, e.unlocked ? new Color(0.68f, 0.76f, 0.88f) : new Color(0.44f, 0.51f, 0.64f), TextAnchor.UpperLeft);
             }
+            // PrimeTween：进入图鉴成就页时，先成就行后图鉴卡，极短交错淡入并回到100%尺寸；滑轨/滚动逻辑不变。
+            UiPolish.RevealCards(codexRevealRows, 0.035f, 0.022f);
+            UiPolish.RevealCards(codexRevealCards, 0.08f, 0.018f);
         }
 
         void BuildCreditsPage()
