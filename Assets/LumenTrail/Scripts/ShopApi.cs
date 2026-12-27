@@ -58,6 +58,22 @@ namespace LumenTrail
         public string error = "";
     }
 
+    [Serializable]
+    public class ShopAdRewardReply
+    {
+        public bool ok;
+        public string error = "";
+        public string code = "";
+        public string status = "";
+        public bool rewarded;
+        public int rewardCards;
+        public bool repeated;
+        public int claimedToday;
+        public int dailyLimit;
+        public int remainingToday;
+        public ShopWallet wallet;
+    }
+
     /// <summary>
     /// 商城客户端：只和伴随的 LumenTrailPayServer 通信，不直接持任何支付宝商户私钥。
     /// 默认 http://127.0.0.1:47810；可用存档全局键 LumenTrail.ShopEndpoint 或环境变量 LUMEN_PAY_URL 覆盖。
@@ -202,5 +218,26 @@ namespace LumenTrail
             if (!r.ok && string.IsNullOrEmpty(r.error)) r.error = "模拟付款失败";
             return r;
         }
+
+        /// <summary>只读获取账号当天的广告奖励领取进度；日界线由服务端本地自然日决定。</summary>
+        public static async UniTask<ShopAdRewardReply> GetAdRewardStatusAsync(string user)
+        {
+            if (string.IsNullOrEmpty(user)) return new ShopAdRewardReply { ok = false, error = "请先登录账号", code = "not_logged_in" };
+            var r = await PostJson<ShopAdRewardReply>("/api/ads/status", JsonUtility.ToJson(new AdUserReq { user = user }), 4);
+            if (!r.ok && string.IsNullOrEmpty(r.error)) r.error = "读取今日广告奖励进度失败";
+            return r;
+        }
+
+        /// <summary>视频真实播到末尾后才调用；同一requestId重试幂等，服务端原子加1张并执行每日3张上限。</summary>
+        public static async UniTask<ShopAdRewardReply> ClaimRewardedAdAsync(string user, string requestId)
+        {
+            var r = await PostJson<ShopAdRewardReply>("/api/ads/revive-reward",
+                JsonUtility.ToJson(new AdClaimReq { user = user, requestId = requestId }), 6);
+            if (!r.ok && string.IsNullOrEmpty(r.error)) r.error = "广告奖励发放失败";
+            return r;
+        }
+
+        [Serializable] class AdUserReq { public string user = ""; }
+        [Serializable] class AdClaimReq { public string user = ""; public string requestId = ""; }
     }
 }

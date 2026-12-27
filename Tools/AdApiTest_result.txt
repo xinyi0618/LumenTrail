@@ -1,0 +1,10 @@
+health 200 version=1.2.0 api=3 capabilities=['wallet', 'shop', 'orders', 'revive', 'leaderboard_v1', 'ad_reward_v1']
+status initial 200 ok=True claimed=0 limit=3 remaining=3 cards=5
+first 200 ok=True rewarded=True repeated=False claimed=1 cards=6
+duplicate-same-id 200 ok=True repeated=True claimed=1 cards=6
+new claim 2 200 ok=True rewarded=True claimed=2 cards=7 remaining=1
+new claim 3 200 ok=True rewarded=True claimed=3 cards=8 remaining=0
+4th unique 200 ok=False code=daily_limit rewarded=False claimed=3 cards=8
+old winning id replay after cap 200 ok=True repeated=True claimed=3 cards=8
+cross-user same id 409 code=idempotency_conflict msg=requestId 已用于其它用户
+other account independent claimed=0 remaining=3

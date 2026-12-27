@@ -15,7 +15,7 @@ namespace LumenTrail
     /// </summary>
     public static class LocalPayServerHost
     {
-        const int RequiredApi = 2; // api 2 = 带 leaderboard_v1 路由与能力广告的 v1.1.0+
+        const int RequiredApi = 3; // api 3 = v1.2.0：全服榜 + 原子每日限次的看广告领复活卡
         enum ProbeState { Unavailable, Incompatible, Compatible }
 
         [Serializable]
@@ -191,7 +191,7 @@ namespace LumenTrail
                 : "started but new bundled service not ready: port=" + port;
         }
 
-        // 真正的兼容性探测：200 不够，必须是 LumenTrailPayServer 且 health.api >= 2（旧版只报 version=1.0.0）。
+        // 真正的兼容性探测：200 不够，必须是 LumenTrailPayServer 且 health.api >= RequiredApi（旧版只报 version=1.0.0/api=0）。
         static IEnumerator Probe(Uri uri, Action<ProbeState> done)
         {
             ProbeState state = ProbeState.Unavailable;

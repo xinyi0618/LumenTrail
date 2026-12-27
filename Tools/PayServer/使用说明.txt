@@ -1,6 +1,6 @@
 提示：由游戏自动拉起的服务会附带 --exit-with-pid <游戏进程号>，游戏关闭后自动退出；手动双击或 bat 启动则保持常驻。
 
-LumenTrailPayServer · 月相充值 / 商店 / 全服榜后端 v1.1.0（health.api=2）
+LumenTrailPayServer · 月相充值 / 商店 / 全服榜 / 激励广告后端 v1.2.0（health.api=3）
 ============================================================
 
 一、启动
@@ -37,7 +37,7 @@ LumenTrailPayServer · 月相充值 / 商店 / 全服榜后端 v1.1.0（health.a
 
 三、接口（本机 HTTP JSON；正式使用请加 HTTPS/鉴权反代）
 ------------------------------------------------------------
-GET  /health                      返回 service/version/api/capabilities；api>=2 才表示带全服榜接口
+GET  /health                      返回 service/version/api/capabilities；api>=3 才表示带全服榜与广告奖励接口
 POST /api/wallet                 {"user":"..."}
 POST /api/orders/create          {"user":"...","productId":"recharge_6","requestId":"..."}
 POST /api/orders/query           {"user":"...","orderId":"..."}
@@ -48,11 +48,20 @@ GET  /mock/pay?order=...         模拟沙箱收银台页面
 POST /mock/pay/confirm           form order=...（模拟确认）
 GET  /pay/return?out_trade_no=... 支付宝回跳说明页
 POST /api/alipay/notify          支付宝异步通知（form-urlencoded，需配置公钥）
+POST /api/ads/status               {"user":"..."} 只读：claimedToday/dailyLimit/remainingToday（服务端本地自然日）
+POST /api/ads/revive-reward        {"user":"...","requestId":"..."} 原子发1张复活卡；每账号每天最多3张、按requestId幂等
 
 【回合271 兼容性修复】旧版 v1.0.0 的 /health 也返回 200，但没有 api 字段和 /api/endless/* 路由，
   因此会被游戏误认为可用，排行榜请求就得到 HTTP 404。新版游戏先要求 service=LumenTrailPayServer 且 api>=2；
   默认端口被旧版占用时不再当作就绪，也不结束旧进程，而是在 47811..47829 自动找/拉起随包新版并临时切换端点。
-  新服务仍与旧版共享同一套商城、订单、钱包和全服榜路由；只增加健康握手版本，不改变账本格式或既有接口。
+ 新服务仍与旧版共享同一套商城、订单、钱包和全服榜路由；只增加健康握手版本，不改变账本格式或既有接口。
+
+【回合272 激励广告奖励账本】v1.2.0/ApiLevel=3，健康能力增加 ad_reward_v1。
+  · 先播放广告，客户端只有在原生 VideoPlayer 真正到最后一帧/15秒末尾后才生成requestId并调用领奖接口。
+    中途退出、窗口关闭或播放失败不调用领奖接口，因此不入账；接口不接受“开始观看”或客户端自报时长作为奖励依据。
+  · 服务端在锁内检查 requestId：同账号重试返回同一成功结果且绝不重复加卡；不同账号复用返回409。
+    按服务器本地日期统计该用户 adRewards 回执，达到3条后返回 code=daily_limit、ok=false、rewarded=false，不发卡。
+    新增回执只有 requestId/user/day/createdAt，不改旧钱包字段含义；v1.1及更早账本可平滑加载。
 
 幂等：订单 requestId / 购买 requestId 重复提交不会重复扣月相或重复发货。
 账本按用户名存 pay_data.json（另有 .bak、写入用 .tmp 原子替换）。

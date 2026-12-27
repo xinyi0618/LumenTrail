@@ -47,7 +47,14 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 >   详见 `Tools/复活卡扣减同步说明.txt` 与 `复活卡扣减同步_用过不回涨_最终实测报告.txt`。
 > * 下文部分早期段落仍写 4 角色/32 clips，属于历史说明；以本节与上述两份月相文档为准。
 
-> **2026-12-27 回合271·全服排行榜 HTTP 404：旧版 PayServer 占端口导致误判已就绪 → 协议级兼容检测 + 自动启用相邻端口新版（真正最新）**
+> **2026-12-27 回合272·星轨补给站：三条原创15秒广告轮播 + 看完赠1张复活卡 + 每日上限3 + 中途退出警示/不发奖 ＋ 框架模块落地（真正最新）**
+> * 新增 `RewardAdStation`+`RewardAdFlow`+`RewardAdModels`+`RewardAdAccount`：主菜单左上“▶ 星轨补给站 0/3”入口；补给站三张缩略卡、当前下一条金框；观看前确认页/播放底栏/退出确认/取消结果/到账结果/超限提示全链路。真实VideoPlayer原生播本地H.264+AAC，15.000s、450帧；只有真实到末帧才调用领奖，显示倒计时/进度条和剩余秒数。
+> * 三条原创影片在 `Assets/StreamingAssets/Ads`：①《霜境来信》冰青国风像素霜绯·雪巫剑姬，idle→招牌四帧连动+霜枝/雪/风声/钟琴合成配乐；②《破晓星轨》复古未来霓虹网格落日+实机无尽截图屏幕+三项玩法信息+合成synthwave鼓/低音/琶音；③《三幕灯火》漆红金线三折屏风，三套真实主题主菜单做柔焦底，圣诞雪光/跨年烟花/新春梅瓣三幕，配钟琴/烟花/五声拨弦。全部自产素材/字体成片/合成音乐，无外部广告片或品牌。
+> * 奖励闭环：PayServer升v1.2.0/api3，新增回执账本`adRewards`与 `/api/ads/status`、`/api/ads/revive-reward`；完成视频→每账号每天最多3次各原子+1复活卡；同requestId幂等不双加；不同账号冲突409；第4次daily_limit不发卡；跨登录/本地缓存清零仍受服务器3张上限。最终server SHA-256=`7391a5f2…541a866`。
+> * 真实最终exe测试：初始卡5/claimed0；中途看3.13s→退出确认暂停→继续恢复→确认退出仍5/0/0且无pending，并弹无奖励说明；三条依次真实播到15.00s后卡5→6→7→8、claimed0→1→2→3、next0→1→2→0，每条reply rewarded=true/repeated=false；第4次只弹上限、不开视频、不加卡。第二次独立进程换新本地存档：服务器status把0缓存刷新为3/3、卡8，点观看即上限拦截无播放，RESULT PASS。UI/四插件综合回归exit0、实际异常头0。
+> * 框架模块：真实接口策略 `IRewardAdProvider`→`BundledRewardAdProvider`，纯状态机RewardAdFlow，适配网关RewardAdAccount/ShopApi，事务仓库PayServer，UI RewardAdStation；文档《星轨疾行_框架模块_架构设计与验收.md》列分层图、类职责、状态图、模式对应与扩展指南。详细验收《星轨疾行_广告与框架模块验收报告.txt》。
+> * 最终GameAssembly.dll=`1c40c6da16c3404b103a661f43125949cc507c49bea5c606e520292ffe0dd013`。生成器 `Tools/AdVideoGenerator/generate_ads.py`+原始素材可复现；成品MP4在数据目录与外置证据，Hash见111/最终包哈希.txt。边界：本地演示广告不是真实外部广告平台投放/无广告收入；合成配乐经波形/编码/时长检验，自动测试不代替人耳听感评审。
+> **2026-12-27 回合271·全服排行榜 HTTP 404：旧版 PayServer 占端口导致误判已就绪 → 协议级兼容检测 + 自动启用相邻端口新版（历史；修复与测试仍保留）**
 > * 截图根因不是榜空/没提交/服务器路由没实现：本机有旧版 `D:\UnityProjects\PayServer_SandboxLive\LumenTrailPayServer.exe` 占着47810；它的 /health 返回200 version1.0.0无api，但没有 /api/endless/*，实际POST /api/endless/top=404。旧客户端仅凭health 200以为已就绪，跳过随包新版。单独运行随包新版在同一数据上返回top 200/total2，故是陈旧进程版本错配。
 > * 修复：PayServer升v1.1.0 /health api=2 + capabilities leaderboard_v1（现有账本/商城/订单/全服榜路由兼容不变），重编译随包服务hash `2fcb52bf…a8a442`。LocalPayServerHost只把service正确且api>=2当就绪；默认47810被不兼容旧版占时不杀用户进程，自动探测/拉起47811..47829的随包新版，ShopApi.RuntimeEndpoint仅本进程临时切换，不写存档不劫持远端；干净环境仍默认47810；404错误回退也有明确中文诊断；并发预热有保护。
 > * 最终exe实测：旧版占47810时自动选 `http://127.0.0.1:47811`，api2 ready，真实调用EndlessLeaderboard.FetchTop返回ok=True,total=2,entries=2；旧进程保持原PID/原端口未被误杀，新服务随游戏退出不残留。关闭旧进程后干净启动回到47810、fetch同样ok、自动退出。该机器已停止确认的旧测试服务；最终GameAssembly=`4eaa636d71673f75685986d3438464a14ecccbad33c9b67b1807fef4474a523d`，工具/UI回归pass、异常头0。

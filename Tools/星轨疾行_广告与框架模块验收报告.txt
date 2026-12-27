@@ -1,0 +1,59 @@
+《跃光小径》广告功能＋框架模块验收报告（回合272）
+============================================================
+一、用户要求逐项完成情况
+1) 制作三条原创15秒广告视频，轮流播放：已完成并在最终Windows IL2CPP exe里真实播放、实际轮换。
+2) 看完广告送1张复活卡：已完成。由随包PayServer账本原子入账，不是只改界面数字。
+3) 一天内只能领三张、超出弹提示不可领：已完成。服务端按账号+本地自然日累计，跨登录/清本地缓存/换机器都仍以服务端回执为准；第4次点击弹“今日领取已达上限”，不开始播放、不发卡。这里按“每个账号每天总共最多3张”实现，不是每次登录再重置3张。
+4) 中途退出无奖励，且明确提醒：已完成。观看前确认页有高亮红色警告；播放底栏持续警示；点退出或按ESC先暂停并弹确认，说明已看进度作废、无奖励、需重新完整看完；继续播放可恢复；确认退出只记取消，卡数/今日次数/待领均不变，并弹出“已退出广告·本次没有奖励”。
+5) 视频精细且要有独特风格：三条分别采用完全不同的美术语言和原创配乐/音效，详见第二节。
+6) 框架模块同步完成：形成真实可插拔Provider、纯状态机、适配器网关、原子仓库账本与分层架构文档、测试接缝，并已在代码里用于本功能；详见《星轨疾行_框架模块_架构设计与验收.md》。
+7) 不能有bug和问题：最终构建成功0错；真实最终exe两阶段测试全部断言PASS；独立API边界测试PASS；旧UI/四插件回归PASS；未发现实际异常。范围和边界见下。
+
+二、三条原创广告影片（均为1280×720 / 30fps / 450帧 / 15.000秒 / H.264 High+yuv420p / AAC-LC立体声约192kbps）
+1. 《霜境来信》· 角色映像·霜绯
+   风格：冰青夜色里的国风像素诗篇。以游戏自有“霜绯96×120美术动作对照”为源，干净抠出像素角色；用程序化霜花/雪枝描金边角、冰青光雾、真实三帧节奏的idle与招牌动作四帧连动，配冰晶/霜华祓舞/角色落款三段。主标题用毛笔笔意，冰蓝+雪白+樱绯配色；右侧排版留白衬雪境。
+   配乐：全合成D多利亚/五声钟琴、玻璃弦乐Pad、回声风铃、雪风白噪、招牌动作的低频掠击与冰晶颤音。非任何现成商用曲。
+   SHA-256 b2bd7ef5545193235c3bc5f5ee3b018b60b77130735600d22849436fc965aec0  3,964,348 bytes
+2. 《破晓星轨》· 无尽星轨挑战
+   风格：复古未来 synthwave / 霓虹街机。落日渐变与水平切割条纹、透视发光网格、放射星线；大字“破晓星轨”做青/品红错版故障描边。实机段落用项目自有“无尽跑酷起跑实机”原图，放进青/品红双描边霓虹屏幕缓慢运镜，右侧三条利益点依次滑入：永不停步、拾光成轨（光屑×10·光点×50）、榜上有名（每人只留最高分）。结尾大字“向榜首，再跑一程。”钢铁霓虹粉回收。
+   配乐：120BPM完全合成：四拍底鼓、拍手/踩镲、sidechain低音、十六分琶音回声、Lead合成旋律、噪升调与冲击。非现成曲。
+   SHA-256 c15c8ba6282e14fadf53e13faf7071dda0ca3d329fbd31b487eb0371ad669114  3,916,464 bytes
+3. 《三幕灯火》· 主题巡礼
+   风格：东方漆器金线×三折屏风。开场漆红暗底、细金线金环与烫金书法“三幕灯火”、三枚印章“壹贰叁”；正片用项目真实的三套节庆主菜单截图为底，做油画式柔焦/暗角/慢推镜，叠加原创节令粒子：
+   第一幕圣诞星愿：松绿/暖金雪夜，飘雪暖光；第二幕跨年夜：午夜紫/电光青粉，五组程序化烟花与星屑；第三幕新春将启：绛红/金橙，飘落梅瓣与灯笼金粉。每幕不同书法主副标题与印章。结尾三张烫金圆角主题窗真实显示圣诞/跨年/新春画面，金线收束“三款主题·同一段星轨”。
+   配乐：自合成节庆混合配乐：开场泛音锣与古筝样拨弦；第一幕钟琴+雪橇铃；第二幕空灵合成垫+烟花爆裂；第三幕五声拨弦+木鱼/手鼓；结尾钟声泛音收束。非现成曲。
+   SHA-256 82155d862ad903780f5c89d0cda6d1522b073e7f2505aadbea2488ff0a38fb61  3,157,248 bytes
+· 三影片合计约11.04MB；随包存放于 LumenTrail_Data/StreamingAssets/Ads，另在111根目录/最终包提供独立MP4与三张JPG封面，ad_manifest.json列大小与SHA。
+· 版权：角色grab自项目自身重绘美术；另两条为项目自身实机/主题截图与程序化图形；字体为本机系统字体渲染进成片；配乐/音效均numpy合成。无外部下载视频、无第三方品牌/商标/商业音乐。片内统一标“本地演示广告／ORIGINAL … SHORT”。
+· 生成器：Tools/AdVideoGenerator/generate_ads.py，其source/带全部原始图；可复现。使用imageio-ffmpeg官方wheel作为编码工具（仅开发端，不放进游戏运行依赖）。
+
+三、实际玩法与界面
+· 主菜单左上新增“▶ 星轨补给站 · 0/3”入口，位于热更入口上方，两行有间隔；未挤占六页签或原按钮。截图实证_01。
+· 点击打开“星轨补给站”：三张原创短片缩略卡横向排列，当前下一条高亮金框；我的复活卡数量、今日已领x/3、三个♥/◇刻度、剩余次数、播放入口、返回按钮；底部提示三条轮播/完整看完/中途无奖。实证_02。
+· 观看前确认页：明确写每条15秒、每条1张、每日3张、跨登录累计；红底高亮“中途退出、关闭广告或退出游戏：本次没有奖励”；下方再次强调只有看结束进到结果页才发放。实证_03。
+· 播放界面：全屏VideoPlayer→RenderTexture→RawImage，16:9保持比例；顶部“广告·本地演示”标识与退出按钮；底部金色进度条、剩余x秒/已观看x/15、当前第几条的标题，持续显示完整观看与中途无奖提示。实证_04、_08、_10。
+· 退出确认：弹窗暂停视频；显示当前已观看秒数/15、退出作废/不发奖/需重看；左“继续观看”绿色，右“确认退出（无奖励）”暗红。实测暂停时进度停在3.13，继续后恢复增长。实证_05。
+· 取消无奖：确认退出后显示大弹窗“已退出广告·本次没有奖励”，说明不扣今日次数/不加卡；背后可见仍5张、0/3、第一条仍“下一条”。实证_06。
+· 看完到账：结束页“奖励已到账！♥ +1复活卡”，动态显示今日1/3、持有6张、下一条已排好；之后2/3→7张，3/3→8张；下一条高亮随轮播从霜境来信→破晓星轨→三幕灯火→回到霜境来信。实证_07、_09、_11。
+· 到达上限：补给站显示3/3三个♥、按钮“今日已领3/3·查看说明”；再点弹“今日领取已达上限”：今日已领3/3，每个账号每天最多3张、跨登录累计、明日0点刷新，现在不播广告不加卡。实证_12、_13。
+· 奖励读取：点击不依赖预先缓存的次数。打开补给站会向服务端/api/ads/status真实刷新，PayServer返回claimedToday/remaining/wallet。首次在隔离账本基线5张0/3；三个完成后服务器账本xinyi.reviveCards=8，adRewards里恰3条且日期为2026-12-27。
+
+四、服务端安全/幂等与持久化（PayServer v1.2.0/ApiLevel3）
+· Tools/PayServer/PayServer.cs新增adRewards回执表（requestId,user,day,createdAt），版本1.2.0、ApiLevel3，/health能力新增ad_reward_v1。最终LumenTrailPayServer.exe SHA-256=7391a5f29f9deede2e634982cecb35f98da1ab7bf87e05e9437c9a2d3541a866，50,176 bytes。
+· 新接口POST /api/ads/status（只读当天计数/钱包）和POST /api/ads/revive-reward。领奖在lock内按requestId查重，按服务端本地日期统计该user的adRewards，不足3方可将reviveCards+1/revision+1/追加回执/原子保存；达到3返回ok=false code=daily_limit rewarded=false；不修改旧钱包字段语义，旧账本无adRewards可平滑加载。
+· 客户端仅在VideoPlayer真实到末尾（final frame或time到length末尾）后Flow.Complete→才创建pending GUID→RewardAdAccount.DeliverAsync→ShopApi。取消/暂停/开始观看/视频加载失败没有调用Deliver的路径。网络失败保留同requestId待领，恢复后补发不会重复发卡。
+· 实际API直接测试：初始claimed0/limit3/remaining3/cards5；首次唯一rid→rewarded true/cards6；同rid重放→repeated true/claimed1/cards6（未重复加）；再两不同rid→cards7、cards8/claimed3；第4个唯一rid→HTTP200 okfalse code=daily_limit rewardedfalse/cards8；旧成功id在上限后重放→repeated true/cards8；另一用户复用同rid→409 idempotency_conflict；另一用户独立claimed0/3。账本实际只有3条xinyi回执、卡8。结果Tools/AdApiTest_result.txt。
+· 旧版PayServer兼容：LocalPayServerHost.RequiredApi从2升为3；只有新协议api3服务才算就绪，旧版即使health200也会自动用相邻端口新版，不会把广告发给旧接口。先前排行榜兼容修复仍保留。
+· 日期：使用PayServer所在机器的DateTime.Now本地自然日yyyy-MM-dd，在服务端写；本地镜像只用于显示，刷新以服务端为准。
+
+五、最终成品真实运行实测（不是Editor模拟，测试复制存档/临时PayServer数据目录，未触碰玩家真实余额）
+· 最终构建：IL2CPP Succeeded/错误0；GameAssembly.dll SHA-256=1c40c6da16c3404b103a661f43125949cc507c49bea5c606e520292ffe0dd013；LumenTrail.exe stub SHA-256=5b7d85f7d69a1be92841e7a6b630827c079f3bf6c3cfd06e75149cb09e043d7a。最终构建Payload含三条片源与封面/ad_manifest；ad_manifest中哈希已逐项与成品MP4匹配。
+· 第一登录最终exe自检 LT_AD_SELFTEST=1：exit=0，RESULT PASS。VideoPlayer真实报告length=15.000、frameCount=450；视频准备/播放中记录progress3.13/15；退出确认暂停保持3.13，继续1.05秒后到4.20；确认退出卡片5/claimed0/pending false/next0；三条完整观看每条真实到15.00秒后收到server reply rewarded=true/rewardCards1/repeated=false，卡数5→6→7→8、claimed1→2→3、next0→1→2→0，每次卡与次数只加1；第4次只弹上限，cards8/completedCount3/未播。Player.log实际异常头0，退出后无自动PayServer残留。原始结果Tools/AdSelfTest_first_result.txt+Player.log，截图Tools/AdSelfTest_first_*.png与111的15张实证图。
+· 第二次独立进程模拟再次登录/新设备空缓存：同一PayServer临时账本，但本地save用全新真实存档副本（无Ad.Reward缓存、卡本地旧值不同）；MainMenu启动得到xinyi已登录；进站后本地0被服务器status刷新为claimed3、cards8；点观看仅弹“今日领取已达上限”，phaseIdle未播未加，RESULT PASS，exit0。结果Tools/AdSelfTest_second_login_result.txt及截图实证14/15。
+· 回归：最终exe LT_POLISH_SELFTEST=1 exit0，四插件/星屑到账/F9/错误Toast位置/P2Hint等正常，实际异常头0，v1.2 PayServer由显式测试端点47998正常拉起且退出清理。最新built_plugin_selftest与Player.log已刷新到Tools/111。
+
+六、边界与诚实说明
+· 三个视频确实是本地内置原创演示广告，不是真实外部广告平台投放；无外部广告主、无广告收入、无真实SDK回传，不能把这些视频说成商业广告。接真实Unity Ads/AdMob需要账号/广告位/SDK审核，且播放内容由平台广告池决定。
+· Windows最终exe验证原生VideoPlayer播放三个H.264/AAC MP4、真实时长/结束帧、真实奖励与退出分支；未在两台实体PC分别测试观看（本功能是单机客户端看到的本地广告，不依赖联机; 本机服务进程为真实子进程）。视频有合成音轨且AudioSource已绑定，自动测试未由人耳监听，不把自动断言说成听感评审；已做编码/解码/时长/RMS/峰值校验与画面抽帧审阅。
+· 每日上限按服务器本地自然日；跨午夜需服务/自然日切换，未通过等待真实午夜验证（日期来源是每请求DateTime.Now）。服务端账号信任模型沿用现有本地沙箱（无公网鉴权），不宣称生产级安全。
+· 最终Windows包及总源包具体SHA/大小见111/最终包哈希.txt；源码含生成器、原始素材、实际分层实现与测试，Git提交说明见最终交付。

@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "note": "Three original local demo advertisements for Lumen Trail's Star Supply Station. No third-party footage, brands or music.",
+  "films": [
+    {
+      "id": "ad_01_frost_letter",
+      "sha256": "b2bd7ef5545193235c3bc5f5ee3b018b60b77130735600d22849436fc965aec0",
+      "bytes": 3964348,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "durationSeconds": 15.0,
+      "video": "H.264 High yuv420p",
+      "audio": "AAC stereo 192kbps / original synthesis",
+      "thumbnail": "ad_01_frost_letter.jpg"
+    },
+    {
+      "id": "ad_02_rail_to_dawn",
+      "sha256": "c15c8ba6282e14fadf53e13faf7071dda0ca3d329fbd31b487eb0371ad669114",
+      "bytes": 3916464,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "durationSeconds": 15.0,
+      "video": "H.264 High yuv420p",
+      "audio": "AAC stereo 192kbps / original synthesis",
+      "thumbnail": "ad_02_rail_to_dawn.jpg"
+    },
+    {
+      "id": "ad_03_lantern_triptych",
+      "sha256": "82155d862ad903780f5c89d0cda6d1522b073e7f2505aadbea2488ff0a38fb61",
+      "bytes": 3157248,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "durationSeconds": 15.0,
+      "video": "H.264 High yuv420p",
+      "audio": "AAC stereo 192kbps / original synthesis",
+      "thumbnail": "ad_03_lantern_triptych.jpg"
+    }
+  ]
+}

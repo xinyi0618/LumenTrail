@@ -30,6 +30,8 @@ namespace LumenTrail
         Button shopEntry;
         Text shopEntryLabel;
         ShopPanel shopPanel;
+        RewardAdStation rewardAdStation;
+        Text rewardAdEntryLabel;
         Text toastText;
         RectTransform toastRect;
         float toastTimer;
@@ -188,6 +190,8 @@ namespace LumenTrail
         {
             t += Time.deltaTime;
 
+            // 星轨补给站是带视频与退出确认的模态层：打开时主菜单不处理底层页签/快捷键，防止穿透。
+            if (rewardAdStation != null && rewardAdStation.IsOpen) return;
             if (tab == Tab.Lan) RefreshLanStatus();
             // 联机角色名单由房主统一：客人请求 / 房主改选都把远端权威索引同步到本地“玩家2角色”面板，避免显示与实际英雄不一致。
             var lanSync = LanNetwork.Instance;
@@ -317,6 +321,7 @@ namespace LumenTrail
             BuildTabs(root);
             BuildShopEntry(root);
             HotUpdateCenter.Mount(root);
+            BuildRewardAdEntry(root);
 
             // 内容区：顶部从导航栏下方开始，底部到页脚上方，
             // 这样任何页签的面板都不会与导航栏或页脚重叠。
@@ -542,6 +547,57 @@ namespace LumenTrail
             }
             shopPanel = ShopPanel.Open(transform, OnShopChanged, () => { shopPanel = null; RefreshShopEntry(); });
         }
+
+        // ---------------------------------------------------------- 星轨补给站（本地演示广告）
+
+        void BuildRewardAdEntry(RectTransform root)
+        {
+            var rt = UiKit.Rect(root, "RewardAdEntry");
+            UiKit.Place(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -154f), new Vector2(310f, 56f));
+            var bg = UiKit.Image(rt, new Color(0.23f, 0.12f, 0.25f, 0.95f));
+            bg.raycastTarget = true;
+            FrameAdEntry(rt, new Color(1f, 0.72f, 0.68f, 0.72f));
+            var icon = UiKit.Rect(rt, "PlayIcon");
+            UiKit.Place(icon, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(30f, 0f), new Vector2(38f, 38f));
+            var it = UiKit.Label(icon, "▶", 23, new Color(1f, 0.87f, 0.53f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.AddShadow(it, new Color(0.2f, 0.05f, 0.04f, 0.9f), 1.5f);
+            var lr = UiKit.Rect(rt, "Label");
+            UiKit.Stretch(lr, 52f, 0f, 8f, 0f);
+            rewardAdEntryLabel = UiKit.Label(lr, "星轨补给站 · 0/3", 20, new Color(1f, 0.91f, 0.82f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.AddShadow(rewardAdEntryLabel, new Color(0.10f, 0.03f, 0.10f, 0.9f), 1.8f);
+            var entry = rt.gameObject.AddComponent<Button>();
+            entry.targetGraphic = bg;
+            entry.onClick.AddListener(delegate { Sound.Play("ui"); ShowRewardAdStation(); });
+            UiHoverFx.Attach(rt.gameObject);
+            RefreshRewardAdEntry();
+        }
+
+        static void FrameAdEntry(RectTransform rt, Color c)
+        {
+            var er = UiKit.Rect(rt, "Edge"); UiKit.Stretch(er);
+            var ei = er.gameObject.AddComponent<Image>();
+            ei.sprite = UiSkins.RoundedOutline; ei.type = Image.Type.Sliced; ei.color = c; ei.raycastTarget = false;
+        }
+
+        public void RefreshRewardAdEntry()
+        {
+            if (rewardAdEntryLabel == null) return;
+            rewardAdEntryLabel.text = Account.IsLoggedIn
+                ? "星轨补给站 · " + RewardAdAccount.ClaimedToday + "/3"
+                : "星轨补给站 · 请先登录";
+        }
+
+        public void ShowRewardAdStation()
+        {
+            if (rewardAdStation != null)
+            {
+                rewardAdStation.Open();
+                return;
+            }
+            rewardAdStation = RewardAdStation.Open(transform, RefreshRewardAdEntry, RefreshRewardAdEntry);
+        }
+
+        public RewardAdStation RewardStationForTest { get { return rewardAdStation; } }
 
         void OnShopChanged()
         {

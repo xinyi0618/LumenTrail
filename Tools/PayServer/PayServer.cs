@@ -62,6 +62,15 @@ namespace LumenTrail.PayServer
         public string user = "";
     }
 
+    /// <summary>看完一条本地演示广告的领奖回执；每日上限按服务器本地日期和该账号的回执计数，跨登录持久化。</summary>
+    public class AdRewardReceipt
+    {
+        public string requestId = "";
+        public string user = "";
+        public string day = "";
+        public string createdAt = "";
+    }
+
     /// <summary>无尽星轨的全服榜单记录：同一 PayServer 实例的所有玩家共享，按服务端算分保留每人最佳。</summary>
     public class LeaderboardEntry
     {
@@ -82,6 +91,7 @@ namespace LumenTrail.PayServer
         public List<OrderData> orders = new List<OrderData>();
         public List<BuyReceipt> handledBuys = new List<BuyReceipt>();
         public List<ConsumeReceipt> handledConsumes = new List<ConsumeReceipt>();
+        public List<AdRewardReceipt> adRewards = new List<AdRewardReceipt>();
         public List<LeaderboardEntry> leaderboard = new List<LeaderboardEntry>();
     }
 
@@ -105,8 +115,9 @@ namespace LumenTrail.PayServer
     {
         // Health 的 api 是客户端/随包服务兼容性契约：旧版只返回 version=1.0.0、没有 api，
         // 也没有全服榜路由。游戏据此识别占用端口的旧进程并自动在相邻空闲端口启动新版随包服务。
-        const string Version = "1.1.0";
-        const int ApiLevel = 2;
+        const string Version = "1.2.0";
+        const int ApiLevel = 3;
+        const int DailyAdRewardLimit = 3;
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
         static readonly object Gate = new object();
         static PayConfig cfg;
@@ -257,6 +268,7 @@ namespace LumenTrail.PayServer
             if (db.orders == null) db.orders = new List<OrderData>();
             if (db.handledBuys == null) db.handledBuys = new List<BuyReceipt>();
             if (db.handledConsumes == null) db.handledConsumes = new List<ConsumeReceipt>();
+            if (db.adRewards == null) db.adRewards = new List<AdRewardReceipt>();
             if (db.leaderboard == null) db.leaderboard = new List<LeaderboardEntry>();
         }
         static void SaveLocked()
@@ -407,7 +419,7 @@ namespace LumenTrail.PayServer
             {
                 var m = new Dictionary<string, object>();
                 m["ok"] = true; m["service"] = "LumenTrailPayServer"; m["version"] = Version; m["api"] = ApiLevel;
-                m["capabilities"] = new string[] { "wallet", "shop", "orders", "revive", "leaderboard_v1" };
+                m["capabilities"] = new string[] { "wallet", "shop", "orders", "revive", "leaderboard_v1", "ad_reward_v1" };
                 m["mode"] = cfg.mode; m["sandbox"] = true;
                 return JsonReply(m);
             }
@@ -424,6 +436,8 @@ namespace LumenTrail.PayServer
             if (path == "/api/orders/create") return HandleCreateOrder(req);
             if (path == "/api/orders/query") return HandleQueryOrder(req);
             if (path == "/api/mock/pay") return HandleMockPay(req);
+            if (path == "/api/ads/status") return HandleAdRewardStatus(req);
+            if (path == "/api/ads/revive-reward") return HandleAdReviveReward(req);
             if (path == "/api/endless/top" || path == "/api/leaderboard/top") return HandleLeaderboardTop(req);
             if (path == "/api/endless/submit" || path == "/api/leaderboard/submit") return HandleLeaderboardSubmit(req);
             return JsonReply(Error("未知接口: " + path, "not_found"), 404);
@@ -649,6 +663,74 @@ namespace LumenTrail.PayServer
                 var r = new Dictionary<string, object>();
                 r["ok"] = true; r["error"] = ""; r["code"] = ""; r["status"] = "ok"; r["wallet"] = WalletMap(w);
                 return JsonReply(r);
+            }
+        }
+
+        static int AdRewardCountOnDayLocked(string user, string day)
+        {
+            var n = 0;
+            for (var i = 0; i < db.adRewards.Count; i++)
+                if (db.adRewards[i].user == user && db.adRewards[i].day == day) n++;
+            return n;
+        }
+
+        static Dictionary<string, object> AdRewardFields(WalletData w, int claimed, bool rewarded, bool repeated, bool ok, string error, string code)
+        {
+            var m = new Dictionary<string, object>();
+            m["ok"] = ok; m["error"] = error ?? ""; m["code"] = code ?? ""; m["status"] = ok ? "ok" : "rejected";
+            m["rewarded"] = rewarded; m["rewardCards"] = rewarded ? 1 : 0; m["repeated"] = repeated;
+            m["claimedToday"] = claimed; m["dailyLimit"] = DailyAdRewardLimit; m["remainingToday"] = Math.Max(0, DailyAdRewardLimit - claimed);
+            if (w != null) m["wallet"] = WalletMap(w);
+            return m;
+        }
+
+        /// <summary>只读查询：用于在播放前告知剩余名额；日期以PayServer所在机器的本地自然日为准。</summary>
+        static HttpResponse HandleAdRewardStatus(Dictionary<string, object> req)
+        {
+            var user = SafeUser(Str(req, "user"));
+            if (user.Length == 0) return JsonReply(Error("用户名无效", "invalid_user"), 400);
+            lock (Gate)
+            {
+                var day = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var claimed = AdRewardCountOnDayLocked(user, day);
+                var w = GetWalletLocked(user, false);
+                return JsonReply(AdRewardFields(w, claimed, false, false, true, "", ""));
+            }
+        }
+
+        /// <summary>
+        /// 客户端在视频真实播放到末尾后才调用。每条请求只能发一次卡（requestId幂等），每账号每天最多3张；
+        /// 上限由服务端账本持久执行，重新登录/换设备/重启服务都不能绕过。
+        /// </summary>
+        static HttpResponse HandleAdReviveReward(Dictionary<string, object> req)
+        {
+            var user = SafeUser(Str(req, "user")); var rid = Str(req, "requestId");
+            if (user.Length == 0) return JsonReply(Error("用户名无效", "invalid_user"), 400);
+            if (rid.Length < 6 || rid.Length > 80) return JsonReply(Error("缺少有效的广告领奖请求编号", "bad_request"), 400);
+            lock (Gate)
+            {
+                var today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                foreach (var done in db.adRewards)
+                    if (done.requestId == rid)
+                    {
+                        if (done.user != user) return JsonReply(Error("requestId 已用于其它用户", "idempotency_conflict"), 409);
+                        var ww = GetWalletLocked(user, true);
+                        var claimedRepeat = AdRewardCountOnDayLocked(user, today);
+                        return JsonReply(AdRewardFields(ww, claimedRepeat, true, true, true, "", ""));
+                    }
+                var w = GetWalletLocked(user, true);
+                var claimed = AdRewardCountOnDayLocked(user, today);
+                if (claimed >= DailyAdRewardLimit)
+                    return JsonReply(AdRewardFields(w, claimed, false, false, false, "今日广告奖励已领满3张，明天再来", "daily_limit"));
+                if (w.reviveCards >= 999)
+                    return JsonReply(AdRewardFields(w, claimed, false, false, false, "复活卡持有已达上限", "inventory_cap"));
+                w.reviveCards++;
+                w.revision++;
+                db.adRewards.Add(new AdRewardReceipt { requestId = rid, user = user, day = today, createdAt = Now() });
+                claimed++;
+                SaveLocked();
+                Console.WriteLine("[AD] " + user + " 完整观看广告，复活卡 +1，今日 " + claimed + "/" + DailyAdRewardLimit + "，持有 " + w.reviveCards);
+                return JsonReply(AdRewardFields(w, claimed, true, false, true, "", ""));
             }
         }
 

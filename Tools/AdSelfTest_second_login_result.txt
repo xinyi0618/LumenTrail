@@ -1,0 +1,13 @@
+﻿START role=second_after_relogin user=xinyi loggedIn=True main=True
+SERVICE endpoint=http://127.0.0.1:47996 status=ready bundled port=47996 api=3
+SHOT second_after_relogin_00_mainmenu_ad_entry
+OPEN flow.next=0 nextTitle=霜境来信 claimed=3 cards=8 provider=BundledRewardAdProvider creatives=3
+CHECK_OK second-login persisted claimed=3 actual=3
+CHECK_OK second-login wallet unchanged actual=8 expected=8
+CHECK_OK second-login opens in hub, no auto playback
+SHOT second_after_relogin_hub_persisted_limit
+CHECK_OK second-login limit popup shown title=今日领取已达上限
+CHECK_OK no playback/no reward over daily limit phase=Idle cards=8
+SHOT second_after_relogin_limit_popup_after_relogin
+CHECK_OK second-login limit click did not add card actual=8
+RESULT PASS role=second_after_relogin

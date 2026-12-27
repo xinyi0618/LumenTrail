@@ -3,7 +3,7 @@ MAIN theme=1.0.7 overrides=24 menu=True diagnosticsInstalled=True consoleOpen=Fa
 CODEX_AT_220MS revealGroups=28 (mid-reveal expected alpha<1 if PrimeTween active)
 CODEX_SETTLED groups=28 minAlpha=1.000 maxScaleErr=0.0000 grayscaleLocked=1 scrollVertical=True rail=True
 SHOP rootAlpha=1.000 revealCanvasGroups=5 rechargeCards=4 uiEffectCount=1
-REWARD header=月相  1402 pulseScale=1.018 burst=True ui=True psAlive=14 burstChildren=3
+REWARD header=月相  1402 pulseScale=1.008 burst=True ui=True psAlive=14 burstChildren=3
 REWARD_AFTER_1_65S burstExists=False pulseScale=1.000
 DEBUG_SHOWN open=True popupEnabled=False
 DEBUG_HIDDEN open=False
