@@ -126,6 +126,10 @@ namespace LumenTrail
         volatile bool roomBeaconRunning;
         Thread roomBeaconThread;
         UdpClient roomBeaconSender;
+        volatile bool roomResponderRunning;
+        Thread roomResponderThread;
+        UdpClient roomResponder;
+        const string RoomQueryMagic = "LUMEN_TRAIL_FIND_V2";
 
         void Awake()
         {
@@ -136,7 +140,12 @@ namespace LumenTrail
 
         void OnDestroy()
         {
-            if (Instance == this) Instance = null;
+            if (Instance == this)
+            {
+                // 退出游戏时也停止后台发现线程，避免对象销毁后线程仍访问 Instance/RoomName。
+                Shutdown();
+                Instance = null;
+            }
         }
 
         public void BindHero(HeroController h) { hero = h; }
@@ -221,6 +230,45 @@ namespace LumenTrail
             return list.ToArray();
         }
 
+        /// <summary>
+        /// 写入房间发现数据包的候选地址：实体网卡优先、虚拟网卡备选。
+        /// 客户端先连接“实际回复到达的源地址”，失败后才依次尝试这里的候选，避免多网卡主机被带向不可达的虚拟地址。
+        /// 绝不把 127.0.0.1 / APIPA 发给另一台电脑。
+        /// </summary>
+        static string[] HostCandidateIPs()
+        {
+            var physical = new List<string>();
+            var fallback = new List<string>();
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    var niName = (ni.Name + " " + ni.Description).ToLowerInvariant();
+                    var isVirtual = niName.Contains("virtualbox") || niName.Contains("vmware") || niName.Contains("hyper-v")
+                                 || niName.Contains("vethernet") || niName.Contains("tap-") || niName.Contains("tun");
+                    foreach (var addr in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (addr.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        var s = addr.Address.ToString();
+                        if (!IsPrivateLan(s)) continue;
+                        var dst = isVirtual ? fallback : physical;
+                        if (!dst.Contains(s)) dst.Add(s);
+                    }
+                }
+            }
+            catch { }
+            foreach (var s in fallback) if (!physical.Contains(s)) physical.Add(s);
+            return physical.ToArray();
+        }
+
+        byte[] BuildRoomBeaconPayload()
+        {
+            // 前三段与旧版完全兼容；第四段是本次新增的候选地址列表，旧客户端会忽略未知字段。
+            return Encoding.UTF8.GetBytes(RoomMagic + "|" + RoomName + "|" + DefaultPort + "|" + string.Join(",", HostCandidateIPs()));
+        }
+
         /// <summary>判断是否为常见局域网私有地址。</summary>
         static bool IsPrivateLan(string ip)
         {
@@ -271,10 +319,11 @@ namespace LumenTrail
 
                 acceptThread = new Thread(AcceptLoop) { IsBackground = true };
                 acceptThread.Start();
+                StartRoomResponder();
                 StartRoomBeacon();
 
                 StatusMessage = "房间 " + RoomName + " 已创建，等待队友输入房间号加入…";
-                Debug.Log("[LAN] 房主已启动，TCP " + DefaultPort + "，4位房间号 " + RoomName + "，UDP 广播 " + DiscoveryPort);
+                Debug.Log("[LAN] 房主已启动，TCP " + DefaultPort + "，4位房间号 " + RoomName + "，UDP 发现 " + DiscoveryPort + "，候选地址 " + string.Join(",", HostCandidateIPs()));
             }
             catch (Exception e)
             {
@@ -318,16 +367,90 @@ namespace LumenTrail
 
         void RoomBeaconLoop()
         {
-            byte[] payload = Encoding.UTF8.GetBytes(RoomMagic + "|" + RoomName + "|" + DefaultPort);
             while (roomBeaconRunning)
+            {
+                try { BroadcastRoomBeacon(BuildRoomBeaconPayload()); }
+                catch (Exception e) { if (roomBeaconRunning) Debug.LogWarning("[LAN] 房间号广播发送失败：" + e.Message); }
+                Thread.Sleep(350);
+            }
+        }
+
+        void BroadcastRoomBeacon(byte[] payload)
+        {
+            var sender = roomBeaconSender;
+            if (sender == null || !roomBeaconRunning) return;
+            var targets = BroadcastTargets();
+            for (int i = 0; i < targets.Count; i++)
+            {
+                try { sender.Send(payload, payload.Length, targets[i]); }
+                catch (SocketException)
+                {
+                    // 某个虚拟网卡/广播地址不可达不能阻断其它网卡；继续尝试下一目标。
+                }
+                catch (ObjectDisposedException) { return; }
+            }
+        }
+
+        /// <summary>
+        /// 房主同时监听局域网查询。客户端从临时端口主动发 UDP 查询，房主单播回复到这个临时端口：
+        /// Windows 防火墙会对“客户端先发出的 UDP”建立状态允许回包，因此不必再依赖客户端能接收陌生的入站广播。
+        /// 绑定失败（例如端口被其它程序独占）时只禁用主动应答，原有被动广播仍继续工作。
+        /// </summary>
+        void StartRoomResponder()
+        {
+            try
+            {
+                roomResponder = new UdpClient();
+                roomResponder.ExclusiveAddressUse = false;
+                roomResponder.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                roomResponder.Client.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+                roomResponder.Client.ReceiveTimeout = 250;
+                roomResponderRunning = true;
+                roomResponderThread = new Thread(RoomResponderLoop) { IsBackground = true };
+                roomResponderThread.Start();
+                Debug.Log("[LAN] 房间号主动查询应答已启动：UDP " + DiscoveryPort);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[LAN] 房间号主动查询应答绑定失败（仍使用广播发现）：" + e.Message);
+                try { if (roomResponder != null) roomResponder.Close(); } catch { }
+                roomResponder = null;
+                roomResponderRunning = false;
+            }
+        }
+
+        void RoomResponderLoop()
+        {
+            while (roomResponderRunning && roomResponder != null)
             {
                 try
                 {
-                    var targets = BroadcastTargets();
-                    for (int i = 0; i < targets.Count; i++) roomBeaconSender.Send(payload, payload.Length, targets[i]);
+                    IPEndPoint remote = null;
+                    var data = roomResponder.Receive(ref remote);
+                    if (data == null || remote == null) continue;
+                    var text = Encoding.UTF8.GetString(data);
+                    var p = text.Split('|');
+                    if (p.Length >= 2 && p[0] == RoomQueryMagic && p[1] == RoomName && CurrentRole == Role.Host)
+                    {
+                        var reply = BuildRoomBeaconPayload();
+                        roomResponder.Send(reply, reply.Length, remote);
+                        Debug.Log("[LAN] 已响应房间 " + RoomName + " 的主动查询：" + remote);
+                    }
                 }
-                catch { }
-                Thread.Sleep(350);
+                catch (SocketException se)
+                {
+                    if (!roomResponderRunning) break;
+                    if (se.SocketErrorCode == SocketError.TimedOut || se.SocketErrorCode == SocketError.WouldBlock || se.SocketErrorCode == SocketError.ConnectionReset) continue;
+                    Debug.LogWarning("[LAN] 房间号查询监听暂时中断：" + se.Message);
+                    Thread.Sleep(80);
+                }
+                catch (ObjectDisposedException) { break; }
+                catch (Exception e)
+                {
+                    if (!roomResponderRunning) break;
+                    Debug.LogWarning("[LAN] 房间号查询回复失败：" + e.Message);
+                    Thread.Sleep(80);
+                }
             }
         }
 
@@ -342,13 +465,19 @@ namespace LumenTrail
             };
             add(IPAddress.Broadcast);
             // 同机双开/LT_TEST_CLIENT 自动化时也能被本机回环上的监听端收到；不影响真实局域网广播。
-            add(IPAddress.Loopback);
+            // 仅联机自检可显式关闭回环，以验证纯网卡广播/单播路径。
+            if (Environment.GetEnvironmentVariable("LT_LAN_SELFTEST_NO_LOOPBACK") != "1") add(IPAddress.Loopback);
             try
             {
                 foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
                 {
                     if (ni.OperationalStatus != OperationalStatus.Up) continue;
                     if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    if (Environment.GetEnvironmentVariable("LT_LAN_SELFTEST_PHYSICAL_ONLY") == "1")
+                    {
+                        var label = (ni.Name + " " + ni.Description).ToLowerInvariant();
+                        if (label.Contains("virtualbox") || label.Contains("vmware") || label.Contains("hyper-v") || label.Contains("vethernet")) continue;
+                    }
                     foreach (var ua in ni.GetIPProperties().UnicastAddresses)
                     {
                         if (ua.Address.AddressFamily != AddressFamily.InterNetwork || ua.IPv4Mask == null) continue;
@@ -361,6 +490,135 @@ namespace LumenTrail
             }
             catch { }
             return list;
+        }
+
+        static void AddRoomReplyCandidate(IPAddress source, string message, List<string> found)
+        {
+            var p = message.Split('|');
+            if (p.Length < 3 || p[0] != RoomMagic) return;
+            Action<string> add = delegate(string s)
+            {
+                IPAddress ip;
+                if (!IPAddress.TryParse(s, out ip) || ip.AddressFamily != AddressFamily.InterNetwork) return;
+                if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.Broadcast) || ip.Equals(IPAddress.None)) return;
+                if (ip.Equals(IPAddress.Loopback) && !LocalTestMode) return;
+                var text = ip.ToString();
+                if (!found.Contains(text)) found.Add(text);
+            };
+            // 实际把回复送到这个临时端口的源地址应优先尝试；随后才是房主在包内声明的各网卡地址。
+            if (source != null) add(source.ToString());
+            if (p.Length >= 4)
+            {
+                var advertised = p[3].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < advertised.Length; i++) add(advertised[i].Trim());
+            }
+        }
+
+        /// <summary>
+        /// 主动向各本机网卡的广播地址发“谁有房间号 X？”查询，房主从绑定端口单播回复。
+        /// 从临时端口发查询，回复属于已发 UDP 的回包，可显著减少客户端入站防火墙/陌生广播接收造成的误判。
+        /// </summary>
+        static void QueryRoomHosts(string code, float timeoutSeconds, List<string> found)
+        {
+            var sockets = new List<UdpClient>();
+            var targets = new List<IPEndPoint>();
+            try
+            {
+                var query = Encoding.UTF8.GetBytes(RoomQueryMagic + "|" + code);
+                Action<IPAddress, IPEndPoint> addChannel = delegate(IPAddress local, IPEndPoint target)
+                {
+                    try
+                    {
+                        var sock = new UdpClient(new IPEndPoint(local, 0));
+                        sock.EnableBroadcast = true;
+                        sockets.Add(sock); targets.Add(target);
+                    }
+                    catch (Exception e) { Debug.LogWarning("[LAN] 本机地址 " + local + " 无法发起房间查询：" + e.Message); }
+                };
+                bool physicalOnly = Environment.GetEnvironmentVariable("LT_LAN_SELFTEST_PHYSICAL_ONLY") == "1";
+                try
+                {
+                    foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                    {
+                        if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                        if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                        var label = (ni.Name + " " + ni.Description).ToLowerInvariant();
+                        if (physicalOnly && (label.Contains("virtualbox") || label.Contains("vmware") || label.Contains("hyper-v") || label.Contains("vethernet"))) continue;
+                        foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                        {
+                            if (ua.Address.AddressFamily != AddressFamily.InterNetwork || ua.IPv4Mask == null) continue;
+                            if (ua.Address.Equals(IPAddress.Loopback)) continue;
+                            byte[] ip = ua.Address.GetAddressBytes(); byte[] mask = ua.IPv4Mask.GetAddressBytes();
+                            if (ip.Length != 4 || mask.Length != 4) continue;
+                            byte[] bc = new byte[4]; for (int i = 0; i < 4; i++) bc[i] = (byte)(ip[i] | (byte)~mask[i]);
+                            addChannel(ua.Address, new IPEndPoint(new IPAddress(bc), DiscoveryPort));
+                        }
+                    }
+                }
+                catch { }
+                // 同机双开：回环通道单独绑定127.0.0.1，不借助虚拟网卡也能稳定发现；普通异机联机不会进入这里。
+                if (LocalTestMode && Environment.GetEnvironmentVariable("LT_LAN_SELFTEST_NO_LOOPBACK") != "1")
+                    addChannel(IPAddress.Loopback, new IPEndPoint(IPAddress.Loopback, DiscoveryPort));
+                if (sockets.Count == 0) return;
+
+                // 每个本机网卡用独立 UDP 套接字绑定自己的源地址再发广播。
+                // 不能依赖一个未绑定的套接字替多网卡选路，否则可能把查询发到虚拟网卡的广播域并只在错误的地址上收到回复。
+                var until = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+                while (DateTime.UtcNow < until && found.Count == 0)
+                {
+                    for (int i = 0; i < targets.Count; i++)
+                    {
+                        try { sockets[i].Send(query, query.Length, targets[i]); }
+                        catch (SocketException) { }
+                    }
+                    var listenUntil = DateTime.UtcNow.AddMilliseconds(240);
+                    while (DateTime.UtcNow < listenUntil && found.Count == 0)
+                    {
+                        bool gotPacket = false;
+                        for (int i = 0; i < sockets.Count && found.Count == 0; i++)
+                        {
+                            try
+                            {
+                                while (sockets[i].Available > 0)
+                                {
+                                    IPEndPoint ep = new IPEndPoint(IPAddress.Any, 0);
+                                    var data = sockets[i].Receive(ref ep);
+                                    if (data == null || ep == null) continue;
+                                    gotPacket = true;
+                                    var msg = Encoding.UTF8.GetString(data);
+                                    var p = msg.Split('|');
+                                    if (p.Length >= 3 && p[0] == RoomMagic && p[1] == code)
+                                    {
+                                        AddRoomReplyCandidate(ep.Address, msg, found);
+                                        Debug.Log("[LAN] 房间号 " + code + " 主动查询收到回复：" + ep.Address + " UDP来自端口 " + ep.Port + "（本机查询源地址 " + ((IPEndPoint)sockets[i].Client.LocalEndPoint).Address + "）");
+                                        if (found.Count > 0) return;
+                                    }
+                                }
+                            }
+                            catch (SocketException se)
+                            {
+                                if (se.SocketErrorCode == SocketError.WouldBlock || se.SocketErrorCode == SocketError.ConnectionReset) continue;
+                            }
+                        }
+                        if (!gotPacket) Thread.Sleep(12);
+                    }
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[LAN] 主动查询房间失败：" + e.Message); }
+            finally { for (int i = 0; i < sockets.Count; i++) { try { sockets[i].Close(); } catch { } } }
+        }
+
+        /// <summary>先主动查询（新协议，回包更可靠），再短时监听旧式房间广播（向后兼容 / 查询应答绑定失败时兜底）。</summary>
+        static List<string> DiscoverRoomHostCandidates(string code, float timeoutSeconds)
+        {
+            var found = new List<string>();
+            var activeBudget = Math.Min(2.2f, timeoutSeconds * 0.75f);
+            QueryRoomHosts(code, activeBudget, found);
+            if (found.Count > 0) return found;
+            var legacyBudget = Math.Max(0.6f, timeoutSeconds - activeBudget);
+            var legacy = DiscoverRoomHostIp(code, legacyBudget);
+            if (!string.IsNullOrEmpty(legacy)) found.Add(legacy);
+            return found;
         }
 
         /// <summary>监听局域网 UDP 广播，按 4 位房间号解析出房主当前网卡 IP（不访问公网/域名）。</summary>
@@ -412,15 +670,28 @@ namespace LumenTrail
             }
             Shutdown();
             StatusMessage = "正在同一局域网寻找房间 " + code + "…";
-            Debug.Log("[LAN] 正在按房间号 " + code + " 搜索房主（UDP " + DiscoveryPort + "）");
-            string ip = DiscoverRoomHostIp(code, 3.0f);
-            if (string.IsNullOrEmpty(ip))
+            Debug.Log("[LAN] 正在按房间号 " + code + " 搜索房主（UDP " + DiscoveryPort + "，主动查询 + 广播兼容）");
+            var hosts = DiscoverRoomHostCandidates(code, 3.0f);
+            if (hosts.Count == 0)
             {
-                StatusMessage = "未找到房间 " + code + "：请确认在同一 Wi-Fi/网段、房主已创建房间，并放行 UDP 47778/TCP 47777";
+                StatusMessage = "未发现房间 " + code + "（UDP 47778 无响应）：双方先运行防火墙放行脚本；已放行仍失败，请检查 Wi-Fi 是否开启了 AP/客户端隔离";
                 CurrentRole = Role.None;
+                Debug.LogWarning("[LAN] 房间号 " + code + " 发现失败：主动查询与广播监听都没有收到房主回复。请在双方电脑放行 UDP 47778，并检查路由器客户端隔离。");
                 return;
             }
-            JoinGame(ip);
+            Debug.Log("[LAN] 房间 " + code + " 候选房主地址（按尝试顺序）：" + string.Join(" → ", hosts.ToArray()));
+            for (int i = 0; i < hosts.Count; i++)
+            {
+                JoinGame(hosts[i]);
+                if (connected && CurrentRole == Role.Client)
+                {
+                    Debug.Log("[LAN] 房间 " + code + " TCP 连接成功：" + hosts[i]);
+                    return;
+                }
+                Debug.LogWarning("[LAN] 房间 " + code + " 地址 " + hosts[i] + " 未建立连接：" + StatusMessage);
+            }
+            StatusMessage = "已发现房间 " + code + "，但 TCP 47777 连不上：请在房主电脑运行随包“启用局域网联机防火墙.bat”，并确认路由器未开启 AP 隔离";
+            Debug.LogWarning("[LAN] 发现房主但所有候选 TCP 连接失败：" + string.Join(",", hosts.ToArray()) + "。入站 TCP 47777 需在房主电脑放行。");
         }
 
         void AcceptLoop()
@@ -518,9 +789,9 @@ namespace LumenTrail
                 client.NoDelay = true;
 
                 var result = client.BeginConnect(addr, DefaultPort, null, null);
-                if (!result.AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(4)))
+                if (!result.AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(2)))
                 {
-                    StatusMessage = "连接超时，请检查 IP 与防火墙";
+                    StatusMessage = "房主电脑未响应 TCP 47777（连接超时）";
                     CurrentRole = Role.None;
                     try { client.Close(); } catch { }
                     return;
@@ -815,6 +1086,10 @@ namespace LumenTrail
 
         public void Shutdown()
         {
+            roomResponderRunning = false;
+            try { if (roomResponder != null) roomResponder.Close(); } catch { }
+            roomResponder = null;
+            roomResponderThread = null;
             roomBeaconRunning = false;
             try { if (roomBeaconSender != null) roomBeaconSender.Close(); } catch { }
             roomBeaconSender = null;

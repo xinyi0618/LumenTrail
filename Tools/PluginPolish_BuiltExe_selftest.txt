@@ -1,10 +1,11 @@
 ﻿BUILT_EXE_PLUGIN_SELFTEST 0.1 unity=2022.3.62f3c1 platform=WindowsPlayer dataPath=D:/UnityProjects/LumenTrail_Coop_Build/LumenTrail_Data
 MAIN theme=1.0.7 overrides=24 menu=True diagnosticsInstalled=True consoleOpen=False popupEnabled=False activeEventSystems=1
 CODEX_AT_220MS revealGroups=28 (mid-reveal expected alpha<1 if PrimeTween active)
-CODEX_SETTLED groups=28 minAlpha=1.000 maxScaleErr=0.0000 grayscaleLocked=8 scrollVertical=True rail=True
+CODEX_SETTLED groups=28 minAlpha=1.000 maxScaleErr=0.0000 grayscaleLocked=4 scrollVertical=True rail=True
 SHOP rootAlpha=1.000 revealCanvasGroups=5 rechargeCards=4 uiEffectCount=1
-REWARD header=月相  10 pulseScale=1.008 burst=True ui=True psAlive=14 burstChildren=3
+REWARD header=月相  1402 pulseScale=1.008 burst=True ui=True psAlive=14 burstChildren=3
 REWARD_AFTER_1_65S burstExists=False pulseScale=1.000
 DEBUG_SHOWN open=True popupEnabled=False
 DEBUG_HIDDEN open=False
-LAN p2=x=530..1390 y=820..924 toast=x=380..1540 y=948..1008 fontSize=24 prefW=576 prefH=26 p2Hint='二段跳'
+LAN p2=x=530..1390 y=820..924 toast=x=380..1540 y=948..1008 fontSize=24 prefW=576 prefH=26 p2Hint='4心 · 踏雪寻珍'
+LEVELS start=x=760..1160 y=830..892 toast=x=410..1510 y=973..1007 fontSize=24 prefW=192 prefH=26 text='需要先通关上一关'

@@ -62,10 +62,10 @@ TMP missing glyph warnings=0；Particle duration errors=0
 · 若不喜欢单项：PrimeTween只影响视觉节奏，可去调用恢复硬切；UIEffect仅附加于未解锁卡背景/首充按钮，可移除组件；UIParticle只在到账瞬时创建，可删RewardSparkle调用；Debug Console可移除Install一行即不再加载，四者互不依赖、不影响此前PayServer/支付宝浏览器/月相滚动/热更等修复。
 
 六、最终 IL2CPP 发行构建验证（不是只跑编辑器）
-· final Player 使用 D:\UnityLocalEditor\2022.3.62f3c1 IL2CPP 后端重新构建成功（[Build] 结果: Succeeded，0 error）。GameAssembly.dll SHA-256=b6893bda5d066d54944e23c7e99909488884840fac1685e7a1a393a0c62faa39；LumenTrail.exe stub仍为5b7d85f7…0d7a。
+· final Player 使用 D:\UnityLocalEditor\2022.3.62f3c1 IL2CPP 后端重新构建成功（[Build] 结果: Succeeded，0 error）。GameAssembly.dll SHA-256=033653c0a4d83dffb5030eac70cb197a09c7c221ee5f33518d4b93f1bd256a0f；LumenTrail.exe stub仍为5b7d85f7…0d7a。
 · 直接启动最终 LumenTrail.exe，挂真实已安装1.0.7热更缓存并确认 Player.log 输出：`[Diagnostics] Ingame Debug Console ready: hidden by default, F9 toggles, popup=off, cjkFallback=True`。此行来自IL2CPP发行版中实际运行的 DiagnosticConsole.Install，证明插件预制体/中文后备字体/隐藏与F9策略已进入成品并初始化成功。
 · Player.log无 NullReference、无插件异常、无TMP缺字警告、无ParticleSystem duration警告；仅保留我们主动设无效测试端点产生的两条网络连接Curl提示（测试环境未启动HotUpdate服务，非插件错误；正常游戏由HotUpdateServer/PayServer原流程处理）。
-· 四插件均已打入成品：构建输出出现其运行库/着色器/资源。Unity Build结果含自动备份显示704.7MB、456项，其中自动生成的 LumenTrail_BackUpThisFolder_ButDontShipItWithYourGame 已按惯例删除；回合267四插件完成时净发布133文件/175.4MB；回合268又加入联机页修复、4张前后对照/成品截图与报告后，最终为138文件/178,199,643 bytes，比回合266的112文件/156.2MB约增22MB，主要来自插件程序集/着色器、TMP essentials诊断字体、Noto子集0.6MB及新增证据截图。四个插件没有额外的常驻粒子/摄像头/全屏后处理，运行时只在小交互瞬间工作。
+· 四插件均已打入成品：构建输出出现其运行库/着色器/资源。Unity Build结果含自动备份显示704.7MB、456项，其中自动生成的 LumenTrail_BackUpThisFolder_ButDontShipItWithYourGame 已按惯例删除；回合267四插件完成时净发布133文件/175.4MB；回合268又加入联机页修复、4张前后对照/成品截图与报告后，回合268时为138文件/178,199,643 bytes；回合269最终为149文件/181,680,419 bytes，比回合266的112文件/156.2MB约增25.5MB，主要来自插件程序集/着色器、TMP essentials诊断字体、Noto子集0.6MB及新增证据截图。四个插件没有额外的常驻粒子/摄像头/全屏后处理，运行时只在小交互瞬间工作。
 · 最终快照在111/最终包哈希.txt；Git HEAD/origin main=本轮最终提交（见哈希清单）；交付ZIP/RAR/总包重建并逐文件一致。临时插件探针及其meta已删除，源码/成品/总包均不含探针。
 
 七、最终 Windows IL2CPP exe 内部四插件运行时自检（LT_POLISH_SELFTEST=1，仅环境变量开启；普通启动不创建该自检对象）
@@ -82,6 +82,6 @@ TMP missing glyph warnings=0；Particle duration errors=0
 
 
 八、回合268追加：最终exe内LAN提示落位复测（与上面插件验证同一次最终构建/同一次自检运行）
-· 最终exe GameAssembly=b6893bda5d066d54944e23c7e99909488884840fac1685e7a1a393a0c62faa39，同一次自检最终尾部输出：`LAN p2=x=530..1390 y=820..924 toast=x=380..1540 y=948..1008 fontSize=24 prefW=576 prefH=26 p2Hint='二段跳'`。P2底924<Toast顶948，无交；实际成品截图为exe_06_lan_invalid_toast.png→111/星轨疾行_联机页_成品exe_错误提示安全落位.png。 
+· 最终exe GameAssembly=033653c0a4d83dffb5030eac70cb197a09c7c221ee5f33518d4b93f1bd256a0f，同一次自检最终尾部输出：`LAN p2=x=530..1390 y=820..924 toast=x=380..1540 y=948..1008 fontSize=24 prefW=576 prefH=26 p2Hint='二段跳'`。P2底924<Toast顶948，无交；实际成品截图为exe_06_lan_invalid_toast.png→111/星轨疾行_联机页_成品exe_错误提示安全落位.png。 
 · 同轮最终exe自检其余结果：theme1.0.7 overrides24；Diagnostics installedTrue/openFalse/popupFalse/activeES1；CODEX groups28 minAlpha1 maxScaleErr0 grayscaleLocked8 scrollVerticalTrue railTrue；Shop rootAlpha1 uiEffectCount1 rechargeCards4；REWARD header10 pulseScale1.008 burstTrue uiTrue psAlive14→1.65s burstFalse/scale1；DEBUG openTrue popupFalse→openFalse；Player.log badCount0（无空引用/缺字/粒子duration错误）。
 · 最终成品证据已覆盖为本次运行：111/星轨疾行_插件增强_成品exe_01主界面.png、…_02图鉴.png、…_03商城常态.png、…_04到账星屑.png、…_05F9控制台.png，新增…/星轨疾行_联机页_成品exe_错误提示安全落位.png；原始114行内结果见星轨疾行_插件增强_成品exe实测.txt、Player.log与Tools/PluginPolish_BuiltExe_*。

@@ -649,6 +649,14 @@ namespace LumenTrail
                 toastRect.sizeDelta = new Vector2(1160f, 60f);
                 toastText.fontSize = 24;
             }
+            else if (t == Tab.Levels)
+            {
+                // 关卡页："需要先通关上一关" 原 Toast y818..862 会盖住开始按钮 y830..892。
+                // 移到「无尽跑酷」按钮底970与页脚分隔线顶1010之间的留白带：y973..1007，单行24号字高约26。
+                toastRect.anchoredPosition = new Vector2(0f, -450f);
+                toastRect.sizeDelta = new Vector2(1100f, 34f);
+                toastText.fontSize = 24;
+            }
             else
             {
                 toastRect.anchoredPosition = new Vector2(0f, -300f);
@@ -1242,9 +1250,10 @@ namespace LumenTrail
             lanIpField.characterLimit = 4;
             lanIpField.characterValidation = InputField.CharacterValidation.Integer;
 
-            // 状态
+            // 状态：联机诊断会有两行文字（实测失败说明高度44）。原28高会超出到输入框底636和下方按钮顶698；
+            // 扩为820×50并下移2：y642..692，上距输入框6、下距「等待队友」按钮6，一行/两行都完整容纳。
             var stRt = UiKit.Rect(box, "Status");
-            UiKit.Place(stRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -318f), new Vector2(820f, 28f));
+            UiKit.Place(stRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -320f), new Vector2(820f, 50f));
             lanStatusText = UiKit.Label(stRt, "状态：未连接", 19, UiKit.TextDim, TextAnchor.MiddleCenter);
 
             // ---- 玩家 2 角色面板：左中右三段布局，互不重叠

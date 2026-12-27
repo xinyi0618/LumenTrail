@@ -95,6 +95,21 @@ namespace LumenTrail
             Func<RectTransform, string> b = r => { var c = new Vector3[4]; r.GetWorldCorners(c); return string.Format("x={0:F0}..{1:F0} y={2:F0}..{3:F0}", c[0].x / scale, c[2].x / scale, (Screen.height - c[2].y) / scale, (Screen.height - c[0].y) / scale); };
             sb.AppendLine("LAN p2=" + b(p2) + " toast=" + b(toast) + " fontSize=" + toastText.fontSize + " prefW=" + toastText.preferredWidth.ToString("F0") + " prefH=" + toastText.preferredHeight.ToString("F0") + " p2Hint='" + hint.text + "'");
             Shot(dir, "exe_06_lan_invalid_toast"); yield return new WaitForSecondsRealtime(.35f);
+            // ---- Levels page: locked-level warning must not cover the start button.
+            int locked = -1;
+            for (int i = 0; i < LevelCatalog.LevelCount; i++) if (!LevelCatalog.Unlocked(i)) { locked = i; break; }
+            if (locked >= 0)
+            {
+                typeof(MainMenu).GetField("selLevel", F).SetValue(menu, locked);
+                menu.ApplyTabForTest(MainMenu.Tab.Levels);
+                yield return new WaitForSecondsRealtime(1.05f);
+                var start = GameObject.Find("StartBtn").GetComponent<Button>();
+                start.onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.22f);
+                sb.AppendLine("LEVELS start=" + b(start.GetComponent<RectTransform>()) + " toast=" + b(toast) + " fontSize=" + toastText.fontSize + " prefW=" + toastText.preferredWidth.ToString("F0") + " prefH=" + toastText.preferredHeight.ToString("F0") + " text='" + toastText.text + "'");
+                Shot(dir, "exe_07_levels_locked_warning"); yield return new WaitForSecondsRealtime(.35f);
+            }
+            else sb.AppendLine("LEVELS skipped: all levels unlocked in this test profile");
             File.WriteAllText(Path.Combine(dir, "built_plugin_selftest.txt"), sb.ToString(), Encoding.UTF8);
             Application.Quit(0);
         }
