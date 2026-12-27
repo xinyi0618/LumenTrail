@@ -103,7 +103,10 @@ namespace LumenTrail.PayServer
 
     public static class PayServer
     {
-        const string Version = "1.0.0";
+        // Health 的 api 是客户端/随包服务兼容性契约：旧版只返回 version=1.0.0、没有 api，
+        // 也没有全服榜路由。游戏据此识别占用端口的旧进程并自动在相邻空闲端口启动新版随包服务。
+        const string Version = "1.1.0";
+        const int ApiLevel = 2;
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
         static readonly object Gate = new object();
         static PayConfig cfg;
@@ -403,7 +406,9 @@ namespace LumenTrail.PayServer
             if (method == "GET" && path == "/health")
             {
                 var m = new Dictionary<string, object>();
-                m["ok"] = true; m["service"] = "LumenTrailPayServer"; m["version"] = Version; m["mode"] = cfg.mode; m["sandbox"] = true;
+                m["ok"] = true; m["service"] = "LumenTrailPayServer"; m["version"] = Version; m["api"] = ApiLevel;
+                m["capabilities"] = new string[] { "wallet", "shop", "orders", "revive", "leaderboard_v1" };
+                m["mode"] = cfg.mode; m["sandbox"] = true;
                 return JsonReply(m);
             }
             if (method == "GET" && path == "/mock/pay" && cfg.mode == "mock") return MockPayPage(QueryValue(query, "order"));

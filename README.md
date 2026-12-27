@@ -47,7 +47,12 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 >   详见 `Tools/复活卡扣减同步说明.txt` 与 `复活卡扣减同步_用过不回涨_最终实测报告.txt`。
 > * 下文部分早期段落仍写 4 角色/32 clips，属于历史说明；以本节与上述两份月相文档为准。
 
-> **2026-12-27 回合270·联机角色/光点/敌人/Boss状态统一 + 共享血量取高 + 光点可见性提升 + 单人/联机最近光点指引（真正最新）**
+> **2026-12-27 回合271·全服排行榜 HTTP 404：旧版 PayServer 占端口导致误判已就绪 → 协议级兼容检测 + 自动启用相邻端口新版（真正最新）**
+> * 截图根因不是榜空/没提交/服务器路由没实现：本机有旧版 `D:\UnityProjects\PayServer_SandboxLive\LumenTrailPayServer.exe` 占着47810；它的 /health 返回200 version1.0.0无api，但没有 /api/endless/*，实际POST /api/endless/top=404。旧客户端仅凭health 200以为已就绪，跳过随包新版。单独运行随包新版在同一数据上返回top 200/total2，故是陈旧进程版本错配。
+> * 修复：PayServer升v1.1.0 /health api=2 + capabilities leaderboard_v1（现有账本/商城/订单/全服榜路由兼容不变），重编译随包服务hash `2fcb52bf…a8a442`。LocalPayServerHost只把service正确且api>=2当就绪；默认47810被不兼容旧版占时不杀用户进程，自动探测/拉起47811..47829的随包新版，ShopApi.RuntimeEndpoint仅本进程临时切换，不写存档不劫持远端；干净环境仍默认47810；404错误回退也有明确中文诊断；并发预热有保护。
+> * 最终exe实测：旧版占47810时自动选 `http://127.0.0.1:47811`，api2 ready，真实调用EndlessLeaderboard.FetchTop返回ok=True,total=2,entries=2；旧进程保持原PID/原端口未被误杀，新服务随游戏退出不残留。关闭旧进程后干净启动回到47810、fetch同样ok、自动退出。该机器已停止确认的旧测试服务；最终GameAssembly=`4eaa636d71673f75685986d3438464a14ecccbad33c9b67b1807fef4474a523d`，工具/UI回归pass、异常头0。
+> * 证据：111/Tools《星轨疾行_排行榜HTTP404根因与兼容修复实测.txt》＋星轨疾行_排行榜修复_*实测.txt/玩家日志；Tools/LeaderboardCompat_*。详细交付哈希见111/最终包哈希.txt。
+> **2026-12-27 回合270·联机角色/光点/敌人/Boss状态统一 + 共享血量取高 + 光点可见性提升 + 单人/联机最近光点指引（历史：角色/光点/Boss/血量修复仍保留；最新版已含回合271排行榜兼容修复）**
 > * 角色：房主CurrentIndex+联机页Player2Index为唯一固定名单，WELCOME下发；客人本地英雄用分配角色（HeroController.Awake），房主/客人的RemoteHero各显示对方正确角色；联机中玩家2选择双向cr/crq同步。实测房主Current=0阿跃3心、分配Guest=4琳奈(xingrong)4心、客人本机选2但实际localHero/Sprite=hero_xingrong_idle；房主remoteIdx4/Sprite hero_xingrong，客人remoteIdx0/Sprite hero_ayue。两端maxHearts=4,hearts=4。
 > * 光点/灯芯：旧本地各自加分再无ID广播导致重复。现LanWorldSync按稳定初始位置ID映射；房主批准逐件各记一次，客人先请求w:dr→宿主确认w:da；重复请求/并发不重计。实测12枚全部拿完：两端Dust=12、dustAlive=0、collectedDust=12（非20+）；中途重复已确认d0仍2/2；灯芯1/1也同步。单人无WorldSync走原本地收集。
 > * 普通怪： beetles/moths稳定ID；本地Die发w:k:id，对端仍活着则真实执行一次击败并无回声；两端同时命中也幂等。实测房主杀beetle0→客人kills1/beetles3且IsDefeated；客人杀moth0→两端kills2/beetles3/moths0。

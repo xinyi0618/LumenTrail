@@ -1,0 +1,57 @@
+《跃光小径》全服排行榜 HTTP 404 根因与修复实测（回合271）
+============================================================
+
+一、用户截图对应错误
+全服榜标题下红字：“无法连接全服榜服务：HTTP/1.1 404 Not Found”；结算页：“全服榜暂不可用：无法连接全服榜服务：HTTP/1.1 404 Not Found”。
+这不是榜单为空，也不是玩家没联网或没有成绩，而是客户端请求到了一个没有排行榜路由的旧版本机 PayServer。
+
+二、现场证据与根因
+· 检查当前机器：存在 PID 160484 的 LumenTrailPayServer.exe，路径 D:\UnityProjects\PayServer_SandboxLive\LumenTrailPayServer.exe（旧开发测试目录），启动时间 18:24:20；监听 127.0.0.1:47810。不是最新随包目录里的程序。
+· GET http://127.0.0.1:47810/health 实际返回 200：{"ok":true,"service":"LumenTrailPayServer","version":"1.0.0","mode":"alipay_sandbox","sandbox":true}。
+· POST http://127.0.0.1:47810/api/endless/top 实际返回 HTTP 404 Not Found（旧进程没有 /api/endless/top、/api/endless/submit 路由）。
+· 随包新版单独在空闲端口47821试验：/api/endless/top 返回 HTTP 200、ok=true、total=2，有真实 entries（LumenAdmin 3393、xinyi 1829）。所以不是客户端解析错误、不是账本没有创建、不是服务端路由从未实现；是旧进程占住默认端口。
+· 游戏旧逻辑 LocalPayServerHost.Probe 只检查 /health 是否 2xx。旧版 /health 恰好也返回200，于是 EnsureRunning 判定“已有服务 ready”直接返回，不启动随包新版；随后 EndlessLeaderboard 把请求发到旧进程，得到404。 
+· 这也解释“老是连不上”：旧进程不是本次游戏启动的，可能是以前测试/旧目录/手动启动残留；新版启动时只要它还在听47810，就永远自动跳过自己的新版。仅关掉当前旧进程能暂时恢复，但下次遇到旧版仍会复发，所以本轮做了协议级兼容修复。
+
+三、产品修复
+1. PayServer 健康握手版本化（Tools/PayServer/PayServer.cs → 重新编译 LumenTrailPayServer.exe）
+   · Version 1.0.0 → 1.1.0；新增 ApiLevel=2。
+   · GET /health 仍保留 ok/service/version/mode/sandbox，新增 api:2、capabilities:["wallet","shop","orders","revive","leaderboard_v1"]。
+   · 现有钱包、购买、复活、订单/支付宝沙箱、/api/endless/top、/api/endless/submit及旧别名均保留；账本JSON字段和计分公式未变；仅健康元数据/版本更新。
+   · 新编译 exe SHA-256=2fcb52bff4beadcca0a31aac1b185161f96623556a67f8b7ced680712ba8a442（48128 bytes）。同步更新 Tools/PayServer/使用说明.txt 的版本、health和兼容说明。
+
+2. 客户端真实兼容性探测与自动切到新版（Assets/LumenTrail/Scripts/LocalPayServerHost.cs、ShopApi.cs）
+   · ShopApi拆出 ConfiguredEndpoint（环境变量/存档/默认值，原语义不变）与 RuntimeEndpoint（仅本次进程协商结果）。Endpoint getter优先RuntimeEndpoint，未设时完全走旧逻辑；支付、商城、复活、全服榜共用这一个端点。RuntimeEndpoint不写存档，不劫持远端地址。
+   · LocalPayServerHost.EnsureRunning只在配置端点为回环http/https时工作；/health 200不再直接算就绪，而是JsonUtility解析：必须 ok=true、service=="LumenTrailPayServer"、api>=2。旧进程缺api→Incompatible。
+   · 默认端点(http://127.0.0.1:47810)不兼容时，不结束/不杀旧进程（可能是玩家的另一个旧游戏或终端窗口，强杀有数据风险），而是按47811..47829顺序探测：有兼容新版则复用；第一个不可用空闲端口则自动拉起随包 LumenTrailPayServer.exe --port <该端口> --exit-with-pid <当前游戏PID>；等最多4.5秒并且只有新版api握手成功才写RuntimeEndpoint并去取榜。
+   · 完全干净时仍优先/默认47810，自动拉起与旧版一致并正常退出；显式环境变量/自定义非默认端点不会被偷偷改端口。并发调用有starting等待保护，防止主菜单预热与首次刷新同时各拉一个服务。
+   · 即使发生无法接管等极端情况，FriendlyLeaderboardError也把HTTP404翻译为可操作的旧服务占用说明，不再只显示晦涩的HTTP404。
+
+四、最终成品实测（不是只curl）
+候选最终编译：IL2CPP成功0错，GameAssembly.dll SHA-256=4eaa636d71673f75685986d3438464a14ecccbad33c9b67b1807fef4474a523d；LumenTrail.exe仍5b7d85f7…0d7a。新增环境门控LeaderboardCompatSelfTest仅LT_LEADERBOARD_COMPAT_TEST=1运行，正常启动不创建；真实调用LocalPayServerHost.EnsureRunning→EndlessLeaderboard.FetchTop→ShopApi.Endpoint。
+
+【场景A：确认旧服务占用47810时运行最终exe】
+· 为复现，在47810启动保留的旧二进制（路径D:\UnityProjects\PayServer_SandboxLive\LumenTrailPayServer.exe，health返回version1.0.0无api，/api/endless/top=404）。
+· 最终成品自检退出码0，输出：
+  before configured=http://127.0.0.1:47810 runtime=
+  after ensure endpoint=http://127.0.0.1:47811 runtime=http://127.0.0.1:47811 status=ready bundled port=47811 api=2 (fallback; incompatible service left untouched on 47810)
+  fetch ok=True total=2 entries=2 error=
+  first rank=1 user=LumenAdmin score=3393
+· Player.log [LocalPayServerHost] started native pid=299304 port=47811 dir=D:\UnityProjects\LumenTrail_Coop_Build\PayServer。
+· 游戏退出后：旧进程仍在原PID/原路径，仍监听47810；自动拉起的新版已随游戏退出，47811不再监听；没有进程泄漏或被误杀。leaderboard_compat_result.txt与完整Player.log已归档：111/星轨疾行_排行榜修复_旧版占端口_自动切换实测.txt 与 …_玩家日志.log；Tools/LeaderboardCompat_stale_*。
+
+【场景B：清理旧进程后的普通启动】
+· 识别并停止本次确认的旧进程后，默认47810空闲，无任何服务运行。重新启动同一最终exe自检退出码0：
+  before configured=http://127.0.0.1:47810 runtime=
+  after ensure endpoint=http://127.0.0.1:47810 runtime=http://127.0.0.1:47810 status=ready bundled port=47810 api=2
+  fetch ok=True total=2 entries=2 error=
+  first rank=1 user=LumenAdmin score=3393
+· 原生启动日志pid=339512 port=47810 dir=…\LumenTrail_Coop_Build\PayServer；游戏退出后自动服务计数0，不占端口，不残留。结果/日志：111/星轨疾行_排行榜修复_默认端口干净启动实测.txt与…_玩家日志.log；Tools/LeaderboardCompat_clean_*。
+
+【回归】
+· 同一候选exe运行完整UI/插件自检退出0；显示/热更/四插件/LAN/P2Hint正常，实际异常头0；采用显式测试端点47998时也会自动拉起新版，游戏退出remainingServers=0。当前测试存档全关已解锁所以锁定关卡截图分支跳过，不影响其原功能。最新built_plugin_selftest/Player.log与截图已更新到111与Tools。
+· 本机现场处理：确认旧D:\UnityProjects\PayServer_SandboxLive进程是测试残留后已停止，当前没有遗留LumenTrailPayServer在47810/47811占用。新版不改用户真实余额/存档；测试只用只读top接口，没有写入虚假排行榜成绩。
+
+五、边界
+· 验证是实际最终构建exe/实际本机HTTP/真实PayServer子进程；客户端 selftest直接验证的是排行榜实际读取路径成功（top解析到2条），未手工重拍游戏内刷新后的UI截图，但界面原先失败就是此请求返回404，现成功回调走同一套已存在渲染分支。
+· 本地排行榜只共享同一PayServer实例/同一台账；不是公网全服匹配，也不替用户修复断网/防火墙。兼容恢复不要求用户懂技术或改端口；新版会自己处理旧服务占端口。

@@ -1,0 +1,4 @@
+﻿before configured=http://127.0.0.1:47810 runtime=
+after ensure endpoint=http://127.0.0.1:47810 runtime=http://127.0.0.1:47810 status=ready bundled port=47810 api=2
+fetch ok=True total=2 entries=2 error=
+first rank=1 user=LumenAdmin score=3393

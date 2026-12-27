@@ -1,6 +1,6 @@
 提示：由游戏自动拉起的服务会附带 --exit-with-pid <游戏进程号>，游戏关闭后自动退出；手动双击或 bat 启动则保持常驻。
 
-LumenTrailPayServer · 月相充值 / 商店后端 v1.0.0
+LumenTrailPayServer · 月相充值 / 商店 / 全服榜后端 v1.1.0（health.api=2）
 ============================================================
 
 一、启动
@@ -37,7 +37,7 @@ LumenTrailPayServer · 月相充值 / 商店后端 v1.0.0
 
 三、接口（本机 HTTP JSON；正式使用请加 HTTPS/鉴权反代）
 ------------------------------------------------------------
-GET  /health
+GET  /health                      返回 service/version/api/capabilities；api>=2 才表示带全服榜接口
 POST /api/wallet                 {"user":"..."}
 POST /api/orders/create          {"user":"...","productId":"recharge_6","requestId":"..."}
 POST /api/orders/query           {"user":"...","orderId":"..."}
@@ -48,6 +48,11 @@ GET  /mock/pay?order=...         模拟沙箱收银台页面
 POST /mock/pay/confirm           form order=...（模拟确认）
 GET  /pay/return?out_trade_no=... 支付宝回跳说明页
 POST /api/alipay/notify          支付宝异步通知（form-urlencoded，需配置公钥）
+
+【回合271 兼容性修复】旧版 v1.0.0 的 /health 也返回 200，但没有 api 字段和 /api/endless/* 路由，
+  因此会被游戏误认为可用，排行榜请求就得到 HTTP 404。新版游戏先要求 service=LumenTrailPayServer 且 api>=2；
+  默认端口被旧版占用时不再当作就绪，也不结束旧进程，而是在 47811..47829 自动找/拉起随包新版并临时切换端点。
+  新服务仍与旧版共享同一套商城、订单、钱包和全服榜路由；只增加健康握手版本，不改变账本格式或既有接口。
 
 幂等：订单 requestId / 购买 requestId 重复提交不会重复扣月相或重复发货。
 账本按用户名存 pay_data.json（另有 .bak、写入用 .tmp 原子替换）。

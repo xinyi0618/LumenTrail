@@ -66,8 +66,10 @@ namespace LumenTrail
     {
         const string EndpointKey = "LumenTrail.ShopEndpoint";
         public const string DefaultEndpoint = "http://127.0.0.1:47810";
+        /// <summary>本次进程自动协商到的本机端点（例如旧版占用47810时的新版47811）；不写入存档，下次重新探测。</summary>
+        public static string RuntimeEndpoint { get; internal set; }
 
-        public static string Endpoint
+        public static string ConfiguredEndpoint
         {
             get
             {
@@ -75,6 +77,16 @@ namespace LumenTrail
                 if (!string.IsNullOrEmpty(env)) return env.TrimEnd('/');
                 var saved = SaveStore.GetGlobalString(EndpointKey, "");
                 return (string.IsNullOrEmpty(saved) ? DefaultEndpoint : saved).TrimEnd('/');
+            }
+        }
+
+        public static string Endpoint
+        {
+            get
+            {
+                // 自动协商结果只在本进程生效；支付、商城、复活和全服榜都走同一个已验证端点。
+                if (!string.IsNullOrEmpty(RuntimeEndpoint)) return RuntimeEndpoint.TrimEnd('/');
+                return ConfiguredEndpoint;
             }
             set { SaveStore.SetGlobalString(EndpointKey, (value ?? "").Trim().TrimEnd('/')); }
         }
