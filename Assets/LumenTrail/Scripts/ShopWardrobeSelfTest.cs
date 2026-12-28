@@ -121,6 +121,12 @@ namespace LumenTrail
                 Check(ShopAccount.Points == points0 && ShopAccount.ReviveCards == cards0 && ShopAccount.OwnsCompanionBunny && ShopAccount.OwnsTitleStar, "carry toggle costs nothing and changes no ownership/points/revive cards");
                 yield return Shot("wardrobe_07_bunny_carried_star_title");
                 shop.CloseForTest(); yield return WaitReal(.35f);
+                var mainVerify = FindObjectOfType<MainMenu>();
+                mainVerify.ApplyTabForTest(MainMenu.Tab.Characters); yield return WaitReal(.4f);
+                var badgeVerify = GameObject.Find("EquippedTitleBadge");
+                string badgeVerifyText = badgeVerify != null ? string.Join(" | ", badgeVerify.GetComponentsInChildren<Text>(true).Select(t => t.text).ToArray()) : "";
+                Check(badgeVerify != null && badgeVerify.activeInHierarchy && badgeVerifyText.Contains("星灯收藏家") && !badgeVerifyText.Contains("绒月旅人"), "restarted character page shows a dedicated visible title badge with persisted star title", badgeVerifyText);
+                yield return Shot("wardrobe_09_restart_character_page_title_badge");
                 yield return EnterFirstLevel();
                 if (GameManager.Instance == null) { Note("RESULT FAIL no gameplay"); yield return Finish(4); yield break; }
                 var comp = FindObjectOfType<ShopCompanion>(true);
@@ -166,9 +172,12 @@ namespace LumenTrail
             shop.CloseForTest(); yield return WaitReal(.4f);
             main = FindObjectOfType<MainMenu>();
             main.ApplyTabForTest(MainMenu.Tab.Characters); yield return WaitReal(.45f);
-            bool starOnCard = main.GetComponentsInChildren<Text>(true).Any(t => t != null && t.text.Contains("称号「星灯收藏家」"));
-            bool oldMoonOnCard = main.GetComponentsInChildren<Text>(true).Any(t => t != null && t.text.Contains("称号「绒月旅人」"));
+            bool starOnCard = main.GetComponentsInChildren<Text>(true).Any(t => t != null && t.text.Contains("星灯收藏家"));
+            bool oldMoonOnCard = main.GetComponentsInChildren<Text>(true).Any(t => t != null && t.text.Contains("绒月旅人"));
             Check(starOnCard && !oldMoonOnCard, "character page immediately shows selected star title and not old moon title", "star=" + starOnCard + " oldMoon=" + oldMoonOnCard);
+            var badge = GameObject.Find("EquippedTitleBadge");
+            string badgeText = badge != null ? string.Join(" | ", badge.GetComponentsInChildren<Text>(true).Select(t => t.text).ToArray()) : "";
+            Check(badge != null && badge.activeInHierarchy && badgeText.Contains("星灯收藏家") && badgeText.Contains("我 的 称 号") && badgeText.Contains("小物杂货可切换"), "prominent dedicated title badge shows selected title and where to switch it", badgeText);
             yield return Shot("wardrobe_04_character_page_star_title_after_switch");
 
             // 真的入关：已拥有但收起→组件仍只作纯装饰，SpriteRenderer必须关闭。

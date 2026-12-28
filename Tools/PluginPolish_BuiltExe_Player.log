@@ -13,7 +13,7 @@ Direct3D:
 <RI> Input initialized.
 <RI> Initialized touch support.
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-UnloadTime: 0.577200 ms
+UnloadTime: 0.530800 ms
 [Screen] 应用全屏 2560x1440（窗口分辨率记忆 2560x1440）
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
@@ -31,7 +31,7 @@ UnityEngine.Debug:Log(Object)
 LumenTrail.HotCodeRuntime:Initialize()
 LumenTrail.MainMenu:Start()
 
-[CloudAccount] 已恢复云会话：xinyi · rev 844
+[CloudAccount] 已恢复云会话：xinyi · rev 852
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.CloudAccount:RestoreSessionOnStartup()
@@ -39,9 +39,9 @@ LumenTrail.MainMenu:Start()
 
 Unloading 5 Unused Serialized files (Serialized files now loaded: 0)
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-UnloadTime: 1.187800 ms
+UnloadTime: 1.235100 ms
 Unloading 220 unused Assets to reduce memory usage. Loaded Objects now: 2100.
-Total: 1.301000 ms (FindLiveObjects: 0.108000 ms CreateObjectMapping: 0.029500 ms MarkObjects: 1.098100 ms  DeleteObjects: 0.065300 ms)
+Total: 1.492600 ms (FindLiveObjects: 0.138100 ms CreateObjectMapping: 0.033700 ms MarkObjects: 1.264000 ms  DeleteObjects: 0.056500 ms)
 
 [HotCode] AOT 内置规则：RequiredDust(0,12)=12（无热更代码包）
 UnityEngine.Logger:Log(LogType, Object)
@@ -50,7 +50,7 @@ LumenTrail.HotCodeRuntime:Initialize()
 LumenTrail.MainMenu:Start()
 
 Curl error 28: Connection timed out after 1000 milliseconds
-Curl error 7: Failed to connect to 127.0.0.1 port 47999 after 2025 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 47999 after 2046 ms: Could not connect to server
 Curl error 7: Failed to connect to 127.0.0.1 port 47999 after 2043 ms: Could not connect to server
 [HotUpdate] check 未连接更新服务（更新服务未连接（Cannot connect to destination host））；离线仍按 1.0.7 正常运行。
 UnityEngine.Logger:Log(LogType, Object)
@@ -69,8 +69,8 @@ LumenTrail.<HealthAsync>d__21:MoveNext()
 Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetException(Exception)
 UnityEngine.AsyncOperation:InvokeCompletionEvent()
 
-Curl error 28: Connection timed out after 1001 milliseconds
-[LocalPayServerHost] started native pid=123664 port=47998 dir=D:\UnityProjects\LumenTrail_Coop_Build\PayServer (CreateProcessW fallback after: ApplicationName='D:\UnityProjects\LumenTrail_Coop_Build\PayServer\LumenTrailPayServer.exe', CommandLine='--port 47998 --exit-with-pid 124556', CurrentDirectory='D:\UnityProjects\LumenTrail_Coop_Build\PayServer', Native error= Success)
+Curl error 28: Connection timed out after 1000 milliseconds
+[LocalPayServerHost] started native pid=113036 port=47998 dir=D:\UnityProjects\LumenTrail_Coop_Build\PayServer (CreateProcessW fallback after: ApplicationName='D:\UnityProjects\LumenTrail_Coop_Build\PayServer\LumenTrailPayServer.exe', CommandLine='--port 47998 --exit-with-pid 135632', CurrentDirectory='D:\UnityProjects\LumenTrail_Coop_Build\PayServer', Native error= Success)
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.<NegotiateOrLaunch>d__8:MoveNext()
@@ -83,7 +83,7 @@ Memory Statistics:
 [ALLOC_TEMP_TLS] TLS Allocator
   StackAllocators : 
     [ALLOC_TEMP_MAIN]
-      Peak usage frame count: [2.0 KB-4.0 KB]: 262 frames, [4.0 KB-8.0 KB]: 1361 frames, [8.0 KB-16.0 KB]: 8 frames, [16.0 KB-32.0 KB]: 1 frames, [0.5 MB-1.0 MB]: 1 frames, [1.0 MB-2.0 MB]: 1 frames, [2.0 MB-4.0 MB]: 1 frames
+      Peak usage frame count: [2.0 KB-4.0 KB]: 261 frames, [4.0 KB-8.0 KB]: 1371 frames, [8.0 KB-16.0 KB]: 8 frames, [16.0 KB-32.0 KB]: 1 frames, [0.5 MB-1.0 MB]: 1 frames, [1.0 MB-2.0 MB]: 1 frames, [2.0 MB-4.0 MB]: 1 frames
       Initial Block Size 4.0 MB
       Current Block Size 4.0 MB
       Peak Allocated Bytes 2.1 MB
@@ -121,7 +121,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 4]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 61.0 KB
+      Peak Allocated Bytes 2.6 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 27]
       Initial Block Size 256.0 KB
@@ -136,7 +136,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 17]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 54 B
+      Peak Allocated Bytes 61.0 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 3]
       Initial Block Size 256.0 KB
@@ -228,12 +228,12 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 0 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 21]
+    [ALLOC_TEMP_Job.Worker 26]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 26]
+    [ALLOC_TEMP_Job.Worker 21]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
@@ -241,7 +241,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 5]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 0 B
+      Peak Allocated Bytes 2.6 KB
       Overflow Count 0
     [ALLOC_TEMP_Background Job.Worker 14]
       Initial Block Size 32.0 KB
@@ -266,7 +266,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 13]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 50.6 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_EnlightenWorker] x 16
       Initial Block Size 64.0 KB
@@ -288,9 +288,9 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Background Job.Worker 7]
-      Initial Block Size 32.0 KB
-      Current Block Size 32.0 KB
+    [ALLOC_TEMP_Job.Worker 22]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_UnityGfxDeviceWorker]
@@ -298,15 +298,15 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 27.8 KB
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 22]
-      Initial Block Size 256.0 KB
-      Current Block Size 256.0 KB
+    [ALLOC_TEMP_Background Job.Worker 7]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 9]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 61.0 KB
+      Peak Allocated Bytes 0 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 8]
       Initial Block Size 256.0 KB
@@ -331,7 +331,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 10]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 61.0 KB
+      Peak Allocated Bytes 2.6 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 15]
       Initial Block Size 256.0 KB
@@ -343,12 +343,12 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 19]
+    [ALLOC_TEMP_Job.Worker 12]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 12]
+    [ALLOC_TEMP_Job.Worker 19]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
@@ -365,16 +365,16 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 1.3 MB
     [ALLOC_DEFAULT_MAIN]
-      Peak usage frame count: [32.0 MB-64.0 MB]: 1627 frames, [64.0 MB-128.0 MB]: 8 frames
+      Peak usage frame count: [32.0 MB-64.0 MB]: 1636 frames, [64.0 MB-128.0 MB]: 8 frames
       Requested Block Size 16.0 MB
       Peak Block count 4
       Peak Allocated memory 64.2 MB
       Peak Large allocation bytes 14.1 MB
     [ALLOC_DEFAULT_THREAD]
-      Peak usage frame count: [16.0 MB-32.0 MB]: 1635 frames
+      Peak usage frame count: [16.0 MB-32.0 MB]: 1599 frames, [32.0 MB-64.0 MB]: 45 frames
       Requested Block Size 16.0 MB
       Peak Block count 1
-      Peak Allocated memory 32.0 MB
+      Peak Allocated memory 32.1 MB
       Peak Large allocation bytes 26.6 MB
 [ALLOC_TEMP_JOB_1_FRAME]
   Initial Block Size 2.0 MB
@@ -397,19 +397,19 @@ Memory Statistics:
   Overflow Count (too large) 0
   Overflow Count (full) 0
 [ALLOC_GFX] Dual Thread Allocator
-  Peak main deferred allocation count 2
+  Peak main deferred allocation count 3
     [ALLOC_BUCKET]
       Large Block size 4.0 MB
       Used Block count 1
       Peak Allocated bytes 1.3 MB
     [ALLOC_GFX_MAIN]
-      Peak usage frame count: [16.0 MB-32.0 MB]: 1634 frames, [32.0 MB-64.0 MB]: 1 frames
+      Peak usage frame count: [16.0 MB-32.0 MB]: 1643 frames, [32.0 MB-64.0 MB]: 1 frames
       Requested Block Size 16.0 MB
       Peak Block count 3
       Peak Allocated memory 32.7 MB
       Peak Large allocation bytes 0 B
     [ALLOC_GFX_THREAD]
-      Peak usage frame count: [128.0 KB-256.0 KB]: 1635 frames
+      Peak usage frame count: [128.0 KB-256.0 KB]: 1644 frames
       Requested Block Size 16.0 MB
       Peak Block count 1
       Peak Allocated memory 129.7 KB
@@ -421,13 +421,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 1.3 MB
     [ALLOC_CACHEOBJECTS_MAIN]
-      Peak usage frame count: [2.0 MB-4.0 MB]: 1635 frames
+      Peak usage frame count: [2.0 MB-4.0 MB]: 1644 frames
       Requested Block Size 4.0 MB
       Peak Block count 1
       Peak Allocated memory 2.7 MB
       Peak Large allocation bytes 0 B
     [ALLOC_CACHEOBJECTS_THREAD]
-      Peak usage frame count: [32.0 KB-64.0 KB]: 1633 frames, [64.0 KB-128.0 KB]: 2 frames
+      Peak usage frame count: [32.0 KB-64.0 KB]: 1642 frames, [64.0 KB-128.0 KB]: 2 frames
       Requested Block Size 4.0 MB
       Peak Block count 1
       Peak Allocated memory 123.3 KB
@@ -439,13 +439,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 1.3 MB
     [ALLOC_TYPETREE_MAIN]
-      Peak usage frame count: [32.0 KB-64.0 KB]: 1635 frames
+      Peak usage frame count: [32.0 KB-64.0 KB]: 1644 frames
       Requested Block Size 2.0 MB
       Peak Block count 1
       Peak Allocated memory 45.2 KB
       Peak Large allocation bytes 0 B
     [ALLOC_TYPETREE_THREAD]
-      Peak usage frame count: [0-1.0 KB]: 1635 frames
+      Peak usage frame count: [0-1.0 KB]: 1644 frames
       Requested Block Size 2.0 MB
       Peak Block count 0
       Peak Allocated memory 0 B

@@ -6,6 +6,7 @@ CHECK_OK restart goods card shows bunny available to carry
 CHECK_OK restart goods cards show star equipped and moon switchable
 CHECK_OK click real carry button toggles bunny on and updates owned status notice=已携带「星屑旅伴 · 绒月兔」· 进入关卡后会漂游伴行（纯装饰，不影响数值）
 CHECK_OK carry toggle costs nothing and changes no ownership/points/revive cards
+CHECK_OK restarted character page shows a dedicated visible title badge with persisted star title 我 的 称 号   /   T I T L E | ✦  星灯收藏家  ✦ | 已佩戴 · 星灯商城 → 小物杂货可切换
 CHECK_OK real main-menu Start button available for in-level check
 CHECK_OK real gameplay scene loaded
 CHECK_OK carried bunny is actually visible in real level component=True enabled=True

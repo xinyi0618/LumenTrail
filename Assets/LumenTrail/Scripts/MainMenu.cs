@@ -1084,9 +1084,45 @@ namespace LumenTrail
             if (!string.IsNullOrEmpty(cur.signatureName)) sigName = cur.signatureName;
             var flavor = cur.description + "　招牌动作「" + sigName + "」";
             if (!string.IsNullOrEmpty(cur.heldPropName)) flavor += "　手持「" + cur.heldPropName + "」";
-            if (!string.IsNullOrEmpty(ShopAccount.EquippedTitle)) flavor += "　称号「" + ShopAccount.EquippedTitle + "」";
             AddInfoRow(infoCol, "", flavor, 17, UiKit.TextDim, FontStyle.Normal, 26f);
             AddInfoRow(infoCol, "", "能力：" + cur.AbilityText, 19, UiKit.Gold, FontStyle.Bold, 28f);
+            BuildEquippedTitleBadge();
+        }
+
+        /// <summary>
+        /// 角色页右侧的独立称号徽章。旧版只把称号混在底部灰色小字里几乎看不见；
+        /// 这里用金色标题牌明确显示“我的称号”，未佩戴时也指明去商城小物杂货选择。
+        /// </summary>
+        static RectTransform TitleBadgeBox(Transform parent, string name, float x, float y, float w, float h)
+        {
+            var rt = UiKit.Rect(parent, name);
+            UiKit.Place(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, -y), new Vector2(w, h));
+            return rt;
+        }
+
+        void BuildEquippedTitleBadge()
+        {
+            string equipped = ShopAccount.EquippedTitle;
+            var rt = UiKit.Rect(contentRoot, "EquippedTitleBadge");
+            UiKit.Place(rt, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-52f, 8f), new Vector2(340f, 112f));
+            Spawn(rt);
+            var bg = UiKit.Image(rt, new Color(0.095f, 0.085f, 0.175f, 0.97f), UiSkins.RoundedPanel);
+            bg.raycastTarget = false;
+            var stroke = UiKit.Rect(rt, "Stroke");
+            UiKit.Stretch(stroke);
+            var si = stroke.gameObject.AddComponent<Image>();
+            si.sprite = UiSkins.RoundedOutline;
+            si.type = Image.Type.Sliced;
+            si.color = string.IsNullOrEmpty(equipped) ? new Color(0.55f, 0.58f, 0.76f, 0.48f) : new Color(1f, 0.82f, 0.47f, 0.82f);
+            si.raycastTarget = false;
+            UiKit.Label(TitleBadgeBox(rt, "Caption", 0f, 10f, 340f, 24f), "我 的 称 号   /   T I T L E", 15,
+                new Color(0.74f, 0.77f, 0.94f, 0.9f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            string main = string.IsNullOrEmpty(equipped) ? "尚未佩戴称号" : "✦  " + equipped + "  ✦";
+            var title = UiKit.Label(TitleBadgeBox(rt, "EquippedTitleName", 0f, 37f, 340f, 42f), main, string.IsNullOrEmpty(equipped) ? 25 : 29,
+                string.IsNullOrEmpty(equipped) ? UiKit.TextDim : new Color(1f, 0.86f, 0.52f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.AddShadow(title, new Color(0.16f, 0.08f, 0.02f, 0.9f), 2f);
+            UiKit.Label(TitleBadgeBox(rt, "Hint", 0f, 82f, 340f, 22f), string.IsNullOrEmpty(equipped) ? "星灯商城 → 小物杂货 · 选择佩戴" : "已佩戴 · 星灯商城 → 小物杂货可切换",
+                14, new Color(0.69f, 0.76f, 0.9f, 0.9f), TextAnchor.MiddleCenter);
         }
 
         /// <summary>竖排信息行（VerticalLayoutGroup 驱动尺寸）。</summary>

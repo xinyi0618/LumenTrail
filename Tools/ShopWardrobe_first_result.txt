@@ -15,6 +15,7 @@ CHECK_OK after收起 button offers carry and status says hidden
 CHECK_OK hiding bunny keeps owned wallet and independent star title unchanged
 AFTER_BUTTONS companion='' title='star' points=170 cards=1
 CHECK_OK character page immediately shows selected star title and not old moon title star=True oldMoon=False
+CHECK_OK prominent dedicated title badge shows selected title and where to switch it 我 的 称 号   /   T I T L E | ✦  星灯收藏家  ✦ | 已佩戴 · 星灯商城 → 小物杂货可切换
 CHECK_OK real main-menu Start button available for in-level check
 CHECK_OK real gameplay scene loaded
 CHECK_OK real level hides bunny renderer after收起 even though ownership remains component=True enabled=False

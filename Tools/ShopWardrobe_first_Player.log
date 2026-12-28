@@ -13,7 +13,7 @@ Direct3D:
 <RI> Input initialized.
 <RI> Initialized touch support.
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-UnloadTime: 0.763200 ms
+UnloadTime: 0.615700 ms
 [Screen] 应用全屏 2560x1440（窗口分辨率记忆 2560x1440）
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
@@ -37,8 +37,8 @@ UnityEngine.Debug:LogWarning(Object)
 LumenTrail.CloudAccount:RestoreSessionOnStartup()
 LumenTrail.MainMenu:Start()
 
-Curl error 28: Connection timed out after 1001 milliseconds
-[LocalPayServerHost] started native pid=122392 port=47996 dir=D:\UnityProjects\wardrobe_selftest_runtime (CreateProcessW fallback after: ApplicationName='D:\UnityProjects\wardrobe_selftest_runtime\LumenTrailPayServer.exe', CommandLine='--port 47996 --exit-with-pid 126964', CurrentDirectory='D:\UnityProjects\wardrobe_selftest_runtime', Native error= Success)
+Curl error 28: Connection timed out after 1000 milliseconds
+[LocalPayServerHost] started native pid=123496 port=47996 dir=D:\UnityProjects\wardrobe_selftest_runtime (CreateProcessW fallback after: ApplicationName='D:\UnityProjects\wardrobe_selftest_runtime\LumenTrailPayServer.exe', CommandLine='--port 47996 --exit-with-pid 139872', CurrentDirectory='D:\UnityProjects\wardrobe_selftest_runtime', Native error= Success)
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.<NegotiateOrLaunch>d__8:MoveNext()
@@ -88,7 +88,7 @@ PrimeTween.PrimeTweenManager:update(List`1, Single, Single, Int32&, Nullable`1)
 PrimeTween.PrimeTweenManager:UpdateTweens(_UpdateType, Nullable`1, Nullable`1)
 PrimeTween.PrimeTweenManager:Update()
 
-Curl error 7: Failed to connect to 127.0.0.1 port 47899 after 2043 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 47899 after 2056 ms: Could not connect to server
 [HotUpdate] check 未连接更新服务（更新服务未连接（Cannot connect to destination host））；离线仍按 1.0.5 正常运行。
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
@@ -128,7 +128,7 @@ UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:Notice(String)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -137,7 +137,7 @@ UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -168,7 +168,7 @@ UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:Notice(String)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -177,7 +177,7 @@ UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -194,7 +194,7 @@ UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:Notice(String)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -203,7 +203,7 @@ UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -220,7 +220,7 @@ UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:Notice(String)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -229,7 +229,7 @@ UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -246,7 +246,7 @@ UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:Notice(String)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -255,7 +255,7 @@ UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.ShopPanel:ToggleCosmetic(String)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
@@ -295,6 +295,13 @@ LumenTrail.ShopWardrobeSelfTest:Note(String)
 LumenTrail.<Start>d__13:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
+[WARDROBESELFTEST] CHECK_OK prominent dedicated title badge shows selected title and where to switch it 我 的 称 号   /   T I T L E | ✦  星灯收藏家  ✦ | 已佩戴 · 星灯商城 → 小物杂货可切换
+UnityEngine.Logger:Log(LogType, Object)
+UnityEngine.Debug:Log(Object)
+LumenTrail.ShopWardrobeSelfTest:Note(String)
+LumenTrail.<Start>d__13:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
 [WARDROBESELFTEST] CHECK_OK real main-menu Start button available for in-level check
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
@@ -307,14 +314,14 @@ UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.SceneFlow:Load(String)
 LumenTrail.MainMenu:LoadLevel(Int32, Boolean)
-UnityEngine.Events.InvokableCall:Invoke()
+UnityEngine.Events.InvokableCall:Invoke(Object[])
 UnityEngine.Events.UnityEvent:Invoke()
 LumenTrail.<EnterFirstLevel>d__12:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
 Unloading 7 Unused Serialized files (Serialized files now loaded: 0)
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-UnloadTime: 1.188300 ms
+UnloadTime: 1.265000 ms
 [HotUpdate] 局内主题氛围装饰 1.0.5 mode=snow
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
@@ -329,9 +336,9 @@ LumenTrail.<EnterFirstLevel>d__12:MoveNext()
 UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
 Unloading 230 unused Assets to reduce memory usage. Loaded Objects now: 6981.
-Total: 1.639200 ms (FindLiveObjects: 0.334100 ms CreateObjectMapping: 0.070400 ms MarkObjects: 1.163900 ms  DeleteObjects: 0.070600 ms)
+Total: 1.942000 ms (FindLiveObjects: 0.473100 ms CreateObjectMapping: 0.061900 ms MarkObjects: 1.338800 ms  DeleteObjects: 0.068100 ms)
 
-[UniTask] 场景=LumenTrail_Level02 完成=178ms 场景=77ms 音频=40ms 音频就绪=24/24（新载 21）
+[UniTask] 场景=LumenTrail_Level02 完成=185ms 场景=72ms 音频=40ms 音频就绪=24/24（新载 21）
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.UniTaskLoadTelemetry:Finish(UniTaskLoadReport)
@@ -364,7 +371,7 @@ UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
 
 Unloading 3 Unused Serialized files (Serialized files now loaded: 0)
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-UnloadTime: 3.185500 ms
+UnloadTime: 3.121200 ms
 [HotCode] AOT 内置规则：RequiredDust(0,12)=12（无热更代码包）
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
@@ -378,9 +385,9 @@ LumenTrail.CloudAccount:RestoreSessionOnStartup()
 LumenTrail.MainMenu:Start()
 
 Unloading 299 unused Assets to reduce memory usage. Loaded Objects now: 3336.
-Total: 1.612600 ms (FindLiveObjects: 0.169000 ms CreateObjectMapping: 0.043100 ms MarkObjects: 1.187500 ms  DeleteObjects: 0.213000 ms)
+Total: 1.697100 ms (FindLiveObjects: 0.204100 ms CreateObjectMapping: 0.041600 ms MarkObjects: 1.239100 ms  DeleteObjects: 0.212100 ms)
 
-[UniTask] 场景=MainMenu 完成=172ms 场景=43ms 音频=0ms 音频就绪=24/24（新载 0）
+[UniTask] 场景=MainMenu 完成=175ms 场景=46ms 音频=0ms 音频就绪=24/24（新载 0）
 UnityEngine.Logger:Log(LogType, Object)
 UnityEngine.Debug:Log(Object)
 LumenTrail.UniTaskLoadTelemetry:Finish(UniTaskLoadReport)
@@ -418,7 +425,7 @@ Memory Statistics:
 [ALLOC_TEMP_TLS] TLS Allocator
   StackAllocators : 
     [ALLOC_TEMP_MAIN]
-      Peak usage frame count: [4.0 KB-8.0 KB]: 1272 frames, [8.0 KB-16.0 KB]: 1 frames, [16.0 KB-32.0 KB]: 131 frames, [32.0 KB-64.0 KB]: 56 frames, [64.0 KB-128.0 KB]: 1 frames, [128.0 KB-256.0 KB]: 7 frames, [0.5 MB-1.0 MB]: 3 frames, [1.0 MB-2.0 MB]: 2 frames, [2.0 MB-4.0 MB]: 1 frames
+      Peak usage frame count: [4.0 KB-8.0 KB]: 1258 frames, [8.0 KB-16.0 KB]: 1 frames, [16.0 KB-32.0 KB]: 144 frames, [32.0 KB-64.0 KB]: 47 frames, [64.0 KB-128.0 KB]: 1 frames, [128.0 KB-256.0 KB]: 7 frames, [0.5 MB-1.0 MB]: 3 frames, [1.0 MB-2.0 MB]: 2 frames, [2.0 MB-4.0 MB]: 1 frames
       Initial Block Size 4.0 MB
       Current Block Size 4.0 MB
       Peak Allocated Bytes 2.1 MB
@@ -456,14 +463,9 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 4]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 43.2 KB
+      Peak Allocated Bytes 18.0 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 27]
-      Initial Block Size 256.0 KB
-      Current Block Size 256.0 KB
-      Peak Allocated Bytes 54 B
-      Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 14]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
@@ -473,10 +475,15 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 14]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
     [ALLOC_TEMP_Job.Worker 3]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 39.9 KB
+      Peak Allocated Bytes 43.9 KB
       Overflow Count 0
     [ALLOC_TEMP_Background Job.Worker 12]
       Initial Block Size 32.0 KB
@@ -516,7 +523,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 2]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 43.9 KB
+      Peak Allocated Bytes 43.2 KB
       Overflow Count 0
     [ALLOC_TEMP_Background Job.Worker 3]
       Initial Block Size 32.0 KB
@@ -536,7 +543,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 11]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Background Job.Worker 4]
       Initial Block Size 32.0 KB
@@ -553,22 +560,22 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 6]
-      Initial Block Size 256.0 KB
-      Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+    [ALLOC_TEMP_Background Job.Worker 9]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 0]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 0 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 26]
+    [ALLOC_TEMP_Job.Worker 21]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 21]
+    [ALLOC_TEMP_Job.Worker 26]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
@@ -578,10 +585,10 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 18.0 KB
       Overflow Count 0
-    [ALLOC_TEMP_Background Job.Worker 9]
-      Initial Block Size 32.0 KB
-      Current Block Size 32.0 KB
-      Peak Allocated Bytes 54 B
+    [ALLOC_TEMP_Job.Worker 6]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 2.7 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 25]
       Initial Block Size 256.0 KB
@@ -601,7 +608,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 13]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_EnlightenWorker] x 16
       Initial Block Size 64.0 KB
@@ -616,14 +623,14 @@ Memory Statistics:
     [ALLOC_TEMP_Background Job.Worker 2]
       Initial Block Size 32.0 KB
       Current Block Size 32.0 KB
-      Peak Allocated Bytes 68 B
-      Overflow Count 0
-    [ALLOC_TEMP_Background Job.Worker 7]
-      Initial Block Size 32.0 KB
-      Current Block Size 32.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 28]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 54 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 22]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
       Peak Allocated Bytes 54 B
@@ -633,15 +640,15 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 27.8 KB
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 22]
-      Initial Block Size 256.0 KB
-      Current Block Size 256.0 KB
+    [ALLOC_TEMP_Background Job.Worker 7]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 9]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+      Peak Allocated Bytes 2.7 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 8]
       Initial Block Size 256.0 KB
@@ -651,7 +658,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 7]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+      Peak Allocated Bytes 43.2 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 23]
       Initial Block Size 256.0 KB
@@ -661,12 +668,12 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 1]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 47.0 KB
+      Peak Allocated Bytes 48.4 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 10]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 54 B
+      Peak Allocated Bytes 2.7 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 15]
       Initial Block Size 256.0 KB
@@ -681,7 +688,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 12]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 2.6 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 19]
       Initial Block Size 256.0 KB
@@ -694,22 +701,22 @@ Memory Statistics:
       Peak Allocated Bytes 258 B
       Overflow Count 0
 [ALLOC_DEFAULT] Dual Thread Allocator
-  Peak main deferred allocation count 505
+  Peak main deferred allocation count 580
     [ALLOC_BUCKET]
       Large Block size 4.0 MB
       Used Block count 1
       Peak Allocated bytes 2.8 MB
     [ALLOC_DEFAULT_MAIN]
-      Peak usage frame count: [32.0 MB-64.0 MB]: 1471 frames, [64.0 MB-128.0 MB]: 3 frames
+      Peak usage frame count: [32.0 MB-64.0 MB]: 1461 frames, [64.0 MB-128.0 MB]: 3 frames
       Requested Block Size 16.0 MB
       Peak Block count 4
-      Peak Allocated memory 71.3 MB
+      Peak Allocated memory 71.1 MB
       Peak Large allocation bytes 14.1 MB
     [ALLOC_DEFAULT_THREAD]
-      Peak usage frame count: [16.0 MB-32.0 MB]: 1448 frames, [32.0 MB-64.0 MB]: 26 frames
+      Peak usage frame count: [16.0 MB-32.0 MB]: 1412 frames, [32.0 MB-64.0 MB]: 52 frames
       Requested Block Size 16.0 MB
       Peak Block count 1
-      Peak Allocated memory 34.3 MB
+      Peak Allocated memory 34.5 MB
       Peak Large allocation bytes 26.6 MB
 [ALLOC_TEMP_JOB_1_FRAME]
   Initial Block Size 2.0 MB
@@ -738,13 +745,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 2.8 MB
     [ALLOC_GFX_MAIN]
-      Peak usage frame count: [16.0 MB-32.0 MB]: 1474 frames
+      Peak usage frame count: [16.0 MB-32.0 MB]: 1464 frames
       Requested Block Size 16.0 MB
       Peak Block count 2
       Peak Allocated memory 24.9 MB
       Peak Large allocation bytes 0 B
     [ALLOC_GFX_THREAD]
-      Peak usage frame count: [128.0 KB-256.0 KB]: 1049 frames, [256.0 KB-0.5 MB]: 235 frames, [1.0 MB-2.0 MB]: 190 frames
+      Peak usage frame count: [128.0 KB-256.0 KB]: 1034 frames, [256.0 KB-0.5 MB]: 236 frames, [0.5 MB-1.0 MB]: 1 frames, [1.0 MB-2.0 MB]: 193 frames
       Requested Block Size 16.0 MB
       Peak Block count 1
       Peak Allocated memory 1.9 MB
@@ -756,13 +763,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 2.8 MB
     [ALLOC_CACHEOBJECTS_MAIN]
-      Peak usage frame count: [2.0 MB-4.0 MB]: 1471 frames, [4.0 MB-8.0 MB]: 3 frames
+      Peak usage frame count: [2.0 MB-4.0 MB]: 1461 frames, [4.0 MB-8.0 MB]: 3 frames
       Requested Block Size 4.0 MB
       Peak Block count 2
       Peak Allocated memory 4.1 MB
       Peak Large allocation bytes 0 B
     [ALLOC_CACHEOBJECTS_THREAD]
-      Peak usage frame count: [32.0 KB-64.0 KB]: 1044 frames, [64.0 KB-128.0 KB]: 1 frames, [1.0 MB-2.0 MB]: 1 frames, [8.0 MB-16.0 MB]: 237 frames, [16.0 MB-32.0 MB]: 191 frames
+      Peak usage frame count: [32.0 KB-64.0 KB]: 1030 frames, [64.0 KB-128.0 KB]: 1 frames, [8.0 MB-16.0 MB]: 239 frames, [16.0 MB-32.0 MB]: 194 frames
       Requested Block Size 4.0 MB
       Peak Block count 6
       Peak Allocated memory 30.5 MB
@@ -774,13 +781,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 2.8 MB
     [ALLOC_TYPETREE_MAIN]
-      Peak usage frame count: [32.0 KB-64.0 KB]: 1474 frames
+      Peak usage frame count: [32.0 KB-64.0 KB]: 1464 frames
       Requested Block Size 2.0 MB
       Peak Block count 1
       Peak Allocated memory 45.2 KB
       Peak Large allocation bytes 0 B
     [ALLOC_TYPETREE_THREAD]
-      Peak usage frame count: [0-1.0 KB]: 1050 frames, [1.0 KB-2.0 KB]: 424 frames
+      Peak usage frame count: [0-1.0 KB]: 1036 frames, [1.0 KB-2.0 KB]: 428 frames
       Requested Block Size 2.0 MB
       Peak Block count 1
       Peak Allocated memory 1.1 KB
