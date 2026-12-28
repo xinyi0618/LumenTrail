@@ -1,0 +1,35 @@
+《跃光小径》回合275：退出关卡后反复出现的空圆角辉光框——根因修复与最终exe实测
+===================================================================================
+一、用户反馈
+截图显示主菜单导航栏下方出现一个宽约1050、带金色径向辉光、深紫圆角底板的空框；用户：“这个是每次退出关卡都会弹出的一个框 没什么用还影响观看 你必须得解决掉。”
+结论：不是称号徽章、不是饰品特效、不是用户操作问题；是主菜单每次构建时主动显示了一个空字符串提示。
+
+二、精确根因
+1) MainMenu.BuildAll → BuildUiManager(root)（MainMenu.cs）创建UiManager与ToastPanel（继承BasePanel的UI提示面板）。
+2) 旧代码在注册前调用 `toastPanel.ShowMessage("");`，注释原意“先构建一次再隐藏”。但ToastPanel.ShowMessage并不把空字符串视为隐藏：
+   EnsureInit(); messageText.text=""; gameObject.SetActive(true); group.alpha=1f; showTimer=lifeTime(1.8f)。
+   Awake/OnBuild时原设alpha0，这一步直接设为1，整块底板与Glow被绘制出来。
+3) ToastPanel.Update在showTimer>0时每秒扣unscaledDeltaTime维持显示；到0后alpha每秒减3.2约0.31秒才Hide。因此每次主菜单构建/重进都会出现约2.1秒的“无字空框”。
+4) 退出关卡使用SceneFlow.Load重新加载MainMenu，新实例Start→BuildAll→BuildUiManager再次ShowMessage("")，所以正好每次退出关卡都复现。启动进主菜单、回到主菜单/重新登录同样会触发。截图里的圆角深色底板+中央金色椭圆光晕正是ToastPanel.OnBuild的bg+glow+stroke，不是文字阴影。
+5) 其余正常短提示走的是MainMenu.ShowToast(string)→独立toastText/计时器；GameHud自己也有带文字的ToastBg，只有有消息才计时显示。问题限定在UiManager.ToastPanel被空消息初始化这一处。
+
+三、修复（最终生效）
+· Assets/LumenTrail/Scripts/MainMenu.cs：BuildUiManager中删除对空消息的ShowMessage("")调用，改为AddComponent初始化完成后 `toastPanel.Hide();`。注释明确禁止用空消息做预热，因为会点亮无字底板。
+· Assets/LumenTrail/Scripts/ToastPanel.cs：ShowMessage入口加空值守卫：msg为null/空串/纯空白时只清空messageText并Hide()，绝不SetActive(true)或把alpha置1；只有真正非空文字才走原显示、倒计时、淡出逻辑。防御未来任何调用方传空。
+· 新增Assets/LumenTrail/Scripts/ToastReturnSelfTest.cs：仅LT_TOAST_SELFTEST=1环境变量时创建，正常启动不参与。真实最终exe用隔离临时存档与临时PayServer目录，不改真实玩家进度。
+
+四、最终IL2CPP构建与最终exe实测
+最终构建Succeeded错误0；GameAssembly.dll SHA-256=9a948c1abbc3e3e0c47493761b1f6898127d2ec64940a77944761402f89ef29f；exe stub仍5b7d…43d7a；PayServer仍v1.2.0/api3 7391a5f2…541a866未改。
+最终exe LT_TOAST_SELFTEST=1：exit=0，RESULT PASS，15/15 CHECK_OK，实际异常头0，4张2560×1600真实截图。
+ 1) 主菜单一启动：ToastPanel对象存在但activeInHierarchy=false、IsVisible=false、Text空。没有空框。截图toast_return_01（整屏干净）。
+ 2) 正向回归：调用主菜单同一ToastPanel.ShowPanelToast("提示自检：这是一条正常文字")→active=true且文本真实可见；截图上深色圆角框内正确显示该文字（toast_return_02）；2.8秒真实时间后已自动淡出且active=false。证明修复没有把正常提示功能删坏。
+ 3) 空值防御：再调用ShowPanelToast("")与纯空白"  　"，面板均保持隐藏，AFTER_EMPTY_GUARD active=false alpha=0.00。
+ 4) 真实路径：真正点主菜单StartBtn→加载实际关卡→等待开场→gm.TogglePause()实际暂停→从当前active按钮找到“返回主菜单”并onClick.Invoke()→SceneFlow加载新MainMenu。日志PAUSE_RETURN button='返回主菜单' gmPaused=True；新实例main!=旧main、只剩1个ToastPanel、active=false alpha=0.00、timescale1。立即截图toast_return_03：原来空框所在的导航栏下方已完全干净、无空白圆角框或光晕。
+ 5) 旧bug表现约2.1秒；返回后0.5秒再测仍隐藏，再等到约1.25秒仍隐藏（toast_return_04），不是因为测量恰逢淡出。主菜单功能与关卡卡背景正常。
+ 6) 最终构建旧UI/四插件综合回归exit0、实际异常头0、无服务残留；未破坏正常主菜单文字提示、商店钱包到账反馈等。
+证据：111根目录与Tools“星轨疾行_退关空提示修复_01…04”；Tools/ToastReturn_result.txt、ToastReturn_Player.log为最终exe原始结果/日志。
+
+五、边界与可见影响
+· 这是“空消息被显示”的真bug，不是审美调整：空框完全没有文字和交互用途，现已从生命周期根源关闭，不靠缩短时间、透明遮盖或延后截图绕过。
+· 正常非空Toast提示仍保留原显示时长/淡出；用户主动切页等产生的真实文字提示不属于空框。没有改动GameHud的有字提示、广告视频、登录逻辑、商店逻辑或数值存档。
+· 最终包已更新为9a948c1a…f29f构建；旧“回合274徽章包”的GameAssembly b19f…被本包替代，但称号金色徽章与其他已验收功能全部包含。之前GitHub断网期间的本地提交也在当前源内；本次最终推送状态以交付时origin/main查询为准。

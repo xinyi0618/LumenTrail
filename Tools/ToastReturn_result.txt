@@ -1,0 +1,20 @@
+﻿START main=True toastPanel=True active=False unscaled=4.06
+CHECK_OK fresh main menu ToastPanel exists but is hidden (no empty rounded glow bar) active=False text=''
+CHECK_OK non-empty UiManager toast still shows real text text=提示自检：这是一条正常文字
+CHECK_OK real non-empty toast still auto-fades and hides active=False
+CHECK_OK empty toast request stays hidden
+CHECK_OK whitespace-only toast request stays hidden
+AFTER_EMPTY_GUARD active=False alpha=0.00
+CHECK_OK real Start button available
+CHECK_OK actual level loaded
+CHECK_OK actual pause menu opened in level
+CHECK_OK real in-game pause button '返回主菜单' found
+PAUSE_RETURN button='返回主菜单' gmPaused=True
+CHECK_OK SceneFlow returned to MainMenu after real pause-menu button click
+AFTER_RETURN main=True panels=1 active=False alpha=0.00 timescale=1
+CHECK_OK new main menu instance loaded
+CHECK_OK after real level exit no empty ToastPanel or glow box is active panels=1 active=False
+CHECK_OK hidden panel contains no stray message text
+CHECK_OK still no empty glow half a second after return
+CHECK_OK still no empty glow around1.25 seconds after return (old ghost lasted~2.1s)
+RESULT PASS

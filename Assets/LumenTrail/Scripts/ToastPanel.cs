@@ -65,6 +65,15 @@ namespace LumenTrail
         {
             EnsureInit();
 
+            // 空提示不是“显示一条空消息”，而是根本不该出现。旧调用 ShowMessage("") 会把
+            // 圆角底板＋金色辉光以 alpha=1 显示 1.8 秒，造成每次加载/返回主菜单的无字空框。
+            if (string.IsNullOrWhiteSpace(msg))
+            {
+                if (messageText != null) messageText.text = "";
+                Hide();
+                return;
+            }
+
             if (messageText != null)
             {
                 messageText.text = msg;

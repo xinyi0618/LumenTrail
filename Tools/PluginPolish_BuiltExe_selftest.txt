@@ -3,9 +3,9 @@ MAIN theme=1.0.7 overrides=24 menu=True diagnosticsInstalled=True consoleOpen=Fa
 CODEX_AT_220MS revealGroups=28 (mid-reveal expected alpha<1 if PrimeTween active)
 CODEX_SETTLED groups=28 minAlpha=1.000 maxScaleErr=0.0000 grayscaleLocked=1 scrollVertical=True rail=True
 SHOP rootAlpha=1.000 revealCanvasGroups=5 rechargeCards=4 uiEffectCount=1
-REWARD header=月相  180 pulseScale=1.008 burst=True ui=True psAlive=14 burstChildren=3
+REWARD header=月相  152 pulseScale=1.008 burst=True ui=True psAlive=14 burstChildren=3
 REWARD_AFTER_1_65S burstExists=False pulseScale=1.000
 DEBUG_SHOWN open=True popupEnabled=False
 DEBUG_HIDDEN open=False
-LAN p2=x=530..1390 y=820..924 toast=x=380..1540 y=948..1008 fontSize=24 prefW=576 prefH=26 p2Hint='4心 · 踏雪寻珍'
+LAN p2=x=507..1413 y=895..1005 toast=x=349..1571 y=1030..1093 fontSize=24 prefW=559 prefH=25 p2Hint='4心 · 踏雪寻珍'
 LEVELS skipped: all levels unlocked in this test profile

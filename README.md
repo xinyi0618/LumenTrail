@@ -4,7 +4,13 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 
 仓库：https://github.com/xinyi0618/LumenTrail
 
-> **2026-12-25 月相商城扩展（最新）**
+> **2026-12-28 回合275·修掉每次退出关卡回主菜单都弹出的无字空圆角辉光框（真正最新，最终构建）**
+> * 用户截图确认：导航栏下方宽约1050的深色圆角空底板+金色辉光，无文字、影响观看、每次退关复现。根因是`MainMenu.BuildUiManager`初始化`ToastPanel`时调用`ShowMessage("")`；该方法把空串也当消息，SetActive(true)并把CanvasGroup.alpha从0设1、计时1.8s+淡出≈2.1s。每次退关重新加载MainMenu→Start→BuildAll→BuildUiManager，便再次点亮；不是视频/广告/称号/联机或用户操作。
+> * 修复：`MainMenu.BuildUiManager`只AddComponent/OnBuild后调用`toastPanel.Hide()`，不再用空消息预热；`ToastPanel.ShowMessage`入口若null/空串/纯空白则清空并Hide，绝不够亮底板/启动计时。真实非空提示仍正常显示与自动淡出；普通MainMenu.ShowToast及GameHud有字提示未改。
+> * 最终IL2CPP构建Succeeded错误0，GameAssembly.dll=`9a948c1abbc3e3e0c47493761b1f6898127d2ec64940a77944761402f89ef29f`。最终exe LT_TOAST_SELFTEST=1 exit0 RESULT PASS 15/15 CHECK_OK 实异常0。实际流程：主菜单初始ToastPanel隐藏/alpha0；调用非空文字正常显示且2.8s后已淡出隐藏；空串与纯空白请求都被忽略；真点StartBtn进关→实际gm.TogglePause→找到并点击真实“返回主菜单”按钮→SceneFlow回新MainMenu：仅1个ToastPanel且active=false alpha0、时标1，旧bug应持续约2.1秒，返回后0.5s及约1.25s仍隐藏，整屏截图干净。最终构建旧UI/四插件回归exit0异常0。
+> * 证据：111/Tools“星轨疾行_退关空提示修复_01…04”（01初始干净、02非空提示有字正常、03真实暂停退关后无框、04等待1.25s仍无框）；Tools/ToastReturn_result.txt、ToastReturn_Player.log；报告`星轨疾行_回合275_退关空提示框修复报告.txt`。本包包含回合274称号金徽章与小物切换，最终登录/广告/商店测试均沿用之前证据；正常启动不创建环境门控自检。
+
+> **2026-12-25 月相商城扩展（历史）**
 > * 游戏内货币统一为「月相 ☾」；`ShopAccount.cs` / `ShopApi.cs` / `ShopPanel.cs` / `ShopPerks.cs`。
 > * 主菜单右上新增「☾ 月相 N · 商城」入口 → 全屏「星灯小铺」：月相充值 / 角色橱窗 / 小物杂货。
 > * 角色数据库现为 **8 位**：4 位常驻 + 4 位月相女性付费角色（星绒＝首充6元赠；露汐/夜祈/霜绯＝☾188 或 ¥18.8）。
@@ -47,7 +53,7 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 >   详见 `Tools/复活卡扣减同步说明.txt` 与 `复活卡扣减同步_用过不回涨_最终实测报告.txt`。
 > * 下文部分早期段落仍写 4 角色/32 clips，属于历史说明；以本节与上述两份月相文档为准。
 
-> **2026-12-28 回合274·修复商店三件永久装饰没地方切换：绒月兔可携带/收起，两个称号可互切/取下并即时生效（真正最新）**
+> **2026-12-28 回合274·修复商店三件永久装饰没地方切换：绒月兔可携带/收起，两个称号可互切/取下并即时生效（历史；称号徽章和装饰切换保留）**
 > * 实查目录：唯一进关跟随挂件是「星屑旅伴·绒月兔」；另两件是称号「绒月旅人」「星灯收藏家」。旧版三件已拥有后全是无回调灰按钮“已收入小铺衣柜”，兔只要拥有就强制显示，称号按固定月优先，没有任何穿戴/切换入口。
 > * 新增`ShopWardrobe`账号级外观偏好（`Shop.Equipped.Companion=bunny|none`、`Shop.Equipped.Title=moon|star|none`），读取时核验所有权；旧档保留原默认：拥有兔默认携带、同时拥有两称号月优先。未购不可用，不扣月相/不丢所有权、不改PayServer账本和数值。
 > * 小物杂货卡片：绒月兔已拥有显示绿色“✓ 伴游中·点此收起”或紫色“携带绒月兔伴游”；称号显示“✓ 佩戴中·点此取下”或“切换佩戴此称号”。实际点击可月→星→取下→星/月来回切；购买成功自动佩戴；`ShopAccount.EquippedTitle`/角色页立即读当前称号。`ShopCompanion`在关卡内按携带偏好显示或隐藏SpriteRenderer；收起仅隐藏，不拆角色物理、无自身碰撞/刚体/伤害。

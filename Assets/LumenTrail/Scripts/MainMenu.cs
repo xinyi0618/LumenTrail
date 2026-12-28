@@ -2491,8 +2491,9 @@ namespace LumenTrail
             var toastRt = UiManager.CreatePanel(root, "ToastPanel");
             toastPanel = toastRt.gameObject.AddComponent<ToastPanel>();
 
-            // 先构建一次内容（BasePanel 的 OnBuild），再隐藏
-            toastPanel.ShowMessage("");
+            // AddComponent时BasePanel.Awake已完成OnBuild。这里只隐藏；不能调用ShowMessage("")，
+            // 那会让一个无文字的辉光底板每次主菜单构建都显示约2秒（退出关卡后反复出现）。
+            toastPanel.Hide();
 
             uiManager.Register(toastPanel);
         }
