@@ -1,0 +1,16 @@
+﻿START main=True user=xinyi screen=1600x1000 aspect=1.600
+SERVICE ready existing selected port=47995 api=3
+CLOSE_RECT corners=1368.3,880.0..1576.7,920.0 screen=1600x1000 rectSize=250.0x48.0 label='✕ 返回主菜单' preferred=121.2x20.4
+CHECK_OK CloseShop rect fully inside actual screen at 1600x1000 right=1576.7 bottom=880.0
+CHECK_OK right anchored gap equals intended reserve (~28 logical px scaled), not clipped off-screen gap=23.3
+CHECK_OK return button is enabled and receives raycasts
+CHECK_OK full 返回主菜单 text fits inside button width preferredW=121.2 rectW=250.0
+ALL_ACTIVE_BUTTONS inside=7/7 outside=
+CHECK_OK all active shop buttons including sidebar tabs and rightmost recharge Buy button fit actual screen inside=7/7
+VERSION_RECT right=1550.0 screenW=1600
+CHECK_OK right-hand shop version/footer text fits inside screen
+SHOP_MODE_TEXT sandboxUi=True mockUi=False pointsShown=1392
+CHECK_OK ShopPanel really reports connected Alipay sandbox mode, not local mock points=1392
+CHECK_OK legacy live sandbox ledger restored for xinyi (1392 points) points=1392
+CHECK_OK real click on fully visible 返回主菜单 button closes shop back to main menu
+RESULT PASS

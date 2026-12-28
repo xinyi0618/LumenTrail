@@ -1,0 +1,15 @@
+﻿START main=True user=xinyi screen=1920x1080 aspect=1.778
+SERVICE ready existing selected port=47996 api=3
+CLOSE_RECT corners=1642.0,936.0..1892.0,984.0 screen=1920x1080 rectSize=250.0x48.0 label='✕ 返回主菜单' preferred=126.0x21.0
+CHECK_OK CloseShop rect fully inside actual screen at 1920x1080 right=1892.0 bottom=936.0
+CHECK_OK right anchored gap equals intended reserve (~28 logical px scaled), not clipped off-screen gap=28.0
+CHECK_OK return button is enabled and receives raycasts
+CHECK_OK full 返回主菜单 text fits inside button width preferredW=126.0 rectW=250.0
+ALL_ACTIVE_BUTTONS inside=7/7 outside=
+CHECK_OK all active shop buttons including sidebar tabs and rightmost recharge Buy button fit actual screen inside=7/7
+VERSION_RECT right=1860.0 screenW=1920
+CHECK_OK right-hand shop version/footer text fits inside screen
+SHOP_MODE_TEXT sandboxUi=False mockUi=True pointsShown=0
+CHECK_OK mock-mode package still reports mock when no live profile was applied
+CHECK_OK real click on fully visible 返回主菜单 button closes shop back to main menu
+RESULT PASS

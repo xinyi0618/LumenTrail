@@ -1,0 +1,34 @@
+《跃光小径》回合276：月相充值/支付宝沙箱失联 + 星灯小铺“返回主菜单”被裁切 修复报告
+=============================================================================================
+一、用户反馈（两张证据截图）
+1) 资源管理器停在 D:\UnityProjects\PayServer_SandboxLive，旧版 LumenTrailPayServer.exe（46080字节/12-26）被选中。用户：现在点这个没反应，之前会打开一个文件然后可以充值；现在支付宝沙箱支付也用不了，只能模拟支付。
+2) 小铺右上“月相202”下方“✕ 返回主菜单”的圆角按钮/文字被屏幕右边裁掉。
+
+二、支付宝沙箱：实查结论（不是密钥坏了，也不是支付宝沙箱关停）
+· 用户原目录 D:\UnityProjects\PayServer_SandboxLive 仍是真正沙箱：配置 mode=alipay_sandbox、原 appId/sellerId、pay_keys 下两把原有RSA密钥、live_sandbox_pay_data.json；旧服务 stdout/历史订单有支付宝 tradeNo 的真沙箱记录。本次未打印/未改密钥。
+· 但最终随包游戏 D:\作业\game\111\LumenTrail_v1.0.1_Windows\PayServer\pay_config.json 默认 mode=mock；运行中进程正是随包新版 v1.2.0（50176字节）以 `--port 47810 --exit-with-pid 10644` 自动拉起；GET http://127.0.0.1:47810/health 返回 mode=mock。旧 PayServer_SandboxLive 的旧exe也想监听47810，端口已被新版随包mock占用；旧版协议也早于当前客户端要求的api>=3。因此双击旧exe无窗口/无反应，游戏只看到mock，充值只出现“确认已付款”的模拟按钮。根因是发布默认profile与用户旧沙箱profile分离、旧exe被随包新服务替代，不是账号/余额/金币或支付宝证书失效。
+· 新版v1.2.0本身支持真实沙箱，未降级：在隔离目录 D:\UnityProjects\sandbox_v12_probe 用随包50176字节exe+旧沙箱配置/旧密钥/旧账本副本、仅换测试端口47995与临时账本启动，实测health={version:1.2.0,api:3,mode:alipay_sandbox,sandbox:true}；POST /api/wallet xinyi→ok=true,points=1392,reviveCards=0,ownedCharacters=[xingrong,feiye,luxi,shuangfei],revision=9，与旧live账本一致；POST /api/orders/create user=xinyi productId=recharge_6 requestId=测试幂等串→ok=true,orderId=LT261228070842a96817d5,status=pending,mode=alipay_sandbox；返回954字符真实签名URL：host=openapi-sandbox.dl.alipaydev.com,path=/gateway.do,method=alipay.trade.page.pay,app_id有值,sign_type=RSA2,sign长344字符,biz_content={out_trade_no同上,total_amount=6.00,product_code=FAST_INSTANT_TRADE_PAY}；下单后钱包仍1392未误加。未实际付款/未伪造到账，不声称已跑真实资金支付；这是实际v1.2生成的沙箱收银台URL与账本核验路径。后续付款完成仍由PayServer调alipay.trade.query用支付宝公钥验签、状态/金额都匹配且订单幂等后才入账，客户端不能直接加月相。
+
+三、沙箱恢复方案（已落地本机可运行目录；不把私钥塞进公开压缩包）
+· 新增 Tools/AlipaySandboxSwitch/启用支付宝沙箱支付.bat + .ps1（随包根目录副本）。用法：完全退出游戏（旧mock服务随之退出）→双击“启用支付宝沙箱支付.bat”→再启动 LumenTrail.exe。
+· 脚本定位本机已有 D:\UnityProjects\PayServer_SandboxLive 的配置/两把密钥/旧live账本；只在用户本机随包 PayServer 内写入配置/密钥及首次迁移的 live_sandbox_pay_data.json，并保留原mock配置备份 pay_config.mock.backup.json、原mock账本 pay_data.json。已有沙箱账本时以后不覆盖，避免丢失真实新支付。脚本不打印密钥、不杀游戏、不把密钥加进源码/发布ZIP/RAR；建议正常关闭游戏后运行。
+· 已在一次性副本 sandbox_switch_test_root 实测脚本exit0：配置mode=alipay_sandbox、appId有值、dataFile=live_sandbox_pay_data.json、port47810；两把pem确由本机旧目录复制且SHA一致（不显示内容）；live账本副本与旧账本逐字节SHA一致；旧mock配置备份存在。正式安装目录按相同步骤配置，压缩包本身默认仍安全mock，不含任何真实私钥。旧 PayServer_SandboxLive 文件夹未改写；以后不要单独双击它的旧exe，让新版v1.2.0随游戏自动启动即可。
+· 账本说明：旧 live 账本里 xinyi 是1392月相/复活卡0；近两天误用mock的 pay_data.json 里 xinyi 是202月相/复活卡2并有mock中购买的装饰。这两本是不同账本，不能悄悄相加或伪造余额。本次本机沙箱profile使用原live账本恢复1392和它自己的记录；mock账本与配置未删除、另存备份。切回后商城以服务端live账本为准，mock中的月相/装饰镜像会随同步被服务端值更新；若想继续使用mock进度，可在退出游戏后恢复 pay_config.mock.backup.json 并选择 mock 的 pay_data，而不是混账。
+
+四、小铺返回按钮/整栏在16:10被裁切：根因与修复
+· ShopPanel.BuildChrome 以前使用通用 UiKit.CreateCanvas（matchWidthOrHeight=0.5 折中缩放），小铺所有控件却按1920逻辑宽绝对坐标排版。16:10屏幕下逻辑宽只剩约1822（例如实测1600×1000窗口）；固定x=1640、宽250的CloseShop占1640..1890，右端约68逻辑像素出屏，所以背景/“返回主菜单”文字被切掉。该按钮实际仍可能在屏内残留部分响应，但显示残缺，用户反馈成立。同类风险也影响内容右栏末端到x1892，实查1600×1000旧布局第4档68元充值卡/右下角版本文字也被裁。与支付失败是两个独立问题。
+· 修复1：小铺独立ShopCanvas的CanvasScaler.matchWidthOrHeight改为0（按宽度适配）。任何宽高比都保留完整1920逻辑设计宽，16:9比例不变、16:10或更窄整体等比缩小而非裁切成另一个断点的固定坐标；背景继续全屏拉伸。
+· 修复2：CloseShop保留250×48及原样式，改与右上钱包同心锚定右上，anchoredPosition(-28,-96)，右侧留白与钱包一致；不再靠固定x硬赌屏幕宽度。正常宽屏位置与原版视觉基本一致（1920画布x1642..1892 vs旧1640..1890），窄屏也完全在屏内。
+· 新增 Assets/LumenTrail/Scripts/ShopLayoutSelfTest.cs，仅 LT_SHOP_LAYOUT_TEST=1 的隔离验收创建；正常启动不创建。最终构建：Unity 2022.3.62f3c1 IL2CPP Succeeded错误0，GameAssembly.dll SHA-256=42c8ade82d0ce8e7f0cfb3861ad558143b48e0a83271bbb2f8cc2b518df49a7e。stub/server不变（新版PayServer v1.2.0/api3 7391a5f2…541a866）。
+
+五、最终成品exe实测
+A. 真实沙箱profile+16:10：隔离临时存档（去掉临时云令牌）、随包最终exe参数-screen-width1600 -screen-height1000 -screen-fullscreen0，LUMEN_PAY_URL=http://127.0.0.1:47995指向使用旧配置/真实密钥/旧live账本副本的v1.2.0探测目录，LT_SHOP_EXPECT_MODE=alipay_sandbox。exit=0，RESULT PASS，9/9 CHECK_OK，实际异常头0。
+   · 实际Screen=1600×1000 aspect1.600。CloseShop屏幕四角x1368.3..1576.7,y880.0..920.0均完整在1600×1000；右侧余23.3像素，rect逻辑250×48。文字“✕ 返回主菜单”preferred121.2×20.4<250-24，字体未被压缩/裁掉。按钮interactable=true、targetGraphic可接收射线。
+   · 全部active Button（侧栏3个页签+4个“立即充值”，不含CloseShop）7/7都在屏内，包括最右第4档；右侧Version文本右边界1550<1600。最终截图中四档卡片完整、右上钱包“月相1392”与“返回主菜单”同右边对齐、左下显示“支付服务：✓已连接 / 模式：支付宝沙箱 / 将在浏览器打开沙箱收银台”。该最终exe已实际经ShopPanel.RefreshFromServer读取到服务端旧live钱包并显示1392/同步提示；不是仅替换纯文本假截图。
+   · 真实onClick.Invoke()按钮→ShopPanel关闭，ActiveShopForTest=null且Find("CloseShop")=null，回主菜单。证据：星轨疾行_回合276_1600x1000真实沙箱全栏与返回按钮完整.png；Tools/ShopLayout_Sandbox_result.txt、ShopLayout_Sandbox_Player.log。
+B. 默认mock回归：同样最终exe、1920×1080、隔离临时存档与临时mock PayServer47996（未加真实密钥），exit0 RESULT PASS，9/9 CHECK_OK异常0。CloseShop x1642..1892/y936..984完整，active按钮7/7，左下仍明确“模式：本地模拟沙箱”，真实点击关闭正常。说明未破坏原mock演示，也表明尚未执行本机profile切换时发布包仍默认mock。证据Tools/ShopLayout_Mock_result.txt/Player.log。
+C. 未实际发起真实资金扣款；已实测生成有效沙箱支付地址、健康模式、旧账本读取及最终客户端显示/点击。实际浏览器打开和付款结果建议用户重启后点一档测试；若沙箱账户/网关侧要求重新登录/限额仍按支付宝沙箱自身规则。
+
+六、交付配置与边界
+· 新成品ZIP/RAR不含用户真实私钥或live账本；包内含默认mock配置、两把密钥保存助手、以及新的“启用支付宝沙箱支付.bat/.ps1”。111下已解压的本机可运行目录已完成本机profile切换（配置/密钥/旧live账本仅存在此本机目录）；以后重新解压会先回默认mock，需再双击一次启用脚本。原旧SandboxLive目录仍保留作为来源备份，不再作为游戏实际使用的服务。
+· 最终包哈希、字节数、条目数见同目录最终包哈希.txt；总源包含最终代码、脚本、报告与证据。GitHub推送状态按交付时实际origin/main如实说明。

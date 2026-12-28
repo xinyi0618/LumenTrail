@@ -216,6 +216,12 @@ namespace LumenTrail
             var canvas = UiKit.CreateCanvas("ShopCanvas", 100);
             canvas.transform.SetParent(transform, false);
             root = (RectTransform)canvas.transform;
+            // 小铺的卡片/标题按1920逻辑宽排版。通用Canvas采用宽高折中缩放：
+            // 在16:10(2560×1600/1707×1067)时逻辑宽只剩约1822，右栏、第4档充值和返回按钮会出屏。
+            // 小铺独立画布改为按宽度适配，任何宽高比都保留完整1920逻辑宽；窄屏只是整体等比缩小，
+            // 比16:9更高的屏幕则多出的纵向空间留白，不拉伸/不裁切任何固定坐标控件。
+            var shopScaler = canvas.GetComponent<CanvasScaler>();
+            if (shopScaler != null) shopScaler.matchWidthOrHeight = 0f;
             // PrimeTween：打开商城只做一次很短的整体淡入（约0.16秒，从72%不透明度到100%），
             // 不从全透明出现，避免 backdrop 一瞬间透出后面的主菜单；不缩放全屏、不改输入/布局。
             rootRevealGroup = root.gameObject.AddComponent<CanvasGroup>();
@@ -258,8 +264,12 @@ namespace LumenTrail
             headerPoints = UiKit.Label(pointsRt, "月相  0", 25, new Color(1f, 0.91f, 0.68f), TextAnchor.MiddleCenter, FontStyle.Bold);
             headerPoints.raycastTarget = false;
 
-            MakeButton(root, "CloseShop", "✕ 返回主菜单", 20, new Color(0.17f, 0.16f, 0.28f, 0.95f), new Color(0.83f, 0.84f, 0.97f),
+            var closeShopButton = MakeButton(root, "CloseShop", "✕ 返回主菜单", 20, new Color(0.17f, 0.16f, 0.28f, 0.95f), new Color(0.83f, 0.84f, 0.97f),
                 1640f, 96f, 250f, 48f, CloseShop);
+            // 固定x=1640只在1920宽的16:9画布合适；16:10等窄逻辑画布会把右半按钮裁到屏幕外。
+            // 与右上月相钱包同心锚定右边，保持原宽度/右留白，在任何分辨率都完整显示且仍可点击。
+            var closeRt = (RectTransform)closeShopButton.transform;
+            UiKit.Place(closeRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -96f), new Vector2(250f, 48f));
 
             var side = Box(root, "Sidebar", 28f, 140f, 224f, 802f);
             PanelBg(side, new Color(0.07f, 0.067f, 0.14f, 0.92f));

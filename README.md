@@ -4,7 +4,13 @@ Unity 2022.3.62f3c1 ｜ 2D 横版平台跳跃 ｜ Built-in 渲染管线
 
 仓库：https://github.com/xinyi0618/LumenTrail
 
-> **2026-12-28 回合275·修掉每次退出关卡回主菜单都弹出的无字空圆角辉光框（真正最新，最终构建）**
+> **2026-12-28 回合276·恢复真实支付宝沙箱充值 + 修复小铺返回按钮/右侧栏在16:10被裁切（真正最新，最终构建）**
+> * **充值只有模拟支付**：实查随包新v1.2.0默认`pay_config.json`为mode=mock且不含真实密钥；它自动占用127.0.0.1:47810，旧`D:\UnityProjects\PayServer_SandboxLive\LumenTrailPayServer.exe`（旧版46080字节）再双击无法抢回端口/不满足api3，故无反应。密钥和支付宝沙箱本身没坏；旧live账本xinyi月相1392仍在。新版v1.2.0隔离实测健康mode=alipay_sandbox、钱包1392、创建recharge_6返回真实支付宝沙箱`alipay.trade.page.pay`签名URL（954字符，RSA2 sign344；pending未误加款）。未执行真实付款、未伪称到账。
+> * **沙箱恢复**：新增随包根目录`启用支付宝沙箱支付.bat`＋同名ps1。完全退出游戏后双击，把本机已有的原沙箱配置/两把密钥/旧live账本接到随包v1.2.0；旧mock配置备份为pay_config.mock.backup.json、mock账本不删；已有沙箱账本不覆盖。脚本只在本机写，密钥不打印、不进源码/发布ZIP/RAR（包内仅mock+脚本+密钥保存助手）。111下已解压的本机目录已配置好真实沙箱；重解压后需再双击一次。不要单独运行旧的SandboxLive exe。旧live1392与mock202是两本账，不悄悄混账/相加。
+> * **小铺返回按钮显示**：旧ShopCanvas用match=0.5折中缩放，16:10逻辑宽仅~1822，但CloseShop固定x1640..1890及右栏内容到1892被裁出院；实查1600×1000第4档充值卡与右下版本文字也会裁。修复为小铺独立Canvas按宽度适配(matchWidthOrHeight=0，完整1920逻辑宽整体等比缩小)，CloseShop改同心右上锚定(-28,-96)，保持250×48原样式/右留白。其余页面不改缩放。
+> * **最终构建**：IL2CPP Succeeded错误0，GameAssembly.dll=`42c8ade82d0ce8e7f0cfb3861ad558143b48e0a83271bbb2f8cc2b518df49a7e`；PayServer仍v1.2.0/api3未改。成品exe在1600×1000真实16:10 + 真实沙箱配置/旧live账本副本隔离测试：exit0 RESULT PASS 9/9 CHECK_OK异常0；CloseShop屏幕四角x1368.3..1576.7/y880..920全在屏内，文字pref121.2×20.4<226可用宽，按钮可接收射线，真onClick后店铺关闭回主菜单；全部active按钮7/7完整（含最右第4档），版本文字右边界1550<1600；界面实际显示“模式：支付宝沙箱”并同步钱包1392。原mock配置1920×1080回归也PASS9/9、异常0。证据`星轨疾行_回合276_1600x1000真实沙箱全栏与返回按钮完整.png`、Tools/ShopLayout_Sandbox_result.txt/Player.log与Mock_*、回合276报告。最终包224文件/261,297,632 bytes；精确新哈希见111/最终包哈希.txt。
+
+> **2026-12-28 回合275·修掉每次退出关卡回主菜单都弹出的无字空圆角辉光框（历史；退关空提示修复保留）**
 > * 用户截图确认：导航栏下方宽约1050的深色圆角空底板+金色辉光，无文字、影响观看、每次退关复现。根因是`MainMenu.BuildUiManager`初始化`ToastPanel`时调用`ShowMessage("")`；该方法把空串也当消息，SetActive(true)并把CanvasGroup.alpha从0设1、计时1.8s+淡出≈2.1s。每次退关重新加载MainMenu→Start→BuildAll→BuildUiManager，便再次点亮；不是视频/广告/称号/联机或用户操作。
 > * 修复：`MainMenu.BuildUiManager`只AddComponent/OnBuild后调用`toastPanel.Hide()`，不再用空消息预热；`ToastPanel.ShowMessage`入口若null/空串/纯空白则清空并Hide，绝不够亮底板/启动计时。真实非空提示仍正常显示与自动淡出；普通MainMenu.ShowToast及GameHud有字提示未改。
 > * 最终IL2CPP构建Succeeded错误0，GameAssembly.dll=`9a948c1abbc3e3e0c47493761b1f6898127d2ec64940a77944761402f89ef29f`。最终exe LT_TOAST_SELFTEST=1 exit0 RESULT PASS 15/15 CHECK_OK 实异常0。实际流程：主菜单初始ToastPanel隐藏/alpha0；调用非空文字正常显示且2.8s后已淡出隐藏；空串与纯空白请求都被忽略；真点StartBtn进关→实际gm.TogglePause→找到并点击真实“返回主菜单”按钮→SceneFlow回新MainMenu：仅1个ToastPanel且active=false alpha0、时标1，旧bug应持续约2.1秒，返回后0.5s及约1.25s仍隐藏，整屏截图干净。最终构建旧UI/四插件回归exit0异常0。
