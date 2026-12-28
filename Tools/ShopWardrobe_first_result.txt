@@ -1,0 +1,25 @@
+﻿START role=first user=xinyi loggedIn=True main=True points=170 cards=1
+SERVICE status=ready existing selected port=47996 api=3
+CHECK_OK isolated wallet owns bunny and both titles for switch test bunny=True moon=True star=True
+CHECK_OK legacy defaults: owned bunny carried, both titles owned defaults to moon companion=bunny title=moon
+CHECK_OK goods button/status for bunny are interactive equipped state ✓ 伴游中 · 点此收起 / ✓ 已拥有 · 正在局内伴游
+CHECK_OK moon active / star switchable / both buttons real ✓ 佩戴中 · 点此取下 | 切换佩戴此称号
+CHECK_OK real click switches owned title moon -> star and reports it notice=已佩戴称号「星灯收藏家」· 角色页会立即显示，可随时切换另一称号
+CHECK_OK after switch star card shows active, moon card offers switch
+CHECK_OK title switch changes no wallet balance/ownership
+CHECK_OK clicking equipped title toggles it off without losing ownership notice=已取下当前称号 · 角色页将不再显示称号
+CHECK_OK real click can switch star -> none -> moon
+CHECK_OK real click switches moon -> star again for final persisted state
+CHECK_OK real click收起 bunny and notice confirms no longer follows notice=已收起「星屑旅伴 · 绒月兔」· 不会跟随进关，可随时回来再携带
+CHECK_OK after收起 button offers carry and status says hidden
+CHECK_OK hiding bunny keeps owned wallet and independent star title unchanged
+AFTER_BUTTONS companion='' title='star' points=170 cards=1
+CHECK_OK character page immediately shows selected star title and not old moon title star=True oldMoon=False
+CHECK_OK real main-menu Start button available for in-level check
+CHECK_OK real gameplay scene loaded
+CHECK_OK real level hides bunny renderer after收起 even though ownership remains component=True enabled=False
+CHECK_OK bunny sprite child has no collider/rigidbody of its own; only hero elsewhere carries physics
+CHECK_OK entering level invents no charge and preserves selected title
+CHECK_OK returned to main menu after in-level check
+FINAL role=first companion='' title='star' points=170 cards=1 (next fresh process must restore these)
+RESULT PASS role=first exit=0

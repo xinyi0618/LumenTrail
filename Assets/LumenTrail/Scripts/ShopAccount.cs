@@ -59,12 +59,8 @@ namespace LumenTrail
 
         public static string EquippedTitle
         {
-            get
-            {
-                if (OwnsTitleMoon) return "绒月旅人";
-                if (OwnsTitleStar) return "星灯收藏家";
-                return "";
-            }
+            // 不再按“拥有顺序”硬编码优先；可选的称号佩戴偏好由 ShopWardrobe 保存。
+            get { return ShopWardrobe.EquippedTitleName; }
         }
 
         /// <summary>只应用服务端钱包；不会在客户端凭空加月相/发角色。</summary>

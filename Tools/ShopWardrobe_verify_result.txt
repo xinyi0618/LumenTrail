@@ -1,0 +1,14 @@
+﻿START role=verify user=xinyi loggedIn=True main=True points=170 cards=1
+SERVICE status=ready bundled port=47996 api=3
+CHECK_OK isolated wallet owns bunny and both titles for switch test bunny=True moon=True star=True
+CHECK_OK restart restores bunny-off and star-title preferences from account save companion='' title='star'
+CHECK_OK restart goods card shows bunny available to carry
+CHECK_OK restart goods cards show star equipped and moon switchable
+CHECK_OK click real carry button toggles bunny on and updates owned status notice=已携带「星屑旅伴 · 绒月兔」· 进入关卡后会漂游伴行（纯装饰，不影响数值）
+CHECK_OK carry toggle costs nothing and changes no ownership/points/revive cards
+CHECK_OK real main-menu Start button available for in-level check
+CHECK_OK real gameplay scene loaded
+CHECK_OK carried bunny is actually visible in real level component=True enabled=True
+CHECK_OK bunny sprite remains pure cosmetic with no collider or rigidbody of its own
+FINAL role=verify companion=bunny title=star visible=True points=170 cards=1
+RESULT PASS role=verify exit=0

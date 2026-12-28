@@ -76,6 +76,7 @@ namespace LumenTrail
         Text[] tabLabels;
         Button mockPayButton;
         Text mockPayLabel;
+        readonly Button[] goodsActionButtons = new Button[Items.Length];
         ShopWallet wallet;
         int tab;
         int requestSerial;
@@ -514,10 +515,9 @@ namespace LumenTrail
                 desc.lineSpacing = 1.18f;
                 string ownedStr;
                 if (it.sku == "revive_10") ownedStr = "当前持有：" + wallet.reviveCards + " 张复活卡";
-                else if (it.sku == "companion_bunny") ownedStr = wallet.ownsCompanionBunny ? "✓ 已拥有 · 自动伴游" : "尚未拥有";
-                else if (it.sku == "title_moon") ownedStr = wallet.ownsTitleMoon ? "✓ 已拥有 · 角色页展示" : "尚未拥有";
-                else ownedStr = wallet.ownsTitleStar ? "✓ 已拥有 · 角色页展示" : "尚未拥有";
-                Label(card, "Owned", ownedStr, 17, new Color(0.91f, 0.84f, 0.73f), 240f, 210f, 500f, 26f, TextAnchor.MiddleLeft, FontStyle.Bold);
+                else ownedStr = ShopWardrobe.PreviewStatus(it.sku);
+                bool cosmeticActive = it.sku == "companion_bunny" ? ShopWardrobe.IsCompanionEquipped(ShopWardrobe.Bunny) : ShopWardrobe.IsTitleEquipped(it.sku);
+                Label(card, "Owned", ownedStr, 17, cosmeticActive ? new Color(0.62f, 0.96f, 0.82f) : new Color(0.91f, 0.84f, 0.73f), 240f, 210f, 500f, 26f, TextAnchor.MiddleLeft, FontStyle.Bold);
                 MoonIcon(card, "PriceMoon", 36f, 272f, 32f);
                 Label(card, "Price", it.price + " 月相", 28, Gold, 74f, 268f, 222f, 38f, TextAnchor.MiddleLeft, FontStyle.Bold);
                 var sku = it.sku;
@@ -525,17 +525,70 @@ namespace LumenTrail
                                 (sku == "title_moon" && wallet.ownsTitleMoon) ||
                                 (sku == "title_star" && wallet.ownsTitleStar);
                 if (ownedOnce)
-                    MakeButton(card, "OwnedBtn", "已收入小铺衣柜", 20, new Color(0.17f, 0.21f, 0.30f), TextDim, 492f, 270f, 246f, 54f, null);
+                {
+                    // 已拥有不再是死按钮：绒月兔可携带/收起；两个称号可切换佩戴或取下（三件均为纯外观）。
+                    string actionText = sku == "companion_bunny"
+                        ? (cosmeticActive ? "✓ 伴游中 · 点此收起" : "携带绒月兔伴游")
+                        : (cosmeticActive ? "✓ 佩戴中 · 点此取下" : "切换佩戴此称号");
+                    Color actionBg = cosmeticActive ? new Color(0.17f, 0.54f, 0.45f, 0.98f) : new Color(it.tint.r * 0.80f, it.tint.g * 0.80f, it.tint.b * 0.92f, 0.98f);
+                    Color actionFg = cosmeticActive ? new Color(0.9f, 1f, 0.95f) : new Color(0.11f, 0.075f, 0.17f);
+                    goodsActionButtons[i] = MakeButton(card, "OwnedBtn", actionText, 19, actionBg, actionFg, 492f, 270f, 246f, 54f, () => ToggleCosmetic(sku));
+                }
                 else
                 {
                     var buyGoodsBtn = MakeButton(card, "Buy", "用月相购买", 21, new Color(it.tint.r, it.tint.g, it.tint.b, 0.92f), new Color(0.11f, 0.075f, 0.12f),
                         492f, 270f, 246f, 54f, () => BuyAsync(sku).Forget());
                     DecorateMoonButton(buyGoodsBtn, 27);
+                    goodsActionButtons[i] = buyGoodsBtn;
                 }
             }
-            var note = Label(pageRoot, "GoodsNote", "♡ 小物说明：复活卡只在单人关卡致命伤时弹框，由你选择是否消耗使用；星屑旅伴和称号为纯装饰。所有商品都不绕过下蹲/滑铲机关，不改变关卡判定。", 16,
+            var note = Label(pageRoot, "GoodsNote", "♡ 小物说明：复活卡仅在单人致命伤时选择使用；绒月兔与称号纯装饰，已拥有后可点右侧按钮携带/收起或切换佩戴，不改数值或机关判定。", 16,
                 TextDim, 4f, 746f, 1560f, 30f);
         }
+
+        /// <summary>切换已拥有的纯装饰小物：只写账号外观偏好，不扣款、不修改所有权、不碰关卡规则。</summary>
+        void ToggleCosmetic(string sku)
+        {
+            if (busy) return;
+            if (!Account.IsLoggedIn) return;
+            if (sku == "companion_bunny")
+            {
+                if (!ShopAccount.OwnsCompanionBunny) { Notice("尚未拥有绒月兔，不能携带。"); return; }
+                bool was = ShopWardrobe.IsCompanionEquipped(ShopWardrobe.Bunny);
+                ShopWardrobe.SetCompanionEquipped(!was);
+                Notice(was ? "已收起「星屑旅伴 · 绒月兔」· 不会跟随进关，可随时回来再携带"
+                           : "已携带「星屑旅伴 · 绒月兔」· 进入关卡后会漂游伴行（纯装饰，不影响数值）");
+                Debug.Log("[ShopWardrobe] companion_bunny equipped=" + ShopWardrobe.IsCompanionEquipped(ShopWardrobe.Bunny));
+            }
+            else if (sku == "title_moon" || sku == "title_star")
+            {
+                bool was = ShopWardrobe.IsTitleEquipped(sku);
+                if (was) { ShopWardrobe.UnequipTitle(); Notice("已取下当前称号 · 角色页将不再显示称号"); }
+                else if (ShopWardrobe.EquipTitle(sku))
+                {
+                    Notice("已佩戴称号「" + ShopWardrobe.EquippedTitleName + "」· 角色页会立即显示，可随时切换另一称号");
+                }
+                else { Notice("尚未拥有这个称号，不能佩戴。"); return; }
+                Debug.Log("[ShopWardrobe] title equipped=" + ShopWardrobe.EquippedTitleId);
+            }
+            if (onChanged != null) onChanged();
+            BuildTab();
+        }
+
+        // 最终exe外观切换回归入口：只读查询与模拟点击同一批真实按钮。
+        public void ShowGoodsTabForTest() { tab = 2; pendingMockOrder = ""; BuildTab(); UpdateTabColors(); }
+        public Button GoodsActionButtonForTest(int index) { return index >= 0 && index < goodsActionButtons.Length ? goodsActionButtons[index] : null; }
+        public string GoodsTextForTest(int index, string field)
+        {
+            if (pageRoot == null) return "";
+            var card = pageRoot.Find("GoodsCard" + index);
+            if (card == null) return "";
+            var t = card.Find(field);
+            var label = t != null ? t.GetComponent<Text>() : null;
+            return label != null ? label.text : "";
+        }
+        public string NoticeForTest { get { return noticeText != null ? noticeText.text : ""; } }
+        public void CloseForTest() { CloseShop(); }
 
         async UniTaskVoid RefreshFromServer()
         {
@@ -712,6 +765,16 @@ namespace LumenTrail
                     }
             }
             else if (sku == "revive_10") Notice("已购入复活卡 ×10，当前持有 " + wallet.reviveCards + " 张。");
+            else if (sku == "companion_bunny")
+            {
+                ShopWardrobe.SetCompanionEquipped(true);
+                Notice("已购入并携带「星屑旅伴 · 绒月兔」· 进入关卡后会伴游；可随时在右侧按钮收起");
+            }
+            else if (sku == "title_moon" || sku == "title_star")
+            {
+                ShopWardrobe.EquipTitle(sku);
+                Notice("已购入并佩戴称号「" + ShopWardrobe.EquippedTitleName + "」· 可随时切换或取下");
+            }
             else Notice("小物已永久收入你的星灯小铺衣柜。");
             if (onChanged != null) onChanged();
             BuildTab();

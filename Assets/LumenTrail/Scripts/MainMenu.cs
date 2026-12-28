@@ -603,6 +603,8 @@ namespace LumenTrail
 
         public RewardAdStation RewardStationForTest { get { return rewardAdStation; } }
         public string RewardAdEntryLabelForTest { get { return rewardAdEntryLabel != null ? rewardAdEntryLabel.text : ""; } }
+        public ShopPanel ActiveShopForTest { get { return shopPanel; } }
+        public void ShowShopForTest() { ShowShop(); }
 
         void OnShopChanged()
         {

@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace LumenTrail
 {
-    /// <summary>月相小物的纯表现挂件：星屑旅伴·绒月兔。只画 SpriteRenderer，不参与任何物理/伤害/机关。</summary>
+    /// <summary>月相小物的纯表现挂件：星屑旅伴·绒月兔。只画 SpriteRenderer，不参与任何物理/伤害/机关。
+    /// 是否显示由商店“携带/收起”偏好决定；偏好可在局外切换，进入关卡后自动应用。</summary>
     public class ShopCompanion : MonoBehaviour
     {
         Transform follow;
@@ -25,7 +26,7 @@ namespace LumenTrail
         {
             if (follow == null) return;
             if (sr == null) return;
-            if (!ShopAccount.OwnsCompanionBunny) { sr.enabled = false; return; }
+            if (!ShopAccount.OwnsCompanionBunny || !ShopWardrobe.IsCompanionEquipped(ShopWardrobe.Bunny)) { sr.enabled = false; return; }
             sr.enabled = true;
             var t = Time.time * 1.25f + seed;
             var lookLeft = follow.GetComponentInChildren<SpriteRenderer>() != null && follow.GetComponentInChildren<SpriteRenderer>().flipX;
@@ -43,6 +44,7 @@ namespace LumenTrail
         {
             if (hero == null || !ShopAccount.OwnsCompanionBunny) return;
             if (hero.GetComponent<ShopCompanion>() != null) return;
+            // 已拥有即挂载，实际每个LateUpdate按携带偏好决定是否绘制；收起时完全隐藏，无碰撞/无逻辑。
             var c = hero.gameObject.AddComponent<ShopCompanion>();
             c.Bind(hero.transform);
         }
