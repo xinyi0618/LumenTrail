@@ -1,0 +1,85 @@
+﻿START chars=8 hero=Hero screen=2560x1440
+== ayue (阿跃) ==
+CHECK_OK ayue idle sprite | state=Idle sprite=hero_ayue_idle_1
+CHECK_OK ayue crouch entry uses transition frame then crouch frames | state=Crouch sprite=hero_ayue_crouchin
+CHECK_OK ayue crouch pose frame | state=Crouch sprite=hero_ayue_crouch_0
+CHECK_OK ayue crouchwalk pose frame | state=CrouchWalk sprite=hero_ayue_crouchwalk_2
+CHECK_OK ayue standing up uses transition frame | state=Idle sprite=hero_ayue_standup
+CHECK_OK ayue slide entry uses transition frame then slide frames | state=Slide sprite=hero_ayue_slidein
+CHECK_OK ayue slide pose frame | state=Slide sprite=hero_ayue_slide_0
+CHECK_OK ayue air tuck pose (hold crouch in air) | state=AirTuck sprite=hero_ayue_airtuck_0
+CHECK_OK ayue skid pose on high-speed reversal (velocity injected, no run-up room at spawn) | state=Run sprite=hero_ayue_skid_0 vx=-11.7
+== ashan (阿闪) ==
+CHECK_OK ashan idle sprite | state=Idle sprite=hero_ashan_idle_0
+CHECK_OK ashan crouch entry uses transition frame then crouch frames | state=Crouch sprite=hero_ashan_crouchin
+CHECK_OK ashan crouch pose frame | state=Crouch sprite=hero_ashan_crouch_0
+CHECK_OK ashan crouchwalk pose frame | state=CrouchWalk sprite=hero_ashan_crouchwalk_2
+CHECK_OK ashan standing up uses transition frame | state=Idle sprite=hero_ashan_standup
+CHECK_OK ashan slide entry uses transition frame then slide frames | state=Slide sprite=hero_ashan_slidein
+CHECK_OK ashan slide pose frame | state=Slide sprite=hero_ashan_slide_0
+CHECK_OK ashan air tuck pose (hold crouch in air) | state=AirTuck sprite=hero_ashan_airtuck_0
+CHECK_OK ashan skid pose on high-speed reversal (velocity injected, no run-up room at spawn) | state=Fall sprite=hero_ashan_skid_0 vx=-11.8
+== axiang (阿翔) ==
+CHECK_OK axiang idle sprite | state=Idle sprite=hero_axiang_idle_0
+CHECK_OK axiang crouch entry uses transition frame then crouch frames | state=Crouch sprite=hero_axiang_crouchin
+CHECK_OK axiang crouch pose frame | state=Crouch sprite=hero_axiang_crouch_0
+CHECK_OK axiang crouchwalk pose frame | state=CrouchWalk sprite=hero_axiang_crouchwalk_2
+CHECK_OK axiang standing up uses transition frame | state=Idle sprite=hero_axiang_standup
+CHECK_OK axiang slide entry uses transition frame then slide frames | state=Slide sprite=hero_axiang_slidein
+CHECK_OK axiang slide pose frame | state=Slide sprite=hero_axiang_slide_0
+CHECK_OK axiang air tuck pose (hold crouch in air) | state=AirTuck sprite=hero_axiang_airtuck_0
+CHECK_OK axiang skid pose on high-speed reversal (velocity injected, no run-up room at spawn) | state=Fall sprite=hero_axiang_skid_0 vx=-9.2
+== aying (阿萤) ==
+CHECK_OK aying idle sprite | state=Idle sprite=hero_aying_idle_0
+CHECK_OK aying crouch entry uses transition frame then crouch frames | state=Crouch sprite=hero_aying_crouchin
+CHECK_OK aying crouch pose frame | state=Crouch sprite=hero_aying_crouch_0
+CHECK_OK aying crouchwalk pose frame | state=CrouchWalk sprite=hero_aying_crouchwalk_2
+CHECK_OK aying standing up uses transition frame | state=Idle sprite=hero_aying_standup
+CHECK_OK aying slide entry uses transition frame then slide frames | state=Slide sprite=hero_aying_slidein
+CHECK_OK aying slide pose frame | state=Slide sprite=hero_aying_slide_0
+CHECK_OK aying air tuck pose (hold crouch in air) | state=AirTuck sprite=hero_aying_airtuck_0
+CHECK_OK aying skid pose on high-speed reversal (velocity injected, no run-up room at spawn) | state=Run sprite=hero_aying_skid_0 vx=-11.0
+== xingrong (琳奈) ==
+CHECK_OK xingrong idle sprite | state=Idle sprite=hero_xingrong_idle_0
+CHECK_OK xingrong crouch entry uses transition frame then crouch frames | state=Crouch sprite=hero_xingrong_crouchin
+CHECK_OK xingrong crouch pose frame | state=Crouch sprite=hero_xingrong_crouch_0
+CHECK_OK xingrong crouchwalk pose frame | state=CrouchWalk sprite=hero_xingrong_crouchwalk_2
+CHECK_OK xingrong standing up uses transition frame | state=Idle sprite=hero_xingrong_standup
+CHECK_OK xingrong slide entry uses transition frame then slide frames | state=Slide sprite=hero_xingrong_slidein
+CHECK_OK xingrong slide pose frame | state=Slide sprite=hero_xingrong_slide_0
+CHECK_OK xingrong air tuck pose (hold crouch in air) | state=AirTuck sprite=hero_xingrong_airtuck_0
+CHECK_OK xingrong skid pose on high-speed reversal (velocity injected, no run-up room at spawn) | state=Fall sprite=hero_xingrong_skid_0 vx=-12.0
+== luxi (心月狐) ==
+CHECK_OK luxi idle sprite | state=Idle sprite=hero_luxi_idle_0
+CHECK_OK luxi crouch entry uses transition frame then crouch frames | state=Crouch sprite=hero_luxi_crouchin
+CHECK_OK luxi crouch pose frame | state=Crouch sprite=hero_luxi_crouch_0
+CHECK_OK luxi crouchwalk pose frame | state=CrouchWalk sprite=hero_luxi_crouchwalk_2
+CHECK_OK luxi standing up uses transition frame | state=Idle sprite=hero_luxi_standup
+CHECK_OK luxi slide entry uses transition frame then slide frames | state=Slide sprite=hero_luxi_slidein
+CHECK_OK luxi slide pose frame | state=Slide sprite=hero_luxi_slide_0
+CHECK_OK luxi air tuck pose (hold crouch in air) | state=AirTuck sprite=hero_luxi_airtuck_0
+CHECK_OK luxi skid pose on high-speed reversal (velocity injected, no run-up room at spawn) | state=Run sprite=hero_luxi_skid_0 vx=-15.4
+== feiye (清宵) ==
+CHECK_OK feiye idle sprite | state=Idle sprite=hero_feiye_idle_0
+CHECK_OK feiye crouch entry uses transition frame then crouch frames | state=Crouch sprite=hero_feiye_crouchin
+CHECK_OK feiye crouch pose frame | state=Crouch sprite=hero_feiye_crouch_0
+CHECK_OK feiye crouchwalk pose frame | state=CrouchWalk sprite=hero_feiye_crouchwalk_2
+CHECK_OK feiye standing up uses transition frame | state=Idle sprite=hero_feiye_standup
+CHECK_OK feiye slide entry uses transition frame then slide frames | state=Slide sprite=hero_feiye_slidein
+CHECK_OK feiye slide pose frame | state=Slide sprite=hero_feiye_slide_0
+CHECK_OK feiye air tuck pose (hold crouch in air) | state=AirTuck sprite=hero_feiye_airtuck_0
+CHECK_OK feiye skid pose on high-speed reversal (velocity injected, no run-up room at spawn) | state=Fall sprite=hero_feiye_skid_0 vx=-12.7
+== shuangfei (霜绯) ==
+CHECK_OK shuangfei idle sprite | state=Idle sprite=hero_shuangfei_idle_0
+CHECK_OK shuangfei crouch entry uses transition frame then crouch frames | state=Crouch sprite=hero_shuangfei_crouchin
+CHECK_OK shuangfei crouch pose frame | state=Crouch sprite=hero_shuangfei_crouch_0
+CHECK_OK shuangfei crouchwalk pose frame | state=CrouchWalk sprite=hero_shuangfei_crouchwalk_2
+CHECK_OK shuangfei standing up uses transition frame | state=Idle sprite=hero_shuangfei_standup
+CHECK_OK shuangfei slide entry uses transition frame then slide frames | state=Slide sprite=hero_shuangfei_slidein
+CHECK_OK shuangfei slide pose frame | state=Slide sprite=hero_shuangfei_slide_0
+CHECK_OK shuangfei air tuck pose (hold crouch in air) | state=AirTuck sprite=hero_shuangfei_airtuck_0
+CHECK_OK shuangfei skid pose on high-speed reversal (velocity injected, no run-up room at spawn) | state=Run sprite=hero_shuangfei_skid_0 vx=-15.0
+INFO open spot for natural run-up = (19.2, 0.6, 0.0) kind=narrow(±3.3格平地/±2.4格净空) (spawn=(-18.0, 1.2, 0.0))
+INFO natural run-up reversal: vxBefore=0.0 sprite=hero_ayue_run_5 state=Run vx=0.0
+SUMMARY ok=72 fail=0
+RESULT PASS

@@ -968,7 +968,7 @@ namespace LumenTrail
             var gm = GameManager.Instance;
             var hp = gm != null ? gm.Hearts : 3;
 
-            var pose = hero.State.ToString().ToLower();
+            var pose = hero.NetPose;
             var msg = "S|" +
                       hero.transform.position.x.ToString("0.00") + "|" +
                       hero.transform.position.y.ToString("0.00") + "|" +

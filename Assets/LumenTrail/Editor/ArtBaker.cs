@@ -15,6 +15,12 @@ namespace LumenTrail.EditorTools
             BakeAll(true);
         }
 
+        /// <summary>批处理用：强制重烘全部程序化像素图（覆盖同名 PNG，GUID 不变，动画片段引用保持有效）。</summary>
+        public static void BakeAllForced()
+        {
+            BakeAll(true);
+        }
+
         public static void BakeAll(bool force)
         {
             EnsureFolders();

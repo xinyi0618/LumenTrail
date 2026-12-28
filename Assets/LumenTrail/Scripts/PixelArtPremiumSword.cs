@@ -19,19 +19,49 @@ namespace LumenTrail
 
         static void SPoint(Color32[] p, int x, int y, Color32 c)
         {
+            if (ppOn) { x = PPX(x, y); y = PPY(y); }
             if (x < 0 || x >= SW || y < 0 || y >= SH) return;
             p[y * SW + x] = c;
         }
 
-        static void SRect(Color32[] p, int x, int y, int w, int h, Color32 c) { Rect(p, SW, SH, x, y, w, h, c); }
-        static void SCircle(Color32[] p, int x, int y, int r, Color32 c) { Circle(p, SW, SH, x, y, r, c); }
-        static void SRound(Color32[] p, int x, int y, int w, int h, int r, Color32 c) { PRoundOn(p, SW, SH, x, y, w, h, r, c); }
+        static void SRect(Color32[] p, int x, int y, int w, int h, Color32 c)
+        {
+            if (!ppOn) { Rect(p, SW, SH, x, y, w, h, c); return; }
+            // 姿态重映射：上半身整体下移，裙摆段按比例压缩；矩形取上下边映射后的区间。
+            var y0 = PPY(y); var y1 = PPY(y + h - 1);
+            if (y1 < y0) { var t = y0; y0 = y1; y1 = t; }
+            Rect(p, SW, SH, PPX(x, y + h / 2), y0, w, y1 - y0 + 1, c);
+        }
+
+        static void SCircle(Color32[] p, int x, int y, int r, Color32 c)
+        {
+            if (!ppOn) { Circle(p, SW, SH, x, y, r, c); return; }
+            Circle(p, SW, SH, PPX(x, y), PPY(y), Mathf.Max(1, Mathf.RoundToInt(r * PPScaleYf(y))), c);
+        }
+
+        static void SRound(Color32[] p, int x, int y, int w, int h, int r, Color32 c)
+        {
+            if (!ppOn) { PRoundOn(p, SW, SH, x, y, w, h, r, c); return; }
+            var y0 = PPY(y); var y1 = PPY(y + h - 1);
+            if (y1 < y0) { var t = y0; y0 = y1; y1 = t; }
+            var rr = Mathf.Max(1, Mathf.RoundToInt(r * PPScaleYf(y + h * 0.5f)));
+            PRoundOn(p, SW, SH, PPX(x, y + h / 2), y0, w, y1 - y0 + 1, rr, c);
+        }
+
         static void SOutline(Color32[] p) { Outline(p, SW, SH, Ink); }
 
         static void SLine(Color32[] p, int x0, int y0, int x1, int y1, int width, Color32 c)
         {
+            // 端点先整体映射一次；线身内部走原始像素写入，避免逐点二次映射。
+            var wasOn = ppOn;
+            if (wasOn)
+            {
+                var nx0 = PPX(x0, y0); var ny0 = PPY(y0); var nx1 = PPX(x1, y1); var ny1 = PPY(y1);
+                x0 = nx0; y0 = ny0; x1 = nx1; y1 = ny1;
+                ppOn = false;
+            }
             var n = Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0));
-            if (n == 0) { SPoint(p, x0, y0, c); if (width > 2) SCircle(p, x0, y0, width / 2, c); return; }
+            if (n == 0) { SPoint(p, x0, y0, c); if (width > 2) SCircle(p, x0, y0, width / 2, c); ppOn = wasOn; return; }
             for (var i = 0; i <= n; i++)
             {
                 var x = Mathf.RoundToInt(Mathf.Lerp(x0, x1, i / (float)n));
@@ -45,11 +75,17 @@ namespace LumenTrail
                 }
                 else SCircle(p, x, y, width / 2, c);
             }
+            ppOn = wasOn;
         }
 
         static void SEllipse(Color32[] p, float cx, float cy, float rx, float ry, Color32 c, bool onlyOpaque = false)
         {
             if (rx <= 0f || ry <= 0f) return;
+            if (ppOn)
+            {
+                ry *= Mathf.Max(0.35f, PPScaleYf(cy));
+                cx = PPXf(cx, cy); cy = PPYf(cy);
+            }
             var x0 = Mathf.FloorToInt(cx - rx); var x1 = Mathf.CeilToInt(cx + rx);
             var y0 = Mathf.FloorToInt(cy - ry); var y1 = Mathf.CeilToInt(cy + ry);
             for (var y = y0; y <= y1; y++)
@@ -171,10 +207,17 @@ namespace LumenTrail
                         if ((frame & 1) == 1) ShiftBody(p, SW, SH, 1);
                         return p;
                     }
-                case "crouch": return SWSquash(SWBuild(d, -1, 0, false, -1), 0.78f, 3);
-                case "crouchwalk": return SWSquash(SWBuild(d, Mathf.Clamp(frame, 0, 5), 0, false, -1), 0.78f, 3);
-                case "slide": return SWSquash(SWBuild(d, -1, 0, false, -1), 0.62f, 2);
-                case "landing": return SWSquash(SWBuild(d, -1, 0, false, -1), 0.88f, 1);
+                // 蹲/蹲行/滑铲/落地/过渡帧/空中抱膝/急停：不再整图压扁，改由分层姿态重建（真屈膝、伸腿）。
+                case "crouch":
+                case "crouchwalk":
+                case "slide":
+                case "landing":
+                case "crouchin":
+                case "slidein":
+                case "standup":
+                case "airtuck":
+                case "skid":
+                    return PPremiumPose(d, pose, frame);
                 case "signature": return PSwordSignature(d, frame);
                 case "hurt": return SWTint(SWBuild(d, -1, 2, false, -1), false);
                 case "dead": return SWTint(SWBuild(d, -1, 2, false, -1), true);
@@ -185,7 +228,7 @@ namespace LumenTrail
         static Color32[] SWBuild(CharacterDef d, int walk, int air, bool wink, int sig)
         {
             var px = SWBuildCore(d, walk, air, wink, sig);
-            SOutline(px);
+            if (!ppNoOutline) SOutline(px);
             return px;
         }
 
@@ -227,6 +270,10 @@ namespace LumenTrail
             else if (sig == 3) { gx = 23; gy = 47; tx = 7; ty = 8; hx = 32; hy = 39; handX = 27; handY = 43; bend = -4.0f; }
             else { gx = 23; gy = 51; tx = 4; ty = 88; hx = 32; hy = 42; handX = 27; handY = 47; bend = -3.0f; }
 
+            // 分层绘制：ppSplit=0 正常整图（含原腿）；=1 只画腿后层（后发/内裙）；=2 只画腿前层（外裙及以上）。
+            // 姿态重建时由 PPremiumPose 分两次取层，再把新画的屈膝/伸腿夹在中间。
+            if (ppSplit != 2)
+            {
             // ============================================================
             // 1) 后发：高马尾从顶髻后方甩向画面右侧，再垂落回腰后；左侧鬓后发亦长垂。
             // ============================================================
@@ -267,7 +314,10 @@ namespace LumenTrail
                     SPoint(px, x, y, col);
                 }
             }
+            }
 
+            if (ppSplit == 0)
+            {
             // ============================================================
             // 3) 双腿：高开衩露出的浅肤色右腿 + 黑色腿环；后腿/短靴在裙后。
             // ============================================================
@@ -310,7 +360,10 @@ namespace LumenTrail
             SRect(px, 38 + dxL, 3, 11, 2, crimsonSh);
             SLine(px, 40 + dxL, 5, 45 + dxL, 5, 1, blackHi); SCircle(px, 44 + dxL, 4, 1, gold);
             SPoint(px, 41 + dxL, 19, crimson);
+            }
 
+            if (ppSplit != 1)
+            {
             // ============================================================
             // 4) 绯红高开衩巫女长裙：腰收、下摆大幅流散；大褶线、深红暗部、白/银滚边与雪花刺绣。
             // ============================================================
@@ -679,12 +732,13 @@ namespace LumenTrail
             // 刀尖一点亮白（描边前留亮）
             SCircle(px, tx, ty, 1, white);
 
-            SOutline(px);
+            if (!ppNoOutline) SOutline(px);
 
             // 描边后的极细高光：白刃亮芯、金饰反光、泪痣与花瓣不糊线。
             if (tx > 0 && tx < SW && ty > 0 && ty < SH) { SPoint(px, tx + 1, ty - 1, white); SPoint(px, tx, ty + 1, pinkWhite); }
             SPoint(px, gx - 2, gy + 2, goldHi); SPoint(px, 48, 60, Color.white);
             SPoint(px, 59, 84, new Color32(0x52, 0x1F, 0x2D, 255));
+            }
             return px;
         }
 

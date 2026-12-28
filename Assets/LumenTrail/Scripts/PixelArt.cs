@@ -101,6 +101,13 @@ namespace LumenTrail
                     list.Add(c.SpritePrefix + "landing_0");
                     list.Add(c.SpritePrefix + "landing_1");
                     for (var i = 0; i < 4; i++) list.Add(c.SpritePrefix + "signature_" + i);
+                    // 姿态过渡帧（蹲入/滑入/起身）+ 两个通用动作：空中抱膝(2帧) / 急停转身(3帧)
+                    list.Add(c.SpritePrefix + "crouchin");
+                    list.Add(c.SpritePrefix + "slidein");
+                    list.Add(c.SpritePrefix + "standup");
+                    list.Add(c.SpritePrefix + "airtuck_0");
+                    list.Add(c.SpritePrefix + "airtuck_1");
+                    for (var i = 0; i < 3; i++) list.Add(c.SpritePrefix + "skid_" + i);
                 }
 
                 return list.ToArray();
@@ -363,6 +370,12 @@ namespace LumenTrail
                 case "slide": return HeroSlidePose(d, frame);
                 case "landing": return HeroLandingPose(d, frame);
                 case "signature": return HeroSignaturePose(d, frame);
+                case "crouchin":
+                case "slidein":
+                case "standup":
+                case "airtuck":
+                case "skid":
+                    return HeroExtraPose(d, pose, frame);
                 default: return HeroIdle(d, 0);
             }
         }

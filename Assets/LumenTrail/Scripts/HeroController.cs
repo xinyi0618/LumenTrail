@@ -7,7 +7,7 @@ namespace LumenTrail
     public enum HeroState
     {
         Idle, Run, Jump, Fall, WallSlide, Dash, Hurt, Dead,
-        Crouch, CrouchWalk, Slide, Landing, Signature
+        Crouch, CrouchWalk, Slide, Landing, Signature, AirTuck
     }
 
     /// <summary>
@@ -124,6 +124,19 @@ namespace LumenTrail
         SpriteRenderer sr;
         CapsuleCollider2D col;
         Animator anim;
+
+        // ---- 姿态过渡帧 / 通用动作（代码驱动，不改 Animator 资产）
+        HeroState lastAnimState = HeroState.Idle;
+        string poseOverride = "";
+        float poseOverrideTimer;
+        float poseOverrideClock;
+        int lastMoveSign;
+
+        /// <summary>联机同步用的姿势名：空中抱膝/急停会同步；几十毫秒的过渡帧不同步，避免远端闪烁。</summary>
+        public string NetPose
+        {
+            get { return (poseOverride == "airtuck" || poseOverride == "skid") ? poseOverride : State.ToString().ToLower(); }
+        }
         GlowAura aura;
 
         float coyoteTimer;
@@ -398,10 +411,9 @@ namespace LumenTrail
         public string SpriteKey(string pose, int frame)
         {
             var p = Character != null ? Character.SpritePrefix : "hero_ayue_";
-            if (pose == "run") return p + "run_" + frame;
-            if (pose == "idle") return p + "idle_" + frame;
-            if (pose == "crouch" || pose == "crouchwalk" || pose == "slide" ||
-                pose == "landing" || pose == "signature") return p + pose + "_" + frame;
+            if (pose == "run" || pose == "idle" || pose == "crouch" || pose == "crouchwalk" || pose == "slide" ||
+                pose == "landing" || pose == "signature" || pose == "airtuck" || pose == "skid") return p + pose + "_" + frame;
+            // crouchin / slidein / standup 是单帧过渡姿势
             return p + pose;
         }
 
@@ -1740,7 +1752,8 @@ namespace LumenTrail
             if (IsTouchingWall && !IsGrounded && body.velocity.y < 0f)
                 State = HeroState.WallSlide;
             else if (!IsGrounded)
-                State = body.velocity.y > 0.5f ? HeroState.Jump : HeroState.Fall;
+                // 空中按住蹲键：抱膝收腿（纯表现，不改物理）；落地后直接接蹲伏
+                State = CrouchInputHeld ? HeroState.AirTuck : (body.velocity.y > 0.5f ? HeroState.Jump : HeroState.Fall);
             else if (Mathf.Abs(move) > 0.01f)
                 State = HeroState.Run;
             else
@@ -1772,6 +1785,41 @@ namespace LumenTrail
 
             sr.flipX = State == HeroState.WallSlide ? (WallDir > 0) : !FacingRight;
 
+            // ---- 姿态过渡帧 + 两个通用动作（代码驱动，不改 Animator 资产）
+            if (State != lastAnimState)
+            {
+                var prev = lastAnimState; lastAnimState = State;
+                poseOverride = ""; poseOverrideTimer = 0f; poseOverrideClock = 0f;
+                var wasLow = prev == HeroState.Crouch || prev == HeroState.CrouchWalk || prev == HeroState.Slide || prev == HeroState.AirTuck;
+                var isLow = State == HeroState.Crouch || State == HeroState.CrouchWalk || State == HeroState.Slide;
+                if (State == HeroState.AirTuck) { poseOverride = "airtuck"; }
+                else if (State == HeroState.Slide && prev != HeroState.Slide) { poseOverride = "slidein"; poseOverrideTimer = 0.06f; }
+                else if ((State == HeroState.Crouch || State == HeroState.CrouchWalk) && !wasLow) { poseOverride = "crouchin"; poseOverrideTimer = 0.07f; }
+                else if (prev == HeroState.Slide && isLow) { poseOverride = "standup"; poseOverrideTimer = 0.06f; }
+                else if (wasLow && !isLow && State != HeroState.Hurt && State != HeroState.Dead && State != HeroState.Dash)
+                { poseOverride = "standup"; poseOverrideTimer = 0.07f; }
+            }
+
+            // 急停转身：地面高速奔跑时反向输入，身体后仰、前脚撑地扬尘（约 0.24 秒，纯表现）
+            var moveSign = move > 0.1f ? 1 : (move < -0.1f ? -1 : 0);
+            if (moveSign != 0)
+            {
+                if (lastMoveSign != 0 && moveSign != lastMoveSign && IsGrounded && body != null
+                    && Mathf.Abs(body.velocity.x) > maxSpeed * 0.55f
+                    && slideActive <= 0f && dashActive <= 0f && hurtTimer <= 0f && signatureTimer <= 0f
+                    && !IsCrouching && string.IsNullOrEmpty(poseOverride))
+                { poseOverride = "skid"; poseOverrideTimer = 0.24f; poseOverrideClock = 0f; }
+                lastMoveSign = moveSign;
+            }
+
+            if (poseOverride == "airtuck") poseOverrideClock += Time.deltaTime;
+            else if (poseOverrideTimer > 0f)
+            {
+                poseOverrideClock += Time.deltaTime;
+                poseOverrideTimer -= Time.deltaTime;
+                if (poseOverrideTimer <= 0f) poseOverride = "";
+            }
+
             // ---- Animator 状态机负责选状态和播放帧：这里只把游戏逻辑状态翻译成参数
             if (anim != null && anim.runtimeAnimatorController != null)
             {
@@ -1788,8 +1836,18 @@ namespace LumenTrail
                 anim.SetBool("IsSliding", State == HeroState.Slide);
                 anim.SetBool("IsLanding", State == HeroState.Landing);
                 anim.SetBool("IsSigning", State == HeroState.Signature);
+                if (!string.IsNullOrEmpty(poseOverride))
+                {
+                    // 过渡帧/抱膝/急停期间由代码直接换帧：暂时停掉 Animator，避免它每帧把贴图改回去
+                    if (anim.enabled) anim.enabled = false;
+                    ApplyOverrideSprite();
+                    return;
+                }
+                if (!anim.enabled) anim.enabled = true;
                 return;
             }
+
+            if (!string.IsNullOrEmpty(poseOverride)) { ApplyOverrideSprite(); return; }
 
             // ---- 回退：动画资产缺失时仍用旧的代码切帧
             string key;
@@ -1812,6 +1870,18 @@ namespace LumenTrail
 
             var sprite = Art.Get(key);
             if (sprite != null) sr.sprite = sprite;
+        }
+
+        void ApplyOverrideSprite()
+        {
+            var frames = 1; var fps = 12f;
+            if (poseOverride == "airtuck") { frames = 2; fps = 8f; }
+            else if (poseOverride == "skid") { frames = 3; fps = 12.5f; }
+            var f = poseOverride == "airtuck"
+                ? Mathf.FloorToInt(poseOverrideClock * fps) % frames
+                : Mathf.Min(frames - 1, Mathf.FloorToInt(poseOverrideClock * fps));
+            var s = Art.Get(SpriteKey(poseOverride, f));
+            if (s != null) sr.sprite = s;
         }
 
         /// <summary>Animation Event：奔跑循环第 1、4 帧发出脚步声（只有真正在地面奔跑时才响，防止过渡帧误触）。</summary>

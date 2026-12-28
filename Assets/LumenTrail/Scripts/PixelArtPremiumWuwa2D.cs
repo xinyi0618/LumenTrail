@@ -16,6 +16,13 @@ namespace LumenTrail
         {
             var n = Mathf.Min(xs.Length, ys.Length);
             if (n < 3) return;
+            // 姿态重映射：逐顶点映射一次，避免多边形内部二次映射。
+            if (ppOn)
+            {
+                var mx = new int[n]; var my = new int[n];
+                for (var i = 0; i < n; i++) { mx[i] = PPX(xs[i], ys[i]); my[i] = PPY(ys[i]); }
+                xs = mx; ys = my;
+            }
             var minX = 999; var maxX = -1; var minY = 999; var maxY = -1;
             for (var i = 0; i < n; i++) { minX = Mathf.Min(minX, xs[i]); maxX = Mathf.Max(maxX, xs[i]); minY = Mathf.Min(minY, ys[i]); maxY = Mathf.Max(maxY, ys[i]); }
             for (var y = Mathf.Max(0, minY); y <= Mathf.Min(SH - 1, maxY); y++)
@@ -33,6 +40,7 @@ namespace LumenTrail
 
         static void WRing(Color32[] p, int cx, int cy, int r, int thick, Color32 c)
         {
+            if (ppOn) { var sc = PPScaleYf(cy); cx = PPX(cx, cy); cy = PPY(cy); r = Mathf.Max(1, Mathf.RoundToInt(r * sc)); }
             for (var y = cy - r; y <= cy + r; y++)
                 for (var x = cx - r; x <= cx + r; x++)
                 {
@@ -192,6 +200,9 @@ namespace LumenTrail
             var gold = new Color32(0xE7, 0xBD, 0x6E, 255); var goldHi = new Color32(0xFF, 0xEC, 0xB3, 255); var goldSh = new Color32(0x9B, 0x70, 0x35, 255);
             int dxL, dxR, dyL, dyR; PMotion(walk, air, out dxL, out dxR, out dyL, out dyR);
 
+            // 分层：ppSplit=0 整图；=1 只画腿后层；=2 只画腿前层（姿态重建用）。
+            if (ppSplit != 2)
+            {
             // 1) 后发与侧高马尾（画面右）
             SEllipse(px, 48, 93, 16.5f, 14.5f, hair);
             int[] tailX = { 57, 62, 68, 74, 80, 85, 88, 88, 85, 80, 75, 71, 68 };
@@ -211,7 +222,10 @@ namespace LumenTrail
             SLine(px, 33, 100, 24, 68, 1, hairSh); SLine(px, 34, 96, 27, 72, 1, hairHi);
             // 薄荷色内层发丝
             SLine(px, 32, 99, 22, 76, 1, new Color32(0xA8, 0xE5, 0xD5, 255)); SLine(px, 22, 76, 20, 62, 1, new Color32(0xD5, 0xFF, 0xEC, 255));
+            }
 
+            if (ppSplit == 0)
+            {
             // 2) 双腿：肤色大腿 + 黑色过膝袜 + 厚底靴
             WWLeg(px, 41.5f, 39.5f, 22, 57, 41, skin, skinSh, PMix(skin, skinHi, 0.6f), black, blackHi, blackSh, dxL, dyL, 0f);
             WWLeg(px, 54.5f, 56.5f, 22, 57, 41, skin, skinSh, PMix(skin, skinHi, 0.6f), black, blackHi, blackSh, dxR, dyR, 0f);
@@ -230,7 +244,10 @@ namespace LumenTrail
                 if (side == 0) { SRect(px, 36 + dx, 33 + lift, 9, 2, black); SRect(px, 37 + dx, 34 + lift, 3, 1, gold); }
                 else { WStar(px, fx - 2 + dx, 27 + lift, 2, pink); }
             }
+            }
 
+            if (ppSplit != 1)
+            {
             // 3) 黑色百褶短裙
             for (var y = 44; y <= 59; y++)
             {
@@ -380,6 +397,7 @@ namespace LumenTrail
                 SRect(px, 54, 86, 4, 1, WC(0xB8DCFF)); SRect(px, 54, 91, 4, 1, WC(0x3B73B8)); SRect(px, 55, 88, 2, 3, WC(0x12233A));
                 SRect(px, 54, 88, 1, 2, Color.white); SPoint(px, 58, 88, WC(0x234B7A)); SPoint(px, 53, 90, WC(0x234B7A));
             }
+            }
             return px;
         }
 
@@ -398,6 +416,8 @@ namespace LumenTrail
             var jade = new Color32(0x72, 0xE5, 0xD8, 255); var jadeHi = new Color32(0xC8, 0xFF, 0xF8, 255);
             int dxL, dxR, dyL, dyR; PMotion(walk, air, out dxL, out dxR, out dyL, out dyR);
 
+            if (ppSplit != 2)
+            {
             // 1) 后发：银白长发两侧垂落
             SEllipse(px, 48, 93, 16.5f, 14.5f, hair);
             int[] lx = { 35, 31, 28, 26, 24, 22, 21, 20, 19 };
@@ -461,7 +481,10 @@ namespace LumenTrail
             SLine(px, 30, 10, 33, 40, 1, redHi); SLine(px, 70, 9, 77, 38, 1, redHi);
             SFlower(px, 27, 22, 5, white, gold, false); SFlower(px, 73, 24, 5, redHi, gold, false);
             SLine(px, 62, 8, 74, 16, 2, goldSh); SLine(px, 24, 12, 15, 28, 2, gold);
+            }
 
+            if (ppSplit == 0)
+            {
             // 4) 双腿：暖肤色 + 白色薄袜 + 金履
             WWLeg(px, 43.5f, 42.5f, 9, 52, 34, skin, skinSh, PMix(skin, skinHi, 0.6f), PMix(skin, white, 0.55f), white, PMix(skin, white, 0.8f), dxL, dyL, 0f);
             WWLeg(px, 52.5f, 54.0f, 9, 52, 34, skin, skinSh, PMix(skin, skinHi, 0.6f), PMix(skin, white, 0.55f), white, PMix(skin, white, 0.8f), dxR, dyR, 0f);
@@ -475,7 +498,10 @@ namespace LumenTrail
                 SPoint(px, fx + dx, 7 + lift, redHi);
                 SRect(px, fx - 5 + dx, 3 + lift, 11, 2, goldSh);
             }
+            }
 
+            if (ppSplit != 1)
+            {
             // 5) 上身：黑色束腰、红色腰结与玉扣、露肩
             SRect(px, 44, 75, 9, 6, skin); SRect(px, 44, 75, 2, 6, skinSh); SRect(px, 51, 75, 2, 6, skinHi);
             SEllipse(px, 38, 74, 6, 4, skin); SEllipse(px, 58, 74, 6, 4, skin);
@@ -569,6 +595,7 @@ namespace LumenTrail
             for (var i = 0; i < 8; i++) { SPoint(px, 37 + i, i < 2 || i > 5 ? 97 : 96, brow); SPoint(px, 59 - i, i < 2 || i > 5 ? 97 : 96, brow); }
             // 红金竖瞳
             WWEyes(px, wink, WC(0x6B0F1C), WC(0xA81E2E), WC(0xE0454F), WC(0xFFC46B), WC(0x2A0810), WC(0x4A2830), WC(0xC9838A), WC(0xA8485A), true);
+            }
             return px;
         }
 
@@ -586,6 +613,8 @@ namespace LumenTrail
             var gold = new Color32(0xE6, 0xC5, 0x7D, 255); var goldHi = new Color32(0xFF, 0xF1, 0xBE, 255); var goldSh = new Color32(0x9D, 0x79, 0x44, 255);
             int dxL, dxR, dyL, dyR; PMotion(walk, air, out dxL, out dxR, out dyL, out dyR);
 
+            if (ppSplit != 2)
+            {
             // 1) 后发：蔚蓝长发两侧铺开 + 飘带
             SEllipse(px, 48, 93, 16.5f, 14.5f, hair);
             int[] lx = { 34, 30, 26, 22, 18, 15, 12, 10, 9 };
@@ -629,7 +658,10 @@ namespace LumenTrail
             SLine(px, 30, 9, 34, 40, 1, teal); SLine(px, 70, 9, 76, 38, 1, gold);
             SFlower(px, 26, 22, 5, white, teal, false); SFlower(px, 73, 24, 5, white, gold, false);
             SLine(px, 62, 8, 74, 16, 2, navyHi); SLine(px, 24, 12, 15, 28, 2, tealSh);
+            }
 
+            if (ppSplit == 0)
+            {
             // 3) 双腿：白长袜 + 蓝金履
             WWLeg(px, 43.0f, 42.0f, 9, 50, 36, skin, skinSh, PMix(skin, skinHi, 0.6f), white, clothSh, hairHi, dxL, dyL, 0f);
             WWLeg(px, 53.0f, 54.5f, 9, 50, 36, skin, skinSh, PMix(skin, skinHi, 0.6f), white, clothSh, hairHi, dxR, dyR, 0f);
@@ -642,7 +674,10 @@ namespace LumenTrail
                 SRect(px, fx - 3 + dx, 5 + lift, 7, 4, white); SCircle(px, fx + dx, 7 + lift, 1, teal); SPoint(px, fx, 7 + lift, tealHi);
                 SRect(px, fx - 5 + dx, 3 + lift, 11, 2, navy); SRect(px, fx - 4 + dx, 10 + lift, 9, 1, gold);
             }
+            }
 
+            if (ppSplit != 1)
+            {
             // 4) 上身：白色旗袍式上衣 + 藏青高领 + 青金云纹
             SRect(px, 44, 75, 9, 6, skin); SRect(px, 44, 75, 2, 6, skinSh); SRect(px, 51, 75, 2, 6, skinHi);
             SEllipse(px, 38, 74, 6, 4, skin); SEllipse(px, 58, 74, 6, 4, skin);
@@ -781,6 +816,7 @@ namespace LumenTrail
             for (var i = 0; i < 8; i++) { SPoint(px, 37 + i, i < 2 || i > 5 ? 97 : 96, brow); SPoint(px, 59 - i, i < 2 || i > 5 ? 97 : 96, brow); }
             // 冰蓝瞳
             WWEyes(px, wink, WC(0x1E4A6B), WC(0x387FAF), WC(0x6FC8EB), WC(0xD6F6FF), WC(0x10283A), WC(0x2B405E), WC(0x8FA9C4), WC(0x5E7FA3), false);
+            }
             return px;
         }
 
@@ -794,7 +830,7 @@ namespace LumenTrail
         static Color32[] WWBuild(CharacterDef d, int walk, int air, bool wink, int sig)
         {
             var px = WWCore(d, walk, air, wink, sig);
-            SOutline(px);
+            if (!ppNoOutline) SOutline(px);
             return px;
         }
 
@@ -814,10 +850,17 @@ namespace LumenTrail
                         if ((frame & 1) == 1) ShiftBody(p, SW, SH, 1);
                         return p;
                     }
-                case "crouch": return SWSquash(WWBuild(d, -1, 0, false, -1), 0.78f, 3);
-                case "crouchwalk": return SWSquash(WWBuild(d, Mathf.Clamp(frame, 0, 5), 0, false, -1), 0.78f, 3);
-                case "slide": return SWSquash(WWBuild(d, -1, 0, false, -1), 0.62f, 2);
-                case "landing": return SWSquash(WWBuild(d, -1, 0, false, -1), 0.88f, 1);
+                // 蹲/蹲行/滑铲/落地/过渡帧/空中抱膝/急停：不再整图压扁，改由分层姿态重建（真屈膝、伸腿）。
+                case "crouch":
+                case "crouchwalk":
+                case "slide":
+                case "landing":
+                case "crouchin":
+                case "slidein":
+                case "standup":
+                case "airtuck":
+                case "skid":
+                    return PPremiumPose(d, pose, frame);
                 case "signature": return WWSignature(d, frame);
                 case "hurt": return SWTint(WWBuild(d, -1, 2, false, -1), false);
                 case "dead": return SWTint(WWBuild(d, -1, 2, false, -1), true);

@@ -104,13 +104,83 @@ namespace LumenTrail
             Rect(px, HAW, HAH, 19 + rightDx, 3, 5, 1, HABootLight);
         }
 
+        /// <summary>
+        /// 折腿：髋→膝→脚两段折线，膝盖朝角色面向（默认朝右），脚掌踩地。
+        /// 旧版蹲姿只是把腿画成两块短矩形，看不出屈膝；这里给出真正的膝盖转折。
+        /// </summary>
+        static void HAKneeLeg(Color32[] px, CharacterDef d, float hx, float hy, float kx, float ky, float fx, float fy)
+        {
+            var pantsD = HADark(d.pants, 0.78f);
+            var ihx = Mathf.RoundToInt(hx); var ihy = Mathf.RoundToInt(hy);
+            var ikx = Mathf.RoundToInt(kx); var iky = Mathf.RoundToInt(ky);
+            var ifx = Mathf.RoundToInt(fx); var ify = Mathf.RoundToInt(fy);
+            BStroke(px, HAW, HAH, ihx, ihy, ikx, iky, 4, d.pants);            // 大腿
+            BStroke(px, HAW, HAH, ikx, iky, ifx, ify + 2, 4, d.pants);        // 小腿
+            BStroke(px, HAW, HAH, ihx - 1, ihy, ikx - 1, iky, 1, pantsD);     // 背光边
+            BStroke(px, HAW, HAH, ikx - 1, iky, ifx - 1, ify + 2, 1, pantsD);
+            Rect(px, HAW, HAH, ikx, iky, 2, 1, HALight(d.pants, 0.25f));      // 膝盖受光
+            Rect(px, HAW, HAH, ifx - 2, ify - 1, 5, 3, HABoot);               // 靴
+            Rect(px, HAW, HAH, ifx - 1, ify + 1, 3, 1, HABootLight);
+        }
+
+        /// <summary>过渡帧与两个通用动作：蹲入 / 起身 / 空中抱膝 / 急停转身。</summary>
+        static Color32[] HeroExtraPose(CharacterDef d, string pose, int frame)
+        {
+            switch (pose)
+            {
+                case "crouchin":
+                    {
+                        var px = HAUpperShifted(d, 3);
+                        HAKneeLeg(px, d, 13f, 11f, 15.5f, 8.5f, 12.5f, 3f);
+                        HAKneeLeg(px, d, 16.5f, 11f, 19.5f, 8.5f, 19f, 3f);
+                        Outline(px, HAW, HAH, Ink);
+                        return px;
+                    }
+                case "standup":
+                    {
+                        var px = HAUpperShifted(d, 2);
+                        HAKneeLeg(px, d, 13f, 12f, 14f, 8f, 12.5f, 3f);
+                        HAKneeLeg(px, d, 17f, 12f, 19.5f, 8.5f, 19.5f, 3f);
+                        Outline(px, HAW, HAH, Ink);
+                        return px;
+                    }
+                case "airtuck":
+                    {
+                        var f = frame & 1;
+                        var px = HAUpperShifted(d, 2 + f);
+                        // 双膝提到胸腹前，小腿收起：空中抱膝
+                        HAKneeLeg(px, d, 12.5f, 12f, 16f, 14f + f, 14f, 9f);
+                        HAKneeLeg(px, d, 16.5f, 12f, 21f, 14.5f + f, 19.5f, 9.5f);
+                        Outline(px, HAW, HAH, Ink);
+                        return px;
+                    }
+                case "skid":
+                    {
+                        var f = ((frame % 3) + 3) % 3;
+                        var px = HAUpperShifted(d, 1);
+                        HAShearUpper(px, 14, 39, f == 0 ? -3 : (f == 1 ? -2 : -1));
+                        // 前脚撑地刹车，后脚拖在身后
+                        HAKneeLeg(px, d, 13f, 12f, 12f, 8f, 10f, 3f);
+                        HAKneeLeg(px, d, 17f, 12f, 22f, 9f, 25.5f, 3f);
+                        var dust = HADark(d.accent, 0.75f);
+                        Rect(px, HAW, HAH, 28, 2, 2, 1, dust); Rect(px, HAW, HAH, 29 + f, 4, 1, 1, dust);
+                        Outline(px, HAW, HAH, Ink);
+                        return px;
+                    }
+                default:
+                    return HeroCrouchPose(d, 0);
+            }
+        }
+
         // ------------------------------------------------------------ 蹲伏 2 帧
         static Color32[] HeroCrouchPose(CharacterDef d, int frame)
         {
             var bodyDrop = frame == 0 ? 5 : 6;
             var px = HAUpperShifted(d, bodyDrop);
-            // 蹲姿：双膝向外撑开，脚掌稳稳放平
-            HABentLegs(px, d, frame == 0 ? -1 : 0, frame == 0 ? 1 : 0, 3, 7);
+            // 蹲姿：双膝朝前屈起，脚掌稳稳放平（不再是两块短矩形）
+            var hy = 14 - bodyDrop;
+            HAKneeLeg(px, d, 12.5f, hy, 15.5f, hy - 1.5f, 12.5f, 3f);
+            HAKneeLeg(px, d, 15.5f, hy, 20.5f, hy - 1f, 19f, 3f);
             Outline(px, HAW, HAH, Ink);
             return px;
         }
@@ -121,9 +191,11 @@ namespace LumenTrail
             var p = ((phase % 4) + 4) % 4;
             var bodyDrop = p % 2 == 0 ? 5 : 6;
             var px = HAUpperShifted(d, bodyDrop);
-            var ldx = new[] { -2, -1, 1, 0 }[p];
-            var rdx = new[] { 2, 1, -1, 0 }[p];
-            HABentLegs(px, d, ldx, rdx, 3, 7);
+            var hy = 14 - bodyDrop;
+            var lf = new[] { 11f, 12.5f, 14f, 12.5f }[p];
+            var rf = new[] { 20f, 19f, 17.5f, 19f }[p];
+            HAKneeLeg(px, d, 12.5f, hy, lf + 3f, hy - 1.5f - (p == 1 ? 1f : 0f), lf, 3f + (p == 1 ? 1f : 0f));
+            HAKneeLeg(px, d, 15.5f, hy, rf + 2f, hy - 1f - (p == 3 ? 1f : 0f), rf, 3f + (p == 3 ? 1f : 0f));
             // 斗篷下摆随蹲行轻摆（用角色自己的斗篷暗色）
             var sway = new[] { -1, 0, 1, 0 }[p];
             Rect(px, HAW, HAH, 10 + sway, 9 - (p % 2), 4, 2, d.cloakShade);
@@ -139,28 +211,10 @@ namespace LumenTrail
             // 上身前倾后仰之间的惯性摆动（角色默认朝右）
             HAShearUpper(px, 14, 39, frame == 0 ? -1 : -2);
 
-            var pantsD = HADark(d.pants, 0.76f);
-            if (frame == 0)
-            {
-                // 后腿屈起，前腿向前伸出
-                Rect(px, HAW, HAH, 7, 4, 8, 6, d.pants);
-                Rect(px, HAW, HAH, 7, 4, 2, 6, pantsD);
-                Rect(px, HAW, HAH, 5, 2, 8, 3, HABoot);
-                Rect(px, HAW, HAH, 16, 4, 10, 4, d.pants);
-                Rect(px, HAW, HAH, 16, 4, 10, 2, d.pants); // uniform leg mass
-                Rect(px, HAW, HAH, 24, 2, 7, 4, HABoot);
-                Rect(px, HAW, HAH, 26, 4, 4, 1, HABootLight);
-            }
-            else
-            {
-                Rect(px, HAW, HAH, 6, 3, 8, 6, d.pants);
-                Rect(px, HAW, HAH, 6, 3, 2, 6, pantsD);
-                Rect(px, HAW, HAH, 4, 1, 8, 3, HABoot);
-                Rect(px, HAW, HAH, 15, 5, 11, 4, d.pants);
-                Rect(px, HAW, HAH, 15, 5, 11, 2, d.pants);
-                Rect(px, HAW, HAH, 25, 4, 6, 4, HABoot);
-                Rect(px, HAW, HAH, 27, 6, 3, 1, HABootLight);
-            }
+            // 后腿屈膝收在身下，前腿向前伸直（膝盖有明确转折，脚尖朝前）
+            var hy = 14 - (frame == 0 ? 8 : 9);
+            HAKneeLeg(px, d, 12f, hy, 16.5f, hy + 1.5f, 13.5f, 3f);
+            HAKneeLeg(px, d, 15f, hy, 21f, hy - 1f, 27f, 3f);
             // 身后被气流掀起的斗篷角
             Rect(px, HAW, HAH, 2, 10, 6, 2, d.cloak);
             Rect(px, HAW, HAH, 2, 10, 3, 2, HADark(d.cloak, 0.8f));

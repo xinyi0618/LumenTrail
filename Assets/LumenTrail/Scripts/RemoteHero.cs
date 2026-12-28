@@ -57,6 +57,14 @@ namespace LumenTrail
                 case "dash": key = def.SpritePrefix + "dash"; break;
                 case "hurt": key = def.SpritePrefix + "hurt"; break;
                 case "dead": key = def.SpritePrefix + "dead"; break;
+                // 远端玩家的蹲/蹲行/滑铲/落地/招牌/空中抱膝/急停：与本地同一套贴图与帧率
+                case "crouch": key = def.SpritePrefix + "crouch_" + (Mathf.FloorToInt(animTime * 3.5f) % 2); break;
+                case "crouchwalk": key = def.SpritePrefix + "crouchwalk_" + (Mathf.FloorToInt(animTime * 8f) % 4); break;
+                case "slide": key = def.SpritePrefix + "slide_" + (Mathf.FloorToInt(animTime * 14f) % 2); break;
+                case "landing": key = def.SpritePrefix + "landing_" + (Mathf.FloorToInt(animTime * 12f) % 2); break;
+                case "signature": key = def.SpritePrefix + "signature_" + (Mathf.FloorToInt(animTime * 6f) % 4); break;
+                case "airtuck": key = def.SpritePrefix + "airtuck_" + (Mathf.FloorToInt(animTime * 8f) % 2); break;
+                case "skid": key = def.SpritePrefix + "skid_" + Mathf.Min(2, Mathf.FloorToInt(animTime * 12.5f)); break;
                 default: key = def.SpritePrefix + "idle_" + (Mathf.FloorToInt(animTime * 2.2f) % 2); break;
             }
 
